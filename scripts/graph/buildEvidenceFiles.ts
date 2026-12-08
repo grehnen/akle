@@ -9,6 +9,7 @@ import type { BuildEvidence, Point } from "./neighborReview";
  * The build's evidence from a graph version's committed files (see `data/README.md`), so the
  * review of flagged pairs runs without OSM.
  */
+// Versions up to osm-2026-10-01-b have a `river` column in land-borders.csv; only the newest is read.
 export function readBuildEvidence(files: Record<string, string>): BuildEvidence {
   const rows = (name: string, header: string): string[][] => {
     const text = files[name];
@@ -27,13 +28,12 @@ export function readBuildEvidence(files: Record<string, string>): BuildEvidence 
       name,
     })),
     shapeCodes: (shapes.features ?? []).map((feature) => feature.properties.code),
-    landBorders: rows("land-borders.csv", "a,b,land,mainland,island,river,exclave,at").map(
-      ([a, b, land, mainland, island, river, exclave, at]) => ({
+    landBorders: rows("land-borders.csv", "a,b,land,mainland,island,exclave,at").map(
+      ([a, b, land, mainland, island, exclave, at]) => ({
         between: pair(a, b),
         landLength: Number(land),
         mainlandLength: Number(mainland),
         islandLength: Number(island),
-        riverLength: Number(river),
         exclaveOf: exclave === "-" ? [] : exclave.split(" "),
         at: point(at),
       }),

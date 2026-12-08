@@ -16,7 +16,7 @@ osmium tags-filter --overwrite "$out/administrative.pbf" r/admin_level=7 -o "$ou
 osmium export --overwrite "$out/kommuner.pbf" --geometry-types=polygon --attributes=type,id \
   -f geojsonseq -o "$out/kommuner.geojsonseq"
 
-# Inland water areas; the build keeps lakes and leaves out rivers and canals.
+# Inland water areas; the build keeps lakes and leaves out river areas and canals, which count as land.
 osmium tags-filter --overwrite "$extract" wr/natural=water -o "$out/water.pbf"
 osmium export --overwrite "$out/water.pbf" --geometry-types=polygon --attributes=type,id \
   -f geojsonseq -o "$out/water.geojsonseq"

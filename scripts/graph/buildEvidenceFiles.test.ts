@@ -34,7 +34,6 @@ describe("readBuildEvidence", () => {
             landLength: 42,
             mainlandLength: 12,
             islandLength: 30,
-            riverLength: 7,
             exclaveOf: ["0125", "0180"],
             at: [17.83261, 59.3684],
           },
@@ -55,7 +54,6 @@ describe("readBuildEvidence", () => {
           landLength: 42,
           mainlandLength: 12,
           islandLength: 30,
-          riverLength: 7,
           exclaveOf: ["0125", "0180"],
           at: [17.83261, 59.3684],
         },
@@ -76,5 +74,17 @@ describe("readBuildEvidence", () => {
     expect(() =>
       readBuildEvidence({ "kommuner.csv": "code,name\n", "shapes.geojson": "{}" }),
     ).toThrow(/land-borders.csv is missing; rebuild with bun run graph:build/);
+  });
+
+  test("rejects the land-borders.csv header of versions up to osm-2026-10-01-b, with a river column", () => {
+    const files = graphVersionFileContents({
+      version: { id: "osm-test", startsAtTrip: 3 },
+      kommuner: [],
+      links: [],
+      shapes: { type: "FeatureCollection", features: [] },
+      evidence: { landBorders: [], pointTouches: [] },
+    });
+    files["land-borders.csv"] = "a,b,land,mainland,island,river,exclave,at\n";
+    expect(() => readBuildEvidence(files)).toThrow(/land-borders.csv/);
   });
 });

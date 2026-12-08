@@ -19,21 +19,19 @@ export type BuildEvidence = {
   shapeCodes: readonly KommunCode[];
   /**
    * Every border two OSM boundaries share, with its length on land (0 when all water), how that
-   * splits between the mainland and islands, its length in river water, and the kommuner whose
-   * exclaves hold all of its land.
+   * splits between the mainland and islands, and the kommuner whose exclaves hold all of its land.
    */
   landBorders: readonly {
     between: Pair;
     landLength: number;
     mainlandLength: number;
     islandLength: number;
-    riverLength: number;
     exclaveOf: readonly KommunCode[];
     at: Point;
   }[];
   /**
    * Pairs whose OSM boundaries meet only at single points, one of them on meaningful land (the
-   * mainland or an island of 1 km² or more) or in river water.
+   * mainland or an island of 1 km² or more).
    */
   pointTouches: readonly { between: Pair; at: Point }[];
   fixedLinks: readonly FixedLink[];
@@ -48,8 +46,6 @@ export type FlaggedPair = {
   /** How the land border splits between the mainland and islands, when some is on islands. */
   mainlandLength?: number;
   islandLength?: number;
-  /** Length of the shared OSM border in river water, in m, when some is. */
-  riverLength?: number;
   /** The kommuner whose exclaves hold the whole land border, when any does. */
   exclaveOf?: KommunCode[];
   /** OSM way ids of the detected fixed link. */
@@ -75,8 +71,7 @@ export type NeighborReview = {
   /**
    * The shipped neighbor graph: the generated links plus ferries, with overrides applied. The
    * generated links leave out island borders under 1000 m and land borders only on an exclave, and
-   * count a river border, at any length, and a point touch on land or in river water as a land
-   * border.
+   * count a point touch on land as a land border.
    */
   links: NeighborLink[];
   flaggedPairs: FlaggedPair[];
@@ -100,7 +95,7 @@ export function reviewNeighborGraph(
   const fixed = byPair(evidence.fixedLinks);
 
   const generated: NeighborLink[] = [
-    ...evidence.landBorders.filter(makesLandNeighbors).map((border) => ({
+    ...evidence.landBorders.filter(countsAsLandBorder).map((border) => ({
       between: sortedPair(border.between),
       kind: "land" as const,
     })),
@@ -118,7 +113,7 @@ export function reviewNeighborGraph(
   const flagKinds = new Map<string, Set<PairFlagKind>>();
   const flag = (key: string, kind: PairFlagKind) =>
     flagKinds.set(key, (flagKinds.get(key) ?? new Set()).add(kind));
-  // A long island border or a river border makes neighbors, but needs a look when nothing else does.
+  // A long island border makes neighbors, but needs a look when nothing else does.
   const hasOtherValidLink = (key: string) => {
     const link = fixed.get(key);
     return touches.has(key) || (link !== undefined && qualifies(link));
@@ -129,14 +124,11 @@ export function reviewNeighborGraph(
       flag(key, "island-border");
     }
     if (isExclaveBorder(border)) flag(key, "exclave-border");
-    if (isRiverBorder(border) && !hasOtherValidLink(key)) {
-      flag(key, "river-border");
-    }
   }
   for (const key of touches.keys()) flag(key, "point-touch");
   for (const [key, link] of fixed) {
     const border = borders.get(key);
-    if (!qualifies(link) && !(border && makesLandNeighbors(border))) {
+    if (!qualifies(link) && !(border && countsAsLandBorder(border))) {
       flag(key, "non-qualifying-link");
     }
   }
@@ -156,13 +148,12 @@ export function reviewNeighborGraph(
             mainlandLength: border.mainlandLength,
             islandLength: border.islandLength,
           }),
-        ...(border && border.riverLength > 0 && { riverLength: border.riverLength }),
         ...(border && border.exclaveOf.length > 0 && { exclaveOf: [...border.exclaveOf] }),
         ...(link && { ways: link.ways }),
         ...(link && link.failures.length > 0 && { failures: link.failures }),
         at,
         built: [
-          ...((border && makesLandNeighbors(border)) || touches.has(key) ? ["land" as const] : []),
+          ...((border && countsAsLandBorder(border)) || touches.has(key) ? ["land" as const] : []),
           ...(link && qualifies(link) ? ["fixed" as const] : []),
         ],
       };
@@ -262,15 +253,6 @@ function isExclaveBorder(border: LandBorderEvidence): boolean {
  */
 function countsAsLandBorder(border: LandBorderEvidence): boolean {
   return border.landLength > 0 && !isShortIslandBorder(border) && !isExclaveBorder(border);
-}
-
-/** A border with no land, only river water; it makes its pair land neighbors at any length. */
-function isRiverBorder(border: LandBorderEvidence): boolean {
-  return border.landLength === 0 && border.riverLength > 0;
-}
-
-function makesLandNeighbors(border: LandBorderEvidence): boolean {
-  return countsAsLandBorder(border) || isRiverBorder(border);
 }
 
 function wholeGraphProblems(evidence: BuildEvidence, links: readonly NeighborLink[]): string[] {
