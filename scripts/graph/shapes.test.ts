@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Feature } from "./osmTools";
-import { isBigLake, isInlandWater, isRiver, sharedWaters } from "./shapes";
+import { isBigLake, isInlandWater, sharedWaters } from "./shapes";
 
 const water = (tags: Feature["properties"]): Feature => ({
   type: "Feature",
@@ -9,24 +9,16 @@ const water = (tags: Feature["properties"]): Feature => ({
 });
 
 describe("isInlandWater", () => {
-  test("counts lakes and river areas", () => {
+  test("counts lakes", () => {
     expect(isInlandWater(water({ natural: "water" }))).toBe(true);
     expect(isInlandWater(water({ natural: "water", water: "lake" }))).toBe(true);
-    expect(isInlandWater(water({ natural: "water", water: "river" }))).toBe(true);
   });
 
-  test("leaves out canals, streams and other channels, and anything that isn't water", () => {
+  test("leaves out river areas, canals, streams and other channels, and anything that isn't water", () => {
+    expect(isInlandWater(water({ natural: "water", water: "river" }))).toBe(false);
     expect(isInlandWater(water({ natural: "water", water: "canal" }))).toBe(false);
     expect(isInlandWater(water({ natural: "water", water: "stream" }))).toBe(false);
     expect(isInlandWater(water({ natural: "wood" }))).toBe(false);
-  });
-});
-
-describe("isRiver", () => {
-  test("counts only river areas", () => {
-    expect(isRiver(water({ natural: "water", water: "river" }))).toBe(true);
-    expect(isRiver(water({ natural: "water", water: "lake" }))).toBe(false);
-    expect(isRiver(water({ natural: "water" }))).toBe(false);
   });
 });
 
@@ -51,10 +43,6 @@ describe("isBigLake", () => {
   test("counts lakes of about 10 km² or more", () => {
     expect(isBigLake(sized({ natural: "water", water: "lake" }, 0.1))).toBe(true);
     expect(isBigLake(sized({ natural: "water", water: "lake" }, 0.01))).toBe(false);
-  });
-
-  test("never counts river areas, however big", () => {
-    expect(isBigLake(sized({ natural: "water", water: "river" }, 0.1))).toBe(false);
   });
 });
 

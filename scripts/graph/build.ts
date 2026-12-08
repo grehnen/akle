@@ -9,13 +9,7 @@ import { reportBuild } from "./buildReport";
 import { exclaveParts, exclavePartsJson } from "./exclaveParts";
 import { crossesABorder, findFixedLinks, type LinkWay } from "./fixedLinks";
 import { graphVersionFileContents } from "./graphVersionWriter";
-import {
-  lineProximity,
-  measureLandBorders,
-  pointInRiver,
-  pointOnLand,
-  roundedPoint,
-} from "./landBorders";
+import { lineProximity, measureLandBorders, pointOnLand, roundedPoint } from "./landBorders";
 import { readNeighborOverrides } from "./neighborOverrides";
 import { reviewNeighborGraph, type BuildEvidence } from "./neighborReview";
 import {
@@ -28,7 +22,7 @@ import {
   repositoryRoot,
 } from "./osmTools";
 import { readScbKommunWorkbook } from "./scbKommuner";
-import { drawShapes, isBigLake, isInlandWater, isRiver } from "./shapes";
+import { drawShapes, isBigLake, isInlandWater } from "./shapes";
 import {
   exclaveEdges,
   mainPartContains,
@@ -86,7 +80,7 @@ const nearBorders = lineProximity([
   ...touchCandidates.flatMap((pair) => pair.points.map((point) => [point, point])),
 ]);
 
-logBuildStep("Reading land, lakes and rivers");
+logBuildStep("Reading land and lakes");
 const land = await readFeatures(`${layersDirectory}/land.geojsonseq`);
 const lakes = (await readFeatures(`${layersDirectory}/water.geojsonseq`)).filter(isInlandWater);
 
@@ -96,9 +90,6 @@ const mask = {
   lakes: lakes
     .filter((feature) => nearBorders(feature.geometry))
     .map((feature) => feature.geometry),
-  rivers: lakes
-    .filter((feature) => isRiver(feature) && nearBorders(feature.geometry))
-    .map((feature) => feature.geometry),
 };
 const measured = measureLandBorders(borders, mask, exclaveEdges(areas));
 await Bun.write(
@@ -106,9 +97,8 @@ await Bun.write(
   `a,b,landLength\n${measured.map((border) => `${border.between.join(",")},${border.landLength}`).join("\n")}\n`,
 );
 const isOnLand = pointOnLand(mask);
-const isInRiver = pointInRiver(mask);
 const pointTouches = touchCandidates.flatMap((pair) => {
-  const counted = pair.points.find(isOnLand) ?? pair.points.find(isInRiver);
+  const counted = pair.points.find(isOnLand);
   return counted ? [{ between: pair.between, at: roundedPoint(counted) }] : [];
 });
 const landLinks: NeighborLink[] = measured

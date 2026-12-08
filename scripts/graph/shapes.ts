@@ -10,10 +10,11 @@ const bigLakeArea = 10_000_000;
 /** A kommun holding less than this share of a lake's area doesn't count as sharing it. */
 const minSharedLakePart = 0.01;
 /**
- * `water=*` values that are narrow or artificial channels. River areas count as water, so a border
- * through a river doesn't count and an islet in one isn't meaningful land.
+ * `water=*` values that aren't lakes: river areas and narrow or artificial channels. They count as
+ * land, so a border through one counts and an islet in one is part of the land around it.
  */
 const notInlandWater = new Set([
+  "river",
   "canal",
   "stream",
   "ditch",
@@ -26,20 +27,16 @@ const notInlandWater = new Set([
   "stream_pool",
 ]);
 
-/** Lakes and river areas: the inland water of the land/water mask. */
+/** Lakes: the inland water of the land/water mask. */
 export function isInlandWater(feature: Feature): boolean {
   const { properties } = feature;
   if (properties.natural !== "water") return false;
   return !notInlandWater.has(String(properties.water ?? ""));
 }
 
-export function isRiver(feature: Feature): boolean {
-  return feature.properties.natural === "water" && feature.properties.water === "river";
-}
-
-/** A lake big enough to cut out of the drawn shapes; river areas never are. */
+/** A lake big enough to cut out of the drawn shapes. */
 export function isBigLake(water: Feature): boolean {
-  return !isRiver(water) && sphericalArea(water.geometry) >= bigLakeArea;
+  return sphericalArea(water.geometry) >= bigLakeArea;
 }
 
 const collection = (features: object[]) => ({ type: "FeatureCollection", features });
@@ -109,7 +106,7 @@ export async function sharedWaters(
 
 /**
  * The boundaries clipped to land, with big lakes that kommuner share cut out, simplified for the
- * web. A big lake inside one kommun, and every river area, stays part of the shapes.
+ * web. A big lake inside one kommun stays part of the shapes.
  */
 export async function drawShapes(
   kommunAreas: readonly KommunArea[],
