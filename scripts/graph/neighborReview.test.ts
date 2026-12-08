@@ -10,11 +10,8 @@ const kommuner = [
 ];
 
 type LandBorder = BuildEvidence["landBorders"][number];
-/** A land border, all on the mainland, off any exclave and out of rivers unless it says otherwise. */
-type TestBorder = Omit<
-  LandBorder,
-  "mainlandLength" | "islandLength" | "riverLength" | "exclaveOf"
-> &
+/** A land border, all on the mainland and off any exclave unless it says otherwise. */
+type TestBorder = Omit<LandBorder, "mainlandLength" | "islandLength" | "exclaveOf"> &
   Partial<LandBorder>;
 
 /** A chain 0001–0002–0003–0004 of long land borders. */
@@ -37,7 +34,6 @@ function evidence(
     landBorders: landBorders.map((border) => ({
       mainlandLength: border.landLength,
       islandLength: 0,
-      riverLength: 0,
       exclaveOf: [],
       ...border,
     })),
@@ -263,72 +259,6 @@ describe("reviewNeighborGraph", () => {
       { between: ["0001", "0002"], kind: "land" },
       { between: ["0003", "0004"], kind: "fixed" },
     ]);
-  });
-
-  describe("borders in river water", () => {
-    const withRiverBorder = (
-      riverLength: number,
-      changes: Omit<Partial<BuildEvidence>, "landBorders"> = {},
-    ) =>
-      evidence({
-        landBorders: [
-          { between: ["0001", "0002"], landLength: 5000, riverLength: 3000, at: [18, 59] },
-          { between: ["0002", "0003"], landLength: 3000, at: [18.1, 59] },
-          { between: ["0003", "0004"], landLength: 2000, at: [18.2, 59] },
-          { between: ["0001", "0004"], landLength: 0, riverLength, at: [18.3, 59] },
-        ],
-        ...changes,
-      });
-
-    test("a border in river water makes a land neighbor at any length, flagged when it is the only link", () => {
-      const review = reviewNeighborGraph(withRiverBorder(12), noOverrides);
-      expect(review.flaggedPairs).toEqual([
-        {
-          between: ["0001", "0004"],
-          kinds: ["river-border"],
-          landLength: 0,
-          riverLength: 12,
-          at: [18.3, 59],
-          built: ["land"],
-        },
-      ]);
-      expect(review.links).toContainEqual({ between: ["0001", "0004"], kind: "land" });
-    });
-
-    test("a river border isn't flagged when a qualifying fixed link joins the pair", () => {
-      const review = reviewNeighborGraph(
-        withRiverBorder(400, {
-          fixedLinks: [{ between: ["0001", "0004"], ways: [5], failures: [] }],
-        }),
-        noOverrides,
-      );
-      expect(review.flaggedPairs).toEqual([]);
-      expect(review.links).toContainEqual({ between: ["0001", "0004"], kind: "land" });
-      expect(review.links).toContainEqual({ between: ["0001", "0004"], kind: "fixed" });
-    });
-
-    test("a river border is flagged when the only fixed link doesn't qualify", () => {
-      const review = reviewNeighborGraph(
-        withRiverBorder(400, {
-          fixedLinks: [
-            {
-              between: ["0001", "0004"],
-              ways: [5],
-              failures: [{ way: 5, reasons: ["service=driveway"] }],
-            },
-          ],
-        }),
-        noOverrides,
-      );
-      expect(
-        review.flaggedPairs.map(({ between, kinds, built }) => ({ between, kinds, built })),
-      ).toEqual([{ between: ["0001", "0004"], kinds: ["river-border"], built: ["land"] }]);
-    });
-
-    test("a border partly in river water and partly on land is a plain land border", () => {
-      const review = reviewNeighborGraph(withRiverBorder(0), noOverrides);
-      expect(review.flaggedPairs).toEqual([]);
-    });
   });
 
   test("a single-point touch on land makes a land neighbor, flagged for a human to confirm", () => {
@@ -838,7 +768,6 @@ describe("reviewNeighborGraph", () => {
             landLength: 900,
             mainlandLength: 900,
             islandLength: 0,
-            riverLength: 0,
             exclaveOf: [],
             at: [19, 60],
           },

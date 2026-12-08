@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { measureLandBorders, pointInRiver, pointOnLand } from "./landBorders";
+import { measureLandBorders, pointOnLand } from "./landBorders";
+import type { Feature } from "./osmTools";
+import { isInlandWater } from "./shapes";
 import type { AreaGeometry, SharedBorder } from "./sharedBorders";
 
 const box = (west: number, south: number, east: number, north: number): AreaGeometry => ({
@@ -38,7 +40,6 @@ describe("measureLandBorders", () => {
         landLength: 38918,
         mainlandLength: 38918,
         islandLength: 0,
-        riverLength: 0,
         exclaveOf: [],
         at: [0.125, 0],
       },
@@ -70,7 +71,6 @@ describe("measureLandBorders", () => {
         landLength: 0,
         mainlandLength: 0,
         islandLength: 0,
-        riverLength: 0,
         exclaveOf: [],
         at: [0.5, 0],
       },
@@ -107,29 +107,8 @@ describe("measureLandBorders", () => {
         landLength: 55598,
         mainlandLength: 44478,
         islandLength: 11120,
-        riverLength: 0,
         exclaveOf: [],
         at: [0.1, 0],
-      },
-    ]);
-  });
-
-  test("measures the part of a border in a river area apart from lakes and the sea", () => {
-    const river = box(0.2, -1, 0.3, 1);
-    const measured = measureLandBorders([border], {
-      land: [box(-1, -1, 0.8, 1)],
-      lakes: [river, box(0.4, -1, 0.5, 1)],
-      rivers: [river],
-    });
-    expect(measured).toEqual([
-      {
-        between: ["0001", "0002"],
-        landLength: 66717,
-        mainlandLength: 66717,
-        islandLength: 0,
-        riverLength: 11120,
-        exclaveOf: [],
-        at: [0.65, 0],
       },
     ]);
   });
@@ -165,7 +144,6 @@ describe("measureLandBorders", () => {
         landLength: 77837,
         mainlandLength: 55598,
         islandLength: 22239,
-        riverLength: 0,
         exclaveOf: [],
         at: [0.25, 0],
       },
@@ -200,7 +178,6 @@ describe("measureLandBorders", () => {
       landLength: 44478,
       mainlandLength: 16679,
       islandLength: 27799,
-      riverLength: 0,
     });
   });
 
@@ -260,35 +237,21 @@ describe("measureLandBorders", () => {
     expect(isOnLand([0.25, 0])).toBe(true);
   });
 
-  test("a point is in a river inside a river area or on an islet in it, not in a lake or the sea", () => {
-    const river: AreaGeometry = {
-      type: "Polygon",
-      coordinates: [
-        [
-          [0.2, -1],
-          [0.3, -1],
-          [0.3, 1],
-          [0.2, 1],
-          [0.2, -1],
-        ],
-        [
-          [0.249, -0.001],
-          [0.251, -0.001],
-          [0.251, 0.001],
-          [0.249, 0.001],
-          [0.249, -0.001],
-        ],
-      ],
-    };
-    const isInRiver = pointInRiver({
-      land: [box(-1, -1, 1, 1)],
-      lakes: [river, box(0.4, -1, 0.5, 1)],
-      rivers: [river],
+  test("a river area is land and a lake is water in the mask the build makes", () => {
+    const waterFeature = (kind: string, geometry: AreaGeometry): Feature => ({
+      type: "Feature",
+      properties: { natural: "water", water: kind },
+      geometry,
     });
-    expect(isInRiver([0.21, 0.5])).toBe(true);
-    expect(isInRiver([0.25, 0])).toBe(true);
-    expect(isInRiver([0.45, 0])).toBe(false);
-    expect(isInRiver([0, 0])).toBe(false);
-    expect(isInRiver([2, 0])).toBe(false);
+    const lakes = [
+      waterFeature("river", box(0.2, -1, 0.3, 1)),
+      waterFeature("lake", box(0.5, -1, 0.6, 1)),
+    ]
+      .filter(isInlandWater)
+      .map((feature) => feature.geometry);
+    const [measured] = measureLandBorders([border], { land: [box(-1, -1, 2, 1)], lakes });
+    // The lake takes 0.1° of the 1° border; the river takes nothing.
+    expect(measured.landLength).toBe(Math.round(111195 * 0.9));
+    expect(lakes).toHaveLength(1);
   });
 });
