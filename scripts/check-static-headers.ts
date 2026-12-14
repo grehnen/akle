@@ -5,7 +5,7 @@ import { readdir } from "node:fs/promises";
 import { cacheViolations } from "./deploy/staticHeaders";
 
 const assetsDirectory = new URL(
-  "../.cloudflare/output/v0/workers/default/assets/",
+  "../.cloudflare/output/v1/workers/default/assets/",
   import.meta.url,
 );
 
