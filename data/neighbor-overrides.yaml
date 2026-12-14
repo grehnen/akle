@@ -14,14 +14,11 @@ ferries:
     names: [Öckerö, Göteborg]
     reason: Västtrafik's Öckeröleden car ferry Hönö–Lilla Varholmen (Hisingen).
 
-# Verdicts on the pairs the build flags (short-border, point-touch, non-qualifying-link,
-# island-border, exclave-border); see data/graph-report.md and "Reviewing flagged
-# pairs" in data/README.md.
+# Verdicts on the pairs the build flags (point-touch, non-qualifying-link, exclave-border); see
+# data/graph-report.md and "Reviewing flagged pairs" in data/README.md.
 # Every flagged pair needs exactly one, and bun run graph:check fails on stale ones. Run
-# bun run graph:review after editing. The build drops an exclave-border pair, and an island-border
-# pair under 1000 m, unless a qualifying fixed link keeps it; a keep leaves that as it is, and an
-# add puts it back. An island-border pair of 1000 m or more is a land neighbor, flagged because
-# that border is its only valid link.
+# bun run graph:review after editing. The build drops an exclave-border pair unless a qualifying
+# fixed link keeps it; a keep leaves that as it is, and an add puts it back.
 #
 # overrides change the generated graph, with a reason and an http(s) evidence link:
 #   - remove: ["<code>", "<code>"]   # or add: ["<code>", "<code>"] with link: land | fixed
@@ -33,7 +30,7 @@ overrides: []
 # reviewed keeps what the build decided for the listed flags:
 #   - keep: ["<code>", "<code>"]
 #     names: [<name>, <name>]
-#     kinds: [short-border]       # the flags that were reviewed
+#     kinds: [point-touch]        # the flags that were reviewed
 #     reason: ...
 reviewed:
   - keep: ["0305", "0330"]
@@ -44,22 +41,10 @@ reviewed:
     names: [Heby, Avesta]
     kinds: [point-touch]
     reason: The OSM boundaries meet at a single point on the islet Tjuvholmen in Dalälven (river area, relation 370760), where Heby, Avesta, Sala and Sandviken meet; river areas count as land, so they are land neighbors.
-  - keep: ["0381", "0486"]
-    names: [Enköping, Strängnäs]
-    kinds: [island-border]
-    reason: The OSM boundaries share only 408 m of land border, all on islands in Mälaren and none on the mainland. Riksväg 55 (way 58916726) crosses that border on a Mälaren island of 1 km² or more, which Hjulstabron joins to Enköping's mainland and Strängnäsbron to Strängnäs's; that road link makes them neighbors.
-  - keep: ["0486", "1980"]
-    names: [Strängnäs, Västerås]
-    kinds: [island-border]
-    reason: The OSM boundaries share only 328 m of land border, all on islands in Mälaren and none on the mainland, and no fixed link joins them, so they aren't neighbors.
   - keep: ["1462", "1489"]
     names: [Lilla Edet, Alingsås]
     kinds: [exclave-border]
     reason: Their 1003 m land border lies wholly on an exclave of Lilla Edet, away from its main part, and no fixed link joins them, so they aren't neighbors.
-  - keep: ["1760", "1862"]
-    names: [Storfors, Degerfors]
-    kinds: [short-border]
-    reason: The OSM boundaries share a 64 m land border on the mainland, so they are land neighbors; a qualifying fixed link, way 1201771779, also crosses it.
   - keep: ["1981", "2181"]
     names: [Sala, Sandviken]
     kinds: [point-touch]

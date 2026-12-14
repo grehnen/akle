@@ -1,6 +1,7 @@
 import Flatbush from "flatbush";
 import type { KommunCode } from "../../src/graph/graphVersion";
-import { pointOnLand, segmentIntersection, type LandWaterMask } from "./landBorders";
+import type { ConnectedLand } from "./connectedLand";
+import { segmentIntersection } from "./landBorders";
 import type { Line, Position, SharedBorder } from "./sharedBorders";
 
 /** An OSM way that may carry a fixed link: a road, path or railway. */
@@ -12,14 +13,13 @@ export type LinkWay = {
 
 /**
  * Why a way doesn't make its fixed link qualify: a tag that makes it not public, an end that
- * doesn't reach meaningful land (the mainland or an island of at least 1 km²), or land reached
- * only off the main part of the kommun on that side, as on an exclave.
+ * doesn't reach connected land, or land reached only off the main part of the kommun on that side,
+ * as on an exclave.
  */
 export type LinkFailure =
   | "access=private"
   | "access=no"
   | "service=driveway"
-  | "highway=track"
   | "no-land-end"
   | "exclave-end";
 
@@ -27,7 +27,6 @@ export const linkFailures: readonly LinkFailure[] = [
   "access=private",
   "access=no",
   "service=driveway",
-  "highway=track",
   "no-land-end",
   "exclave-end",
 ];
@@ -53,59 +52,37 @@ export function qualifies(link: Pick<FixedLink, "ways" | "failures">): boolean {
 type BorderSegment = { pair: number; from: Position; to: Position };
 type Crossing = { way: LinkWay; step: number };
 
-/** `highway=*` and `railway=*` values that aren't a way anyone can travel today. */
-const notTravelled = new Set([
-  "proposed",
-  "construction",
-  "abandoned",
-  "disused",
-  "razed",
-  "dismantled",
-  "platform",
-  "ferry",
-]);
-
-/** Whether a way is an all-year road, path or railway (#6), not a ford or ice road. */
+/** Whether a way is a road, path or railway. */
 function isUsable({ tags }: LinkWay): boolean {
-  const travelled = [tags.highway, tags.railway].filter((value) => value !== undefined);
-  if (travelled.length === 0 || travelled.some((value) => notTravelled.has(String(value)))) {
-    return false;
-  }
-  if (tags.tunnel === "building_passage") return false;
-  return tags.ice_road !== "yes" && tags.winter_road !== "yes" && tags.ford !== "yes";
+  return tags.highway !== undefined || tags.railway !== undefined;
 }
 
+type WayTags = LinkWay["tags"];
+
 /** The tags that make a way not public. */
-function notPublicReasons({ tags }: LinkWay): LinkFailure[] {
+function notPublicReasons(tags: WayTags): LinkFailure[] {
   const reasons: LinkFailure[] = [];
   if (tags.access === "private") reasons.push("access=private");
   if (tags.access === "no") reasons.push("access=no");
   if (tags.highway === "service" && tags.service === "driveway") reasons.push("service=driveway");
-  if (tags.highway === "track") reasons.push("highway=track");
   return reasons;
 }
 
-/**
- * The pairs of kommuner joined by a road, path or railway: a usable way that crosses their shared
- * border, over land or water. Each link lists the crossing ways that fail: a way that isn't
- * public, or one that doesn't reach meaningful land on both sides, in the main part of the kommun
- * on each side. An end follows the `network` of ways joined to it without crossing a border.
- */
-export function findFixedLinks(
+/** Whether a way is public: no tag makes it private. Only public ways join land or carry a link. */
+export function isPublicWay(tags: WayTags): boolean {
+  return notPublicReasons(tags).length === 0;
+}
+
+/** The usable ways' crossings of each border, by the border's index. */
+function borderCrossings(
   borders: readonly SharedBorder[],
   ways: readonly LinkWay[],
-  mask: LandWaterMask,
-  network: readonly LinkWay[] = ways,
-  inMainPart: (code: KommunCode, point: Position) => boolean = () => true,
-): FixedLink[] {
-  const segments = borderSegments(borders);
-  if (segments.length === 0) return [];
-  const index = segmentIndex(segments);
-  const isOnLand = pointOnLand(mask);
-
-  const usable = ways.filter(isUsable);
+): Map<number, Crossing[]> {
   const crossingsByPair = new Map<number, Crossing[]>();
-  for (const way of usable) {
+  const segments = borderSegments(borders);
+  if (segments.length === 0) return crossingsByPair;
+  const index = segmentIndex(segments);
+  for (const way of ways.filter(isUsable)) {
     for (let step = 0; step + 1 < way.line.length; step++) {
       const [from, to] = [way.line[step], way.line[step + 1]];
       for (const id of index.search(...segmentBounds(from, to))) {
@@ -117,12 +94,34 @@ export function findFixedLinks(
       }
     }
   }
-  const walked = new Set([...usable, ...network.filter(isUsable)]);
-  const reachedLand = landReach(
-    [...walked.values()],
-    [...crossingsByPair.values()].flat(),
-    isOnLand,
+  return crossingsByPair;
+}
+
+/** The steps of the ways that cross a border (`"<way id>:<step>"`), which an end doesn't take. */
+export function blockedSteps(
+  borders: readonly SharedBorder[],
+  ways: readonly LinkWay[],
+): Set<string> {
+  return new Set(
+    [...borderCrossings(borders, ways).values()].flat().map(({ way, step }) => `${way.id}:${step}`),
   );
+}
+
+/**
+ * The pairs of kommuner joined by a road, path or railway: a way that crosses their shared
+ * border, over land or water. Each link lists the crossing ways that fail: a way that isn't
+ * public, or one that doesn't reach connected land on both sides, in the main part of the kommun
+ * on each side. An end follows the ways joined to it without crossing a border (see
+ * `ConnectedLand.reach`).
+ */
+export function findFixedLinks(
+  borders: readonly SharedBorder[],
+  ways: readonly LinkWay[],
+  land: Pick<ConnectedLand, "reach">,
+  inMainPart: (code: KommunCode, point: Position) => boolean = () => true,
+): FixedLink[] {
+  const crossingsByPair = borderCrossings(borders, ways);
+  const reachedLand = land.reach;
 
   return [...crossingsByPair]
     .sort(([a], [b]) => a - b)
@@ -155,7 +154,7 @@ export function findFixedLinks(
         .sort((x, y) => x.way.id - y.way.id);
       if (crossingWays.length === 0) return [];
       const failures = crossingWays.flatMap(({ way, outcomes }): WayFailure[] => {
-        const reasons = notPublicReasons(way);
+        const reasons = notPublicReasons(way.tags);
         if (!outcomes.includes("pass")) {
           reasons.push(outcomes.includes("exclave-end") ? "exclave-end" : "no-land-end");
         }
@@ -214,54 +213,6 @@ function segmentIndex(segments: readonly BorderSegment[]): Flatbush {
   for (const { from, to } of segments) index.add(...segmentBounds(from, to));
   index.finish();
   return index;
-}
-
-/**
- * The first point on meaningful land a way's vertex reaches along the ways joined to it, without
- * taking a step that crosses a border, so it stays in the kommun it starts in.
- */
-function landReach(
-  ways: readonly LinkWay[],
-  crossings: readonly Crossing[],
-  isOnLand: (point: Position) => boolean,
-): (start: Position) => Position | undefined {
-  const key = (point: Position) => `${point[0]},${point[1]}`;
-  const blocked = new Set(crossings.map(({ way, step }) => `${way.id}:${step}`));
-  const steps = new Map<string, Position[]>();
-  const join = (from: Position, to: Position) => {
-    const next = steps.get(key(from));
-    if (next) next.push(to);
-    else steps.set(key(from), [to]);
-  };
-  for (const way of ways) {
-    for (let step = 0; step + 1 < way.line.length; step++) {
-      if (blocked.has(`${way.id}:${step}`)) continue;
-      join(way.line[step], way.line[step + 1]);
-      join(way.line[step + 1], way.line[step]);
-    }
-  }
-  const answers = new Map<string, Position | undefined>();
-  return (start) => {
-    if (answers.has(key(start))) return answers.get(key(start));
-    const queue = [start];
-    const seen = new Set([key(start)]);
-    let found: Position | undefined;
-    for (let index = 0; index < queue.length && !found; index++) {
-      if (isOnLand(queue[index])) {
-        found = queue[index];
-        break;
-      }
-      for (const next of steps.get(key(queue[index])) ?? []) {
-        if (!seen.has(key(next))) {
-          seen.add(key(next));
-          queue.push(next);
-        }
-      }
-    }
-    if (!found) for (const visited of seen) answers.set(visited, undefined);
-    answers.set(key(start), found);
-    return found;
-  };
 }
 
 function segmentBounds(from: Position, to: Position): [number, number, number, number] {

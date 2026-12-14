@@ -25,15 +25,16 @@ const review: NeighborReview = {
   flaggedPairs: [
     {
       between: ["0125", "0180"],
-      kinds: ["short-border"],
-      landLength: 42,
+      kinds: ["point-touch"],
+      landLength: 0,
       at: [17.83261, 59.3684],
       built: ["land"],
     },
     {
       between: ["0180", "0186"],
-      kinds: ["island-border"],
-      landLength: 0,
+      kinds: ["exclave-border"],
+      landLength: 800,
+      exclaveOf: ["0186"],
       ways: [4054906, 23353186],
       at: [18.1, 59.35],
       built: ["fixed"],
@@ -51,25 +52,13 @@ const review: NeighborReview = {
     },
     {
       between: ["0484", "1980"],
-      kinds: ["island-border"],
-      landLength: 1336,
-      mainlandLength: 0,
-      islandLength: 1336,
+      kinds: ["point-touch"],
+      landLength: 0,
       ways: [48675096, 196169497],
       failures: [{ way: 196169497, reasons: ["no-land-end"] }],
       at: [16.65422, 59.48786],
       built: ["land", "fixed"],
       verdict: { action: "keep", reason: "Kvicksundsbron." },
-    },
-    {
-      between: ["0486", "1980"],
-      kinds: ["island-border"],
-      landLength: 328,
-      mainlandLength: 0,
-      islandLength: 328,
-      at: [16.91903, 59.48324],
-      built: [],
-      verdict: { action: "keep", reason: "An island in Mälaren." },
     },
     {
       between: ["1462", "1489"],
@@ -83,7 +72,7 @@ const review: NeighborReview = {
       verdict: { action: "keep", reason: "Lilla Edet's exclave." },
     },
   ],
-  problems: ["0125-0180 (Ekerö–Stockholm) is flagged short-border but has no verdict"],
+  problems: ["0125-0180 (Ekerö–Stockholm) is flagged point-touch but has no verdict"],
   graphProblems: [],
 };
 
@@ -104,22 +93,22 @@ const report = graphReport({
 describe("graphReport", () => {
   test("lists every flag with its kinds, measurements, map link and verdict", () => {
     expect(report).toContain(
-      "| Ekerö–Stockholm | 0125-0180 | short-border | land border 42 m | [map](https://www.openstreetmap.org/?mlat=59.3684&mlon=17.83261#map=17/59.3684/17.83261) | neighbors (land) | **none** |",
+      "| Ekerö–Stockholm | 0125-0180 | point-touch | land border 0 m; touches at one point | [map](https://www.openstreetmap.org/?mlat=59.3684&mlon=17.83261#map=17/59.3684/17.83261) | neighbors (land) | **none** |",
     );
     expect(report).toContain(
-      "| Stockholm–Lidingö | 0180-0186 | island-border | land border 0 m; ways [4054906](https://www.openstreetmap.org/way/4054906) [23353186](https://www.openstreetmap.org/way/23353186) | [map](https://www.openstreetmap.org/?mlat=59.35&mlon=18.1#map=17/59.35/18.1) | neighbors (fixed) | keep: Lidingöbron \\| a real bridge. |",
+      "| Stockholm–Lidingö | 0180-0186 | exclave-border | land border 800 m; all on an exclave of Lidingö; ways [4054906](https://www.openstreetmap.org/way/4054906) [23353186](https://www.openstreetmap.org/way/23353186) | [map](https://www.openstreetmap.org/?mlat=59.35&mlon=18.1#map=17/59.35/18.1) | neighbors (fixed) | keep: Lidingöbron \\| a real bridge. |",
     );
   });
 
   test("shows which ways keep a fixed link from qualifying, and why", () => {
     expect(report).toContain(
-      "| Håbo–Knivsta | 0305-0330 | non-qualifying-link | land border 0 m; ways [956692672](https://www.openstreetmap.org/way/956692672); not qualifying: [956692672](https://www.openstreetmap.org/way/956692672) service=driveway, an end off the mainland and islands of 1 km² or more | [map](https://www.openstreetmap.org/?mlat=59.72217&mlon=17.64847#map=17/59.72217/17.64847) | not neighbors | keep: A driveway bridge to an islet. |",
+      "| Håbo–Knivsta | 0305-0330 | non-qualifying-link | land border 0 m; ways [956692672](https://www.openstreetmap.org/way/956692672); not qualifying: [956692672](https://www.openstreetmap.org/way/956692672) service=driveway, an end off connected land | [map](https://www.openstreetmap.org/?mlat=59.72217&mlon=17.64847#map=17/59.72217/17.64847) | not neighbors | keep: A driveway bridge to an islet. |",
     );
   });
 
   test("lists the failing ways of a fixed link that qualifies through another way", () => {
     expect(report).toContain(
-      "| Eskilstuna–Västerås | 0484-1980 | island-border | land border 1336 m (0 m mainland, 1336 m islands); ways [48675096](https://www.openstreetmap.org/way/48675096) [196169497](https://www.openstreetmap.org/way/196169497); failing ways, the link qualifies through the others: [196169497](https://www.openstreetmap.org/way/196169497) an end off the mainland and islands of 1 km² or more | [map](https://www.openstreetmap.org/?mlat=59.48786&mlon=16.65422#map=17/59.48786/16.65422) | neighbors (land, fixed) | keep: Kvicksundsbron. |",
+      "| Eskilstuna–Västerås | 0484-1980 | point-touch | land border 0 m; ways [48675096](https://www.openstreetmap.org/way/48675096) [196169497](https://www.openstreetmap.org/way/196169497); failing ways, the link qualifies through the others: [196169497](https://www.openstreetmap.org/way/196169497) an end off connected land; touches at one point | [map](https://www.openstreetmap.org/?mlat=59.48786&mlon=16.65422#map=17/59.48786/16.65422) | neighbors (land, fixed) | keep: Kvicksundsbron. |",
     );
   });
 
@@ -129,10 +118,7 @@ describe("graphReport", () => {
     );
   });
 
-  test("splits a land border between the mainland and islands, and names whose exclave holds it", () => {
-    expect(report).toContain(
-      "| Strängnäs–Västerås | 0486-1980 | island-border | land border 328 m (0 m mainland, 328 m islands) |",
-    );
+  test("names whose exclave holds a land border", () => {
     expect(report).toContain(
       "| Lilla Edet–Alingsås | 1462-1489 | exclave-border | land border 1003 m; all on an exclave of Lilla Edet; ways",
     );
@@ -147,13 +133,12 @@ describe("graphReport", () => {
     expect(row("Stockholm–Lidingö")).toBeGreaterThan(neighbors);
     expect(row("Stockholm–Lidingö")).toBeLessThan(notNeighbors);
     expect(row("Håbo–Knivsta")).toBeGreaterThan(notNeighbors);
-    expect(row("Strängnäs–Västerås")).toBeGreaterThan(notNeighbors);
   });
 
   test("counts the flags and lists the problems that fail the check", () => {
-    expect(report).toContain("6 flagged pairs, 1 without a verdict.");
+    expect(report).toContain("5 flagged pairs, 1 without a verdict.");
     expect(report).toContain(
-      "- 0125-0180 (Ekerö–Stockholm) is flagged short-border but has no verdict",
+      "- 0125-0180 (Ekerö–Stockholm) is flagged point-touch but has no verdict",
     );
   });
 

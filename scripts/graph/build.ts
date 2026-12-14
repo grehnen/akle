@@ -7,9 +7,16 @@ import { pairKey } from "../../src/graph/kommunPair";
 import buildConfig from "./build-config.json";
 import { reportBuild } from "./buildReport";
 import { exclaveParts, exclavePartsJson } from "./exclaveParts";
-import { crossesABorder, findFixedLinks, type LinkWay } from "./fixedLinks";
+import { connectLand } from "./connectedLand";
+import {
+  blockedSteps,
+  crossesABorder,
+  findFixedLinks,
+  isPublicWay,
+  type LinkWay,
+} from "./fixedLinks";
 import { graphVersionFileContents } from "./graphVersionWriter";
-import { lineProximity, measureLandBorders, pointOnLand, roundedPoint } from "./landBorders";
+import { lineProximity, measureLandBorders, roundedPoint } from "./landBorders";
 import { readNeighborOverrides } from "./neighborOverrides";
 import { reviewNeighborGraph, type BuildEvidence } from "./neighborReview";
 import {
@@ -84,21 +91,45 @@ logBuildStep("Reading land and lakes");
 const land = await readFeatures(`${layersDirectory}/land.geojsonseq`);
 const lakes = (await readFeatures(`${layersDirectory}/water.geojsonseq`)).filter(isInlandWater);
 
+logBuildStep("Reading ways");
+const roads = await readLinkWays("roads.geojsonseq");
+const roadIds = new Set(roads.map((way) => way.id));
+// The roads carry no access tags, so the ones that aren't public are found among all the ways.
+const notPublicRoadIds = new Set<number>();
+const crossesBorder = crossesABorder(borders);
+const linkWays = await readLinkWays("ways.geojsonseq", (way) => {
+  if (roadIds.has(way.id) && !isPublicWay(way.tags)) notPublicRoadIds.add(way.id);
+  return crossesBorder(way);
+});
+const network = [...linkWays, ...roads];
+
+logBuildStep("Connecting land by public ways");
+// The ends of a link may reach land well away from the border, so the mask also covers the land
+// and lakes around the ways an end can follow.
+const nearLinks = lineProximity(network.map((way) => way.line));
+const near = (feature: { geometry: AreaGeometry }) =>
+  nearBorders(feature.geometry) || nearLinks(feature.geometry);
+const connectedLand = connectLand(
+  {
+    land: land.filter(near).map((feature) => feature.geometry),
+    lakes: lakes.filter(near).map((feature) => feature.geometry),
+  },
+  network.map(({ id, line, tags }) => ({
+    id,
+    line,
+    isPublic: isPublicWay(tags) && !notPublicRoadIds.has(id),
+  })),
+  blockedSteps(borders, linkWays),
+);
+
 logBuildStep("Measuring borders on land");
-const mask = {
-  land: land.filter((feature) => nearBorders(feature.geometry)).map((feature) => feature.geometry),
-  lakes: lakes
-    .filter((feature) => nearBorders(feature.geometry))
-    .map((feature) => feature.geometry),
-};
-const measured = measureLandBorders(borders, mask, exclaveEdges(areas));
+const measured = measureLandBorders(borders, connectedLand, exclaveEdges(areas));
 await Bun.write(
   `${layersDirectory}/land-borders.csv`,
   `a,b,landLength\n${measured.map((border) => `${border.between.join(",")},${border.landLength}`).join("\n")}\n`,
 );
-const isOnLand = pointOnLand(mask);
 const pointTouches = touchCandidates.flatMap((pair) => {
-  const counted = pair.points.find(isOnLand);
+  const counted = pair.points.find(connectedLand.touches);
   return counted ? [{ between: pair.between, at: roundedPoint(counted) }] : [];
 });
 const landLinks: NeighborLink[] = measured
@@ -106,23 +137,7 @@ const landLinks: NeighborLink[] = measured
   .map((border) => ({ between: border.between, kind: "land" }));
 
 logBuildStep("Finding fixed links");
-const linkWays = await readLinkWays("ways.geojsonseq", crossesABorder(borders));
-const network = [...linkWays, ...(await readLinkWays("roads.geojsonseq"))];
-// The ends of a link may reach land well away from the border, so its mask also covers the land
-// and lakes around the ways an end can follow.
-const nearLinks = lineProximity(network.map((way) => way.line));
-const near = (feature: { geometry: AreaGeometry }) =>
-  nearBorders(feature.geometry) || nearLinks(feature.geometry);
-const fixedLinks = findFixedLinks(
-  borders,
-  linkWays,
-  {
-    land: land.filter(near).map((feature) => feature.geometry),
-    lakes: lakes.filter(near).map((feature) => feature.geometry),
-  },
-  network,
-  mainPartContains(areas),
-);
+const fixedLinks = findFixedLinks(borders, linkWays, connectedLand, mainPartContains(areas));
 
 const overrides = readNeighborOverrides(await Bun.file(overridesFile).text(), scbKommuner);
 const ferryLinks = overrides.ferries;

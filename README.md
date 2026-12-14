@@ -28,7 +28,7 @@ Two kommuner are neighbors when you could get from one to the other:
 - **over land**, by a shared border, even if they only touch at a single point;
 - **over a bridge or through a tunnel**, by a public road, path or railway.
 
-Rivers count as land, so borders in a river count too, however short. Tiny islets in the sea or a lake, and detached bits of a kommun (exclaves), don't.
+A border counts at any length, and rivers count as land, so borders in a river count too. It must lie on _connected land_: the largest landmass, plus any island you can reach from it by a public road, path or railway, island to island. A border on an island nobody can drive or walk to, and one wholly on a detached bit of a kommun (an exclave), doesn't count.
 
 Gotland and Öckerö have no bridge or land border, so they are linked by ferry. They are dead ends: a route can start or end there, but never pass through.
 

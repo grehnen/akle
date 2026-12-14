@@ -80,16 +80,12 @@ describe("graphVersionFileContents", () => {
           {
             between: ["0180", "0125"],
             landLength: 42,
-            mainlandLength: 0,
-            islandLength: 42,
             exclaveOf: ["0180"],
             at: [17.83261, 59.3684],
           },
           {
             between: ["0114", "0115"],
             landLength: 0,
-            mainlandLength: 0,
-            islandLength: 0,
             exclaveOf: [],
             at: [18, 59.5],
           },
@@ -98,7 +94,7 @@ describe("graphVersionFileContents", () => {
       },
     });
     expect(withEvidence["land-borders.csv"]).toBe(
-      "a,b,land,mainland,island,exclave,at\n0114,0115,0,0,0,-,18 59.5\n0125,0180,42,0,42,0180,17.83261 59.3684\n",
+      "a,b,land,exclave,at\n0114,0115,0,-,18 59.5\n0125,0180,42,0180,17.83261 59.3684\n",
     );
     expect(withEvidence["point-touches.csv"]).toBe("a,b,at\n1407,1440,11.8 57.7\n");
   });

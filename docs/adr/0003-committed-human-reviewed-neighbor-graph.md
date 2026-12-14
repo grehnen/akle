@@ -2,8 +2,8 @@
 
 The neighbor graph is built from a pinned OSM extract by a local script, then committed to the repo along with a build report. CI checks the committed graph but never rebuilds it from OSM. The build flags pairs it can't trust on its own:
 
-- land borders under about 100 m
 - single-point touches on land
+- land borders only on an exclave
 - pairs linked only by a fixed link
 - problems across the whole graph: a kommun with no neighbors, a kommun the graph can't reach, or a kommun code missing from or extra to SCB's kommun list
 

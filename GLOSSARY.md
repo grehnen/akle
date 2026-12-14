@@ -13,8 +13,12 @@ One of Sweden's counties; every kommun lies in exactly one.
 _Avoid_: County, region, province
 
 **Neighbor**:
-A kommun connected to another for gameplay purposes, so a route may pass directly between them: by a land border on the mainland or on an island of at least 1 km², by a fixed link, or by ferry when a kommun has no other link. River areas count as land, so a border along or across a river is a land border and an island in a river is part of the land around it. A corner touch, where two borders meet at a single point on such land, counts as a land border. A land border only on islands and under 1000 m, or a land border wholly on an exclave, doesn't count; such a pair is a neighbor only through a fixed link or a human's verdict.
+A kommun connected to another for gameplay purposes, so a route may pass directly between them: by a land border of any length on **connected land**, by a fixed link, or by ferry when a kommun has no other link. River areas count as land, so a border along or across a river is a land border and an island in a river is part of the land around it. A corner touch, where two borders meet at a single point on connected land, counts as a land border. A land border wholly on an exclave doesn't count; such a pair is a neighbor only through a fixed link or a human's verdict.
 _Avoid_: Adjacent, bordering
+
+**Connected land**:
+The largest landmass in the OSM coastline plus every landmass reachable from it over public roads, paths or railways, island to island included; a public bridge to an islet connects it. An island in a lake is a landmass of its own.
+_Avoid_: Mainland, meaningful land
 
 **Neighbor graph**:
 The set of all neighbor pairs between kommuner, the source every route, shortest route and daily trip is computed from.
@@ -29,7 +33,7 @@ The graph version that applies to today's trip number, or before launch day the 
 _Avoid_: Latest version, newest version
 
 **Fixed link**:
-A public road, path or railway crossing the border between two kommuner, over water on a bridge, in a tunnel or over a causeway, or on land, whatever traffic it carries, that reaches meaningful land (the mainland or an island of at least 1 km²) on both sides, in each kommun's main part rather than an exclave. Only such a qualifying link makes the kommuner neighbors; a private road, driveway or track, a bridge to an islet, or a road into an exclave doesn't. A link of several ways qualifies when at least one of them does. Most fixed links join kommuner that are land neighbors anyway; one matters where the land border doesn't count, as with a road across a small island border.
+A public road, path or railway crossing the border between two kommuner, over water on a bridge, in a tunnel or over a causeway, or on land, whatever traffic it carries, that reaches **connected land** on both sides, in each kommun's main part rather than an exclave. Only such a qualifying link makes the kommuner neighbors; a private road or driveway, a way whose end reaches no connected land, or a road into an exclave doesn't. A link of several ways qualifies when at least one of them does. Most fixed links join kommuner that are land neighbors anyway; one matters where the land border doesn't count, as over a strait, where there is no land border.
 _Avoid_: Crossing, connection
 
 **Dead end**:
@@ -41,7 +45,7 @@ Any part of a kommun's boundary, water included, other than its largest part; an
 _Avoid_: Enclave, detached part
 
 **Flagged pair**:
-A pair of kommuner the graph build can't decide on alone, such as a very short land border, a land border only on small islands or only on an exclave, or a fixed link that doesn't qualify, so a human must give it a verdict.
+A pair of kommuner the graph build can't decide on alone, such as a corner touch, a land border only on an exclave, or a fixed link that doesn't qualify, so a human must give it a verdict.
 _Avoid_: Warning, suspect pair
 
 **Verdict**:

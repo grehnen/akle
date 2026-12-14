@@ -1,32 +1,13 @@
 import Flatbush from "flatbush";
 import type { KommunCode } from "../../src/graph/graphVersion";
 import { compareCodes } from "../../src/graph/kommunPair";
+import type { ConnectedLand } from "./connectedLand";
 import type { AreaGeometry, Line, Position, SharedBorder } from "./sharedBorders";
-
-/**
- * Where land is: land polygons (everything outside them is sea) and the lakes to leave out. River
- * areas are part of the land. Each land polygon must be a whole landmass, so its area is the
- * island's; the largest is the mainland.
- */
-export type LandWaterMask = {
-  land: readonly AreaGeometry[];
-  lakes: readonly AreaGeometry[];
-};
-
-/**
- * Islands smaller than this (m²), in the sea or in a lake, aren't meaningful land: a border on one
- * doesn't count, and the drawn shapes leave them out.
- */
-export const minIslandArea = 1_000_000;
 
 export type LandBorder = {
   between: readonly [KommunCode, KommunCode];
-  /** Length of the shared border on land, in whole metres. */
+  /** Length of the shared border on connected land, in whole metres. */
   landLength: number;
-  /** The part of it on the mainland: the largest land polygon, outside the islands in its lakes. */
-  mainlandLength: number;
-  /** The part of it on islands of {@link minIslandArea} or more, in the sea or in a lake. */
-  islandLength: number;
   /** The kommuner, by code, whose exclaves hold the whole border on land; empty without land. */
   exclaveOf: KommunCode[];
   /**
@@ -39,40 +20,33 @@ export type LandBorder = {
 const earthRadius = 6_371_008.8;
 
 /**
- * Measures how much of each shared border lies on land: inside the land mask, outside every lake,
- * and not on an island under {@link minIslandArea}. It splits that between the mainland and the
- * islands, and checks it against `onExclave`, which tells whether an edge of the border lies on
- * an exclave of a kommun (see `exclaveEdges`).
+ * Measures how much of each shared border lies on connected land (see `connectLand`), and checks
+ * it against `onExclave`, which tells whether an edge of the border lies on an exclave of a kommun
+ * (see `exclaveEdges`).
  */
 export function measureLandBorders(
   borders: readonly SharedBorder[],
-  mask: LandWaterMask,
+  land: Pick<ConnectedLand, "contains" | "crossings">,
   onExclave: (code: KommunCode, from: Position, to: Position) => boolean = () => false,
 ): LandBorder[] {
-  const { indexes, landKind } = landIndexes(mask);
-  const pieceKind = (point: Position) => landKind(point) ?? "water";
   return borders.map((border) => {
     const tally: Tally = {
-      mainland: 0,
-      island: 0,
+      land: 0,
       offExclave: [0, 0],
       longest: { land: undefined, any: undefined },
     };
     const exclaveSides = (from: Position, to: Position) =>
       [onExclave(border.between[0], from, to), onExclave(border.between[1], from, to)] as const;
     for (const line of border.lines) {
-      measureLine(line, indexes, pieceKind, exclaveSides, tally);
+      measureLine(line, land, exclaveSides, tally);
     }
-    const land = tally.mainland + tally.island;
     const piece = tally.longest.land ?? tally.longest.any;
     const middle = piece ? interpolate(piece.from, piece.to, 0.5) : [0, 0];
     return {
       between: border.between,
-      landLength: Math.round(land),
-      mainlandLength: Math.round(tally.mainland),
-      islandLength: Math.round(tally.island),
+      landLength: Math.round(tally.land),
       exclaveOf:
-        land > 0
+        tally.land > 0
           ? border.between
               .filter((_, side) => Math.round(tally.offExclave[side]) === 0)
               .sort(compareCodes)
@@ -83,74 +57,12 @@ export function measureLandBorders(
 }
 
 type Piece = { from: Position; to: Position; length: number };
-type LandKind = "mainland" | "island";
-type PieceKind = LandKind | "water";
 /** What a border's pieces add up to on land; `offExclave` per side of the pair. */
 type Tally = {
-  mainland: number;
-  island: number;
+  land: number;
   offExclave: [number, number];
   longest: { land: Piece | undefined; any: Piece | undefined };
 };
-
-/**
- * Whether a point is on land: inside the land mask, outside every lake, and not on an island under
- * {@link minIslandArea}.
- */
-export function pointOnLand(mask: LandWaterMask): (point: Position) => boolean {
-  return landIndexes(mask).isOnLand;
-}
-
-function landIndexes(mask: LandWaterMask): {
-  indexes: PolygonIndex[];
-  isOnLand: (point: Position) => boolean;
-  landKind: (point: Position) => LandKind | undefined;
-} {
-  const land = new PolygonIndex(mask.land);
-  const lakes = new PolygonIndex(mask.lakes);
-  const islets = new PolygonIndex(smallIslands(mask));
-  const isOnLand = (point: Position) =>
-    land.contains(point) && !lakes.contains(point) && !islets.contains(point);
-  const largest = mask.land.reduce<AreaGeometry | undefined>(
-    (max, geometry) =>
-      max === undefined || sphericalArea(geometry) > sphericalArea(max) ? geometry : max,
-    undefined,
-  );
-  const mainland = new PolygonIndex(largest ? [largest] : []);
-  // The mainland polygon covers its lakes, so the islands in them are holes of the lakes.
-  const lakeIslands = new PolygonIndex(asPolygons(lakeHoles(mask).filter(isBigIsland)));
-  return {
-    // Every mainland and lake island edge is a land or lake edge, so these find all the crossings.
-    indexes: [land, lakes, islets],
-    isOnLand,
-    landKind: (point) => {
-      if (!isOnLand(point)) return undefined;
-      return mainland.contains(point) && !lakeIslands.contains(point) ? "mainland" : "island";
-    },
-  };
-}
-
-/** Islands under {@link minIslandArea}: small land polygons, and small holes in lakes. */
-function smallIslands(mask: LandWaterMask): AreaGeometry[] {
-  const inSea = mask.land.flatMap(polygonsOf).map(([outer]) => outer);
-  return asPolygons([...inSea, ...lakeHoles(mask)].filter((ring) => !isBigIsland(ring)));
-}
-
-function lakeHoles(mask: LandWaterMask): Position[][] {
-  return mask.lakes.flatMap(polygonsOf).flatMap(([, ...holes]) => holes);
-}
-
-function isBigIsland(ring: readonly Position[]): boolean {
-  return ringArea(ring) >= minIslandArea;
-}
-
-function asPolygons(rings: Position[][]): AreaGeometry[] {
-  return rings.map((ring) => ({ type: "Polygon", coordinates: [ring] }));
-}
-
-function polygonsOf(geometry: AreaGeometry): Position[][][] {
-  return geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
-}
 
 /** Area in m² on a sphere; outer rings minus holes. */
 export function sphericalArea(geometry: AreaGeometry): number {
@@ -159,6 +71,10 @@ export function sphericalArea(geometry: AreaGeometry): number {
       total + ringArea(outer) - holes.reduce((sum, hole) => sum + ringArea(hole), 0),
     0,
   );
+}
+
+export function polygonsOf(geometry: AreaGeometry): Position[][][] {
+  return geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
 }
 
 function ringArea(ring: readonly Position[]): number {
@@ -207,19 +123,18 @@ function bounds(geometry: AreaGeometry): [number, number, number, number] {
 }
 
 /**
- * Splits each segment where it crosses a mask edge and adds up the pieces whose midpoint is on
- * land. Between two crossings a line can't change sides, so a piece's kind is reused until the
- * next crossing.
+ * Splits each segment where it crosses a landmass or lake edge and adds up the pieces whose
+ * midpoint is on connected land. Between two crossings a line can't change sides, so a piece's
+ * status is reused until the next crossing.
  */
 function measureLine(
   line: Line,
-  indexes: readonly PolygonIndex[],
-  pieceKind: (point: Position) => PieceKind,
+  land: Pick<ConnectedLand, "contains" | "crossings">,
   exclaveSides: (from: Position, to: Position) => readonly [boolean, boolean],
   tally: Tally,
 ): void {
   const { longest } = tally;
-  let status: PieceKind | undefined;
+  let onLand: boolean | undefined;
   for (let index = 0; index + 1 < line.length; index++) {
     const [from, to] = [line[index], line[index + 1]];
     const segmentLength = haversine(from, to);
@@ -227,22 +142,22 @@ function measureLine(
       longest.any = { from, to, length: segmentLength };
     }
     const onExclave = exclaveSides(from, to);
-    const contacts = indexes.flatMap((polygons) => polygons.crossings(from, to));
-    const cuts = [...new Set(contacts)].filter((t) => t > 0 && t < 1).sort((a, b) => a - b);
+    const contacts = land.crossings(from, to);
+    const cuts = contacts.filter((t) => t > 0 && t < 1);
     const stops = [0, ...cuts, 1];
-    // Touching a mask edge, even at a vertex, may change sides.
-    if (contacts.length > 0) status = undefined;
+    // Touching an edge, even at a vertex, may change sides.
+    if (contacts.length > 0) onLand = undefined;
     for (let piece = 0; piece + 1 < stops.length; piece++) {
       const [start, end] = [
         interpolate(from, to, stops[piece]),
         interpolate(from, to, stops[piece + 1]),
       ];
-      if (status === undefined || piece > 0) {
-        status = pieceKind(interpolate(start, end, 0.5));
+      if (onLand === undefined || piece > 0) {
+        onLand = land.contains(interpolate(start, end, 0.5));
       }
-      if (status !== "water") {
+      if (onLand) {
         const pieceLength = haversine(start, end);
-        tally[status] += pieceLength;
+        tally.land += pieceLength;
         onExclave.forEach((isOnExclave, side) => {
           if (!isOnExclave) tally.offExclave[side] += pieceLength;
         });
@@ -251,11 +166,11 @@ function measureLine(
         }
       }
     }
-    if (contacts.length > 0) status = undefined;
+    if (contacts.length > 0) onLand = undefined;
   }
 }
 
-type Edge = { polygon: number; from: Position; to: Position };
+type Edge = { polygon: number; outer: boolean; from: Position; to: Position };
 
 /** Polygons with their edges in a spatial index, for crossings and point-in-polygon tests. */
 export class PolygonIndex {
@@ -265,13 +180,19 @@ export class PolygonIndex {
 
   constructor(polygons: readonly AreaGeometry[]) {
     polygons.forEach((geometry, polygon) => {
-      const rings =
-        geometry.type === "Polygon" ? geometry.coordinates : geometry.coordinates.flat();
-      for (const ring of rings) {
-        for (let index = 0; index + 1 < ring.length; index++) {
-          this.edges.push({ polygon, from: ring[index], to: ring[index + 1] });
-          this.maxX = Math.max(this.maxX, ring[index][0]);
-        }
+      const parts = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+      for (const rings of parts) {
+        rings.forEach((ring, ringIndex) => {
+          for (let index = 0; index + 1 < ring.length; index++) {
+            this.edges.push({
+              polygon,
+              outer: ringIndex === 0,
+              from: ring[index],
+              to: ring[index + 1],
+            });
+            this.maxX = Math.max(this.maxX, ring[index][0]);
+          }
+        });
       }
     });
     if (this.edges.length === 0) return;
@@ -287,9 +208,14 @@ export class PolygonIndex {
     this.index.finish();
   }
 
-  /** Whether a point lies inside any polygon: an odd number of a polygon's edges cross the ray east. */
-  contains([x, y]: Position): boolean {
-    if (!this.index) return false;
+  /** Whether a point lies inside any polygon. */
+  contains(point: Position): boolean {
+    return this.containing(point).length > 0;
+  }
+
+  /** The polygons a point lies inside: an odd number of a polygon's edges cross the ray east. */
+  containing([x, y]: Position): number[] {
+    if (!this.index) return [];
     const crossingsByPolygon = new Map<number, number>();
     for (const id of this.index.search(x, y, this.maxX, y)) {
       const { polygon, from, to } = this.edges[id];
@@ -298,7 +224,27 @@ export class PolygonIndex {
       if (crossingX > x)
         crossingsByPolygon.set(polygon, (crossingsByPolygon.get(polygon) ?? 0) + 1);
     }
-    return [...crossingsByPolygon.values()].some((count) => count % 2 === 1);
+    return [...crossingsByPolygon]
+      .filter(([, count]) => count % 2 === 1)
+      .map(([polygon]) => polygon);
+  }
+
+  /** The polygons with an edge within `tolerance` (degrees) of the point; `outer` for the outer ring's. */
+  edgesNear([x, y]: Position, tolerance: number): { polygon: number; outer: boolean }[] {
+    if (!this.index) return [];
+    const found = new Map<string, { polygon: number; outer: boolean }>();
+    for (const id of this.index.search(
+      x - tolerance,
+      y - tolerance,
+      x + tolerance,
+      y + tolerance,
+    )) {
+      const { polygon, outer, from, to } = this.edges[id];
+      if (distanceToSegment([x, y], from, to) <= tolerance) {
+        found.set(`${polygon}:${outer}`, { polygon, outer });
+      }
+    }
+    return [...found.values()];
   }
 
   /** Where along the segment (0–1) it crosses a polygon edge. */
@@ -317,6 +263,19 @@ export class PolygonIndex {
     }
     return found;
   }
+}
+
+function distanceToSegment(point: Position, from: Position, to: Position): number {
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const lengthSquared = dx * dx + dy * dy;
+  const t =
+    lengthSquared === 0
+      ? 0
+      : Math.max(
+          0,
+          Math.min(1, ((point[0] - from[0]) * dx + (point[1] - from[1]) * dy) / lengthSquared),
+        );
+  return Math.hypot(point[0] - (from[0] + t * dx), point[1] - (from[1] + t * dy));
 }
 
 /** Where along a–b (0–1) it crosses c–d, if it does. */
