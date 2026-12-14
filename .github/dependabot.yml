@@ -4,6 +4,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 20
     commit-message:
       prefix: "⬆️"
 
@@ -11,5 +12,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 10
     commit-message:
       prefix: "⬆️"
