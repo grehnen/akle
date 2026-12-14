@@ -4,7 +4,7 @@ Domain terms are in [GLOSSARY.md](../GLOSSARY.md), decisions in [adr/](adr/), an
 
 ## Development
 
-Needs the Bun version in `package.json` and the Node version in `.node-version`: the Cloudflare Vite plugin and the `cf` CLI load `cloudflare.config.ts` with Node, because it can't load on Bun.
+Needs the Bun version in `package.json` (`packageManager`, which `bun run bun-version:check` requires to equal the exact `@types/bun` version) and the Node version in `.node-version`: the Cloudflare Vite plugin and the `cf` CLI load `cloudflare.config.ts` with Node, because it can't load on Bun.
 
 ```sh
 bun install

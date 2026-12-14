@@ -68,6 +68,9 @@ jobs:
           BASE_REVISION: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: bun run graph-versions:check --base "$BASE_REVISION"
 
+      - name: Bun version check
+        run: bun run bun-version:check
+
       - name: Build
         run: bunx vite build
 
