@@ -36,7 +36,7 @@ reviewed:
   - keep: ["0305", "0330"]
     names: [Håbo, Knivsta]
     kinds: [non-qualifying-link]
-    reason: Linked only by way 956692672, a short unpaved private driveway bridge to an islet under 1 km²; not a public link to meaningful land, so they aren't neighbors.
+    reason: Linked only by way 956692672, a short unpaved private driveway bridge to an islet; a private way doesn't join the islet to connected land, so they aren't neighbors.
   - keep: ["0331", "2084"]
     names: [Heby, Avesta]
     kinds: [point-touch]
