@@ -10,9 +10,8 @@ const kommuner = [
 ];
 
 type LandBorder = BuildEvidence["landBorders"][number];
-/** A land border, all on the mainland and off any exclave unless it says otherwise. */
-type TestBorder = Omit<LandBorder, "mainlandLength" | "islandLength" | "exclaveOf"> &
-  Partial<LandBorder>;
+/** A land border, off any exclave unless it says otherwise. */
+type TestBorder = Omit<LandBorder, "exclaveOf"> & Partial<LandBorder>;
 
 /** A chain 0001–0002–0003–0004 of long land borders. */
 function evidence(
@@ -32,8 +31,6 @@ function evidence(
     fixedLinks: [],
     ...changes,
     landBorders: landBorders.map((border) => ({
-      mainlandLength: border.landLength,
-      islandLength: 0,
       exclaveOf: [],
       ...border,
     })),
@@ -59,168 +56,19 @@ describe("reviewNeighborGraph", () => {
     expect(review.graphProblems).toEqual([]);
   });
 
-  test("flags a land border under 100 m with its length", () => {
+  test("a land border of any length on land makes a neighbor, without a flag", () => {
     const review = reviewNeighborGraph(
       evidence({
         landBorders: [
-          { between: ["0001", "0002"], landLength: 5000, at: [18, 59] },
+          { between: ["0001", "0002"], landLength: 1, at: [18, 59] },
           { between: ["0002", "0003"], landLength: 42, at: [18.1, 59] },
           { between: ["0003", "0004"], landLength: 100, at: [18.2, 59] },
         ],
       }),
       noOverrides,
     );
-    expect(review.flaggedPairs).toEqual([
-      {
-        between: ["0002", "0003"],
-        kinds: ["short-border"],
-        landLength: 42,
-        at: [18.1, 59],
-        built: ["land"],
-      },
-    ]);
-  });
-
-  test("flags a land border under 1000 m that lies only on islands, with how it splits", () => {
-    const review = reviewNeighborGraph(
-      evidence({
-        landBorders: [
-          {
-            between: ["0001", "0002"],
-            landLength: 328,
-            mainlandLength: 0,
-            islandLength: 328,
-            at: [18, 59],
-          },
-          {
-            between: ["0002", "0003"],
-            landLength: 1000,
-            mainlandLength: 0,
-            islandLength: 1000,
-            at: [18.1, 59],
-          },
-          {
-            between: ["0003", "0004"],
-            landLength: 305,
-            mainlandLength: 5,
-            islandLength: 300,
-            at: [18.2, 59],
-          },
-        ],
-        fixedLinks: [{ between: ["0002", "0003"], ways: [7], failures: [] }],
-      }),
-      noOverrides,
-    );
-    expect(review.flaggedPairs).toEqual([
-      {
-        between: ["0001", "0002"],
-        kinds: ["island-border"],
-        landLength: 328,
-        mainlandLength: 0,
-        islandLength: 328,
-        at: [18, 59],
-        built: [],
-      },
-    ]);
-    expect(review.links.map((link) => link.between.join("-"))).toEqual([
-      "0002-0003",
-      "0002-0003",
-      "0003-0004",
-    ]);
-  });
-
-  describe("an island border of 1000 m or more", () => {
-    const withLongIslandBorder = (changes: Omit<Partial<BuildEvidence>, "landBorders"> = {}) =>
-      evidence({
-        landBorders: [
-          { between: ["0001", "0002"], landLength: 5000, at: [18, 59] },
-          {
-            between: ["0002", "0003"],
-            landLength: 1000,
-            mainlandLength: 0,
-            islandLength: 1000,
-            at: [18.1, 59],
-          },
-          { between: ["0003", "0004"], landLength: 2000, at: [18.2, 59] },
-        ],
-        ...changes,
-      });
-
-    test("makes a land neighbor, flagged when it is the pair's only valid link", () => {
-      const review = reviewNeighborGraph(withLongIslandBorder(), noOverrides);
-      expect(review.flaggedPairs).toEqual([
-        {
-          between: ["0002", "0003"],
-          kinds: ["island-border"],
-          landLength: 1000,
-          mainlandLength: 0,
-          islandLength: 1000,
-          at: [18.1, 59],
-          built: ["land"],
-        },
-      ]);
-      expect(review.links).toContainEqual({ between: ["0002", "0003"], kind: "land" });
-    });
-
-    test("isn't flagged when a qualifying fixed link also joins the pair", () => {
-      const review = reviewNeighborGraph(
-        withLongIslandBorder({
-          fixedLinks: [{ between: ["0002", "0003"], ways: [7], failures: [] }],
-        }),
-        noOverrides,
-      );
-      expect(review.flaggedPairs).toEqual([]);
-    });
-
-    test("is flagged when the only fixed link doesn't qualify", () => {
-      const review = reviewNeighborGraph(
-        withLongIslandBorder({
-          fixedLinks: [
-            {
-              between: ["0002", "0003"],
-              ways: [7],
-              failures: [{ way: 7, reasons: ["service=driveway"] }],
-            },
-          ],
-        }),
-        noOverrides,
-      );
-      expect(review.flaggedPairs.map(({ between, kinds }) => ({ between, kinds }))).toEqual([
-        { between: ["0002", "0003"], kinds: ["island-border"] },
-      ]);
-    });
-
-    test("isn't flagged when the pair also touches at a point on land", () => {
-      const review = reviewNeighborGraph(
-        withLongIslandBorder({ pointTouches: [{ between: ["0002", "0003"], at: [18.1, 59.1] }] }),
-        noOverrides,
-      );
-      expect(review.flaggedPairs.map(({ between, kinds }) => ({ between, kinds }))).toEqual([
-        { between: ["0002", "0003"], kinds: ["point-touch"] },
-      ]);
-    });
-  });
-
-  test("an island border is also short when under 100 m", () => {
-    const review = reviewNeighborGraph(
-      evidence({
-        landBorders: [
-          { between: ["0001", "0002"], landLength: 5000, at: [18, 59] },
-          {
-            between: ["0002", "0003"],
-            landLength: 42,
-            mainlandLength: 0,
-            islandLength: 42,
-            at: [18.1, 59],
-          },
-          { between: ["0003", "0004"], landLength: 2000, at: [18.2, 59] },
-        ],
-      }),
-      noOverrides,
-    );
-    expect(review.flaggedPairs.map((flag) => flag.kinds)).toEqual([
-      ["short-border", "island-border"],
-    ]);
+    expect(review.links).toHaveLength(3);
+    expect(review.flaggedPairs).toEqual([]);
   });
 
   test("drops and flags a land border that lies wholly on an exclave, at any length", () => {
@@ -336,13 +184,7 @@ describe("reviewNeighborGraph", () => {
       evidence({
         landBorders: [
           { between: ["0001", "0002"], landLength: 5000, at: [18, 59] },
-          {
-            between: ["0002", "0003"],
-            landLength: 328,
-            mainlandLength: 0,
-            islandLength: 328,
-            at: [18.1, 59],
-          },
+          { between: ["0002", "0003"], landLength: 0, at: [18.1, 59] },
           { between: ["0003", "0004"], landLength: 2000, at: [18.2, 59] },
         ],
         fixedLinks: [
@@ -356,19 +198,7 @@ describe("reviewNeighborGraph", () => {
       noOverrides,
     );
     expect(review.links).toContainEqual({ between: ["0002", "0003"], kind: "fixed" });
-    expect(review.flaggedPairs).toEqual([
-      {
-        between: ["0002", "0003"],
-        kinds: ["island-border"],
-        landLength: 328,
-        mainlandLength: 0,
-        islandLength: 328,
-        ways: [7, 9],
-        failures: [{ way: 9, reasons: ["no-land-end"] }],
-        at: [18.1, 59],
-        built: ["fixed"],
-      },
-    ]);
+    expect(review.flaggedPairs).toEqual([]);
   });
 
   /** 0002–0003 share only a water border, crossed only by a driveway bridge to an islet. */
@@ -426,25 +256,14 @@ describe("reviewNeighborGraph", () => {
     expect(review.flaggedPairs).toEqual([]);
   });
 
-  /** 0002–0003 share a short land border only on islands, and Bo's exclave holds 0003–0004's. */
+  /** Cil's exclave holds 0002–0003's land border, and Dal's holds 0003–0004's. */
   const doubtfulBorders: TestBorder[] = [
     { between: ["0001", "0002"], landLength: 5000, at: [18, 59] },
-    {
-      between: ["0002", "0003"],
-      landLength: 328,
-      mainlandLength: 0,
-      islandLength: 328,
-      at: [18.1, 59],
-    },
-    {
-      between: ["0003", "0004"],
-      landLength: 2000,
-      exclaveOf: ["0004"],
-      at: [18.2, 59],
-    },
+    { between: ["0002", "0003"], landLength: 328, exclaveOf: ["0003"], at: [18.1, 59] },
+    { between: ["0003", "0004"], landLength: 2000, exclaveOf: ["0004"], at: [18.2, 59] },
   ];
 
-  test("a qualifying fixed link keeps a pair whose island or exclave border is dropped", () => {
+  test("a qualifying fixed link keeps a pair whose exclave border is dropped", () => {
     const review = reviewNeighborGraph(
       evidence({
         landBorders: doubtfulBorders,
@@ -467,12 +286,8 @@ describe("reviewNeighborGraph", () => {
         built,
       })),
     ).toEqual([
-      { between: ["0002", "0003"], kinds: ["island-border"], built: ["fixed"] },
-      {
-        between: ["0003", "0004"],
-        kinds: ["exclave-border"],
-        built: ["fixed"],
-      },
+      { between: ["0002", "0003"], kinds: ["exclave-border"], built: ["fixed"] },
+      { between: ["0003", "0004"], kinds: ["exclave-border"], built: ["fixed"] },
     ]);
   });
 
@@ -494,14 +309,14 @@ describe("reviewNeighborGraph", () => {
     ).toEqual([
       {
         between: ["0002", "0003"],
-        kinds: ["non-qualifying-link", "island-border"],
+        kinds: ["non-qualifying-link", "exclave-border"],
         built: [],
       },
       { between: ["0003", "0004"], kinds: ["exclave-border"], built: [] },
     ]);
   });
 
-  test("an add puts a dropped island or exclave pair back and is its verdict", () => {
+  test("an add puts a dropped exclave pair back and is its verdict", () => {
     const add = (between: [string, string]) => ({
       between,
       action: "add" as const,
@@ -564,34 +379,37 @@ describe("reviewNeighborGraph", () => {
           { between: ["0002", "0003"], landLength: 3000, at: [18.1, 59] },
           { between: ["0003", "0004"], landLength: 20, exclaveOf: ["0004"], at: [18.2, 59] },
         ],
+        pointTouches: [{ between: ["0003", "0004"], at: [18.2, 59.1] }],
       }),
       noOverrides,
     );
     expect(review.flaggedPairs.map((flag) => flag.kinds)).toEqual([
-      ["short-border", "exclave-border"],
+      ["point-touch", "exclave-border"],
     ]);
   });
 
-  const shortBo = evidence({
+  /** 0002–0003 share no land border, only a point on land. */
+  const touchingBo = evidence({
     landBorders: [
       { between: ["0001", "0002"], landLength: 5000, at: [18, 59] },
-      { between: ["0002", "0003"], landLength: 42, at: [18.1, 59] },
+      { between: ["0002", "0003"], landLength: 0, at: [18.1, 59] },
       { between: ["0003", "0004"], landLength: 2000, at: [18.2, 59] },
     ],
+    pointTouches: [{ between: ["0002", "0003"], at: [18.1, 59] }],
   });
 
   test("fails on a flag without a verdict", () => {
-    const review = reviewNeighborGraph(shortBo, noOverrides);
+    const review = reviewNeighborGraph(touchingBo, noOverrides);
     expect(review.flaggedPairs[0].verdict).toBeUndefined();
     expect(review.problems).toEqual([
-      "0002-0003 (Bo–Cil) is flagged short-border but has no verdict",
+      "0002-0003 (Bo–Cil) is flagged point-touch but has no verdict",
     ]);
   });
 
   test("a keep covering every flag kind is the pair's verdict", () => {
-    const review = reviewNeighborGraph(shortBo, {
+    const review = reviewNeighborGraph(touchingBo, {
       ...noOverrides,
-      reviewed: [{ between: ["0002", "0003"], kinds: ["short-border"], reason: "Real." }],
+      reviewed: [{ between: ["0002", "0003"], kinds: ["point-touch"], reason: "Real." }],
     });
     expect(review.flaggedPairs[0].verdict).toEqual({
       action: "keep",
@@ -603,10 +421,10 @@ describe("reviewNeighborGraph", () => {
   test("fails on a reviewed pair now flagged for a new kind", () => {
     const review = reviewNeighborGraph(
       {
-        ...shortBo,
-        landBorders: shortBo.landBorders.map((border) =>
+        ...touchingBo,
+        landBorders: touchingBo.landBorders.map((border) =>
           border.between[0] === "0002"
-            ? { ...border, mainlandLength: 0, islandLength: border.landLength }
+            ? { ...border, landLength: 3000, exclaveOf: ["0003"] }
             : border,
         ),
       },
@@ -615,41 +433,41 @@ describe("reviewNeighborGraph", () => {
         reviewed: [
           {
             between: ["0002", "0003"],
-            kinds: ["short-border"],
+            kinds: ["point-touch"],
             reason: "Real.",
           },
         ],
       },
     );
     expect(review.problems).toEqual([
-      "0002-0003 (Bo–Cil) is now also flagged island-border, which its keep doesn't cover",
+      "0002-0003 (Bo–Cil) is now also flagged exclave-border, which its keep doesn't cover",
     ]);
   });
 
   test("fails on a keep for a pair or a kind no longer flagged", () => {
-    const review = reviewNeighborGraph(shortBo, {
+    const review = reviewNeighborGraph(touchingBo, {
       ...noOverrides,
       reviewed: [
         {
           between: ["0002", "0003"],
-          kinds: ["short-border", "point-touch"],
+          kinds: ["point-touch", "exclave-border"],
           reason: "Real.",
         },
         {
           between: ["0001", "0002"],
-          kinds: ["short-border"],
-          reason: "Was short.",
+          kinds: ["exclave-border"],
+          reason: "Was an exclave.",
         },
       ],
     });
     expect(review.problems).toEqual([
       "0001-0002 (Ada–Bo): stale keep, the pair is no longer flagged; delete the entry",
-      "0002-0003 (Bo–Cil): stale keep, the pair is no longer flagged point-touch; drop the kind",
+      "0002-0003 (Bo–Cil): stale keep, the pair is no longer flagged exclave-border; drop the kind",
     ]);
   });
 
   test("a remove takes the pair out of the graph and is its verdict", () => {
-    const review = reviewNeighborGraph(shortBo, {
+    const review = reviewNeighborGraph(touchingBo, {
       ...noOverrides,
       overrides: [
         {
@@ -679,8 +497,7 @@ describe("reviewNeighborGraph", () => {
           {
             between: ["0001", "0004"],
             landLength: 300,
-            mainlandLength: 0,
-            islandLength: 300,
+            exclaveOf: ["0004"],
             at: [18.3, 59],
           },
         ],
@@ -766,8 +583,6 @@ describe("reviewNeighborGraph", () => {
           {
             between: ["0005", "0006"],
             landLength: 900,
-            mainlandLength: 900,
-            islandLength: 0,
             exclaveOf: [],
             at: [19, 60],
           },

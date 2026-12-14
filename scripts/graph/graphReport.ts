@@ -94,13 +94,7 @@ export function graphReport({ version, kommuner, review, previous }: GraphReport
 
 function measurements(flag: FlaggedPair, names: (codes: readonly KommunCode[]) => string): string {
   const parts: string[] = [];
-  if (flag.landLength !== undefined) {
-    const split =
-      flag.islandLength === undefined
-        ? ""
-        : ` (${flag.mainlandLength} m mainland, ${flag.islandLength} m islands)`;
-    parts.push(`land border ${flag.landLength} m${split}`);
-  }
+  if (flag.landLength !== undefined) parts.push(`land border ${flag.landLength} m`);
   if (flag.exclaveOf) {
     const owners = flag.exclaveOf.map((code) => names([code]));
     parts.push(
@@ -129,7 +123,7 @@ function wayLink(way: number): string {
 }
 
 function failureText(reason: LinkFailure): string {
-  if (reason === "no-land-end") return "an end off the mainland and islands of 1 km² or more";
+  if (reason === "no-land-end") return "an end off connected land";
   if (reason === "exclave-end")
     return "an end on land off the main part of its kommun, such as an exclave";
   return reason;

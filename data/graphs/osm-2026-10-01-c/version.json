@@ -1,6 +1,6 @@
 {
   "id": "osm-2026-10-01-c",
-  "startsAtTrip": 50,
+  "startsAtTrip": 55,
   "source": {
     "extract": {
       "url": "https://download.geofabrik.de/europe/sweden-261001.osm.pbf",

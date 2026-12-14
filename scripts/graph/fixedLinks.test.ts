@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { connectLand, type LandWaterMask } from "./connectedLand";
 import {
+  blockedSteps,
   crossesABorder,
   findFixedLinks,
+  isPublicWay,
   qualifies,
   type LinkFailure,
   type LinkWay,
@@ -52,18 +55,47 @@ const road = (id: number, line: LinkWay["line"], tags: LinkWay["tags"] = {}): Li
   line,
 });
 
+// A bridge over the strait away from the border, which joins the land north of it to the land
+// south of it, the larger.
+const connector = road(100, [
+  [3, 3],
+  [3, 7],
+]);
+
 // An island of about 0.4 km² in the strait, just east of the border.
 const eastIslet = box(0.001, 4.998, 0.009, 5.002);
 
+/** The fixed links of `ways`, which join land with `network` and the connector: the public ones. */
+function linksOf(
+  ways: LinkWay[],
+  {
+    land = mask,
+    network = [],
+    inMainPart,
+    borders = [border],
+  }: {
+    land?: LandWaterMask;
+    network?: LinkWay[];
+    inMainPart?: (code: string, point: number[]) => boolean;
+    borders?: SharedBorder[];
+  } = {},
+) {
+  const landWays = [...ways, ...network, connector].map(({ id, line, tags }) => ({
+    id,
+    line,
+    isPublic: isPublicWay(tags),
+  }));
+  const connected = connectLand(land, landWays, blockedSteps(borders, ways));
+  return findFixedLinks(borders, ways, connected, inMainPart);
+}
+
 describe("findFixedLinks", () => {
   test("a way crossing a border over water links the two kommuner", () => {
-    expect(findFixedLinks([border], [way(7, 5)], mask)).toEqual([
-      { between: ["0001", "0002"], ways: [7], failures: [] },
-    ]);
+    expect(linksOf([way(7, 5)])).toEqual([{ between: ["0001", "0002"], ways: [7], failures: [] }]);
   });
 
   test("a road crossing the border on land links the two kommuner too", () => {
-    expect(findFixedLinks([border], [way(7, 2, { bridge: undefined })], mask)).toEqual([
+    expect(linksOf([way(7, 2, { bridge: undefined })])).toEqual([
       { between: ["0001", "0002"], ways: [7], failures: [] },
     ]);
   });
@@ -72,14 +104,14 @@ describe("findFixedLinks", () => {
     // 0002's main part is the strip 0 < x < 0.5; the land the way reaches at x = 1 is an exclave.
     const offMainPart = (code: string, [x]: number[]) =>
       code === "0001" ? x < 0 : x > 0 && x < 0.5;
-    expect(findFixedLinks([border], [way(7, 2)], mask, undefined, offMainPart)).toEqual([
+    expect(linksOf([way(7, 2)], { inMainPart: offMainPart })).toEqual([
       { between: ["0001", "0002"], ways: [7], failures: [{ way: 7, reasons: ["exclave-end"] }] },
     ]);
   });
 
   test("a way must reach each kommun's main part on its own side", () => {
     const onlyFirst = (code: string, [x]: number[]) => code === "0001" && x < 0;
-    expect(findFixedLinks([border], [way(7, 2)], mask, undefined, onlyFirst)).toEqual([
+    expect(linksOf([way(7, 2)], { inMainPart: onlyFirst })).toEqual([
       { between: ["0001", "0002"], ways: [7], failures: [{ way: 7, reasons: ["exclave-end"] }] },
     ]);
   });
@@ -91,13 +123,13 @@ describe("findFixedLinks", () => {
       [0, 2],
       [-1, 2.5],
     ]);
-    expect(findFixedLinks([border], [touching], mask, undefined, sides)).toEqual([]);
+    expect(linksOf([touching], { inMainPart: sides })).toEqual([]);
     const through = road(4, [
       [-1, 2],
       [0, 2],
       [1, 2],
     ]);
-    expect(findFixedLinks([border], [touching, through], mask, undefined, sides)).toEqual([
+    expect(linksOf([touching, through], { inMainPart: sides })).toEqual([
       { between: ["0001", "0002"], ways: [4], failures: [] },
     ]);
   });
@@ -123,7 +155,7 @@ describe("findFixedLinks", () => {
       [0.3, 4.6],
       [1, 3],
     ]);
-    const links = findFixedLinks([border, second], [pier, toLand], mask);
+    const links = linksOf([pier, toLand], { borders: [border, second] });
     expect(links.find((link) => link.between.join() === "0001,0002")).toEqual({
       between: ["0001", "0002"],
       ways: [3],
@@ -131,11 +163,11 @@ describe("findFixedLinks", () => {
     });
   });
 
-  test("a way crossing the border on an island under 1 km² crosses water", () => {
+  test("a way crossing the border over an island that nothing joins crosses water", () => {
     const islet = box(-0.004, 4.998, 0.004, 5.002);
-    expect(findFixedLinks([border], [way(7, 5)], { ...mask, land: [...mask.land, islet] })).toEqual(
-      [{ between: ["0001", "0002"], ways: [7], failures: [] }],
-    );
+    expect(linksOf([way(7, 5)], { land: { ...mask, land: [...mask.land, islet] } })).toEqual([
+      { between: ["0001", "0002"], ways: [7], failures: [] },
+    ]);
   });
 
   test.each([
@@ -147,19 +179,24 @@ describe("findFixedLinks", () => {
     { ice_road: "yes" },
     { winter_road: "yes" },
     { ford: "yes" },
-    { railway: "ferry", highway: undefined },
-  ])("a way tagged %o is no fixed link", (tags) => {
-    const unusable = way(7, 5, tags);
-    expect(findFixedLinks([border], [unusable], mask)).toEqual([]);
+    { highway: "track" },
+  ])("a way tagged %o is a fixed link", (tags) => {
+    expect(linksOf([way(7, 5, tags)])).toEqual([
+      { between: ["0001", "0002"], ways: [7], failures: [] },
+    ]);
+  });
+
+  test("a way with neither highway nor railway is no fixed link", () => {
+    expect(linksOf([way(7, 5, { highway: undefined, route: "ferry" })])).toEqual([]);
   });
 
   test("records every crossing way of a pair once, ascending", () => {
     const railway = { highway: undefined, railway: "rail" };
-    const links = findFixedLinks(
-      [border],
-      [way(9, 5.5, railway), way(3, 4.5, { highway: "cycleway" }), way(9, 5.2, railway)],
-      mask,
-    );
+    const links = linksOf([
+      way(9, 5.5, railway),
+      way(3, 4.5, { highway: "cycleway" }),
+      way(9, 5.2, railway),
+    ]);
     expect(links).toEqual([{ between: ["0001", "0002"], ways: [3, 9], failures: [] }]);
   });
 
@@ -167,50 +204,64 @@ describe("findFixedLinks", () => {
     [{ access: "private" }, ["access=private"]],
     [{ access: "no" }, ["access=no"]],
     [{ highway: "service", service: "driveway" }, ["service=driveway"]],
-    [{ highway: "track" }, ["highway=track"]],
   ])("a way tagged %o is a fixed link that isn't public", (tags, reasons) => {
-    expect(findFixedLinks([border], [way(7, 5, tags)], mask)).toEqual([
+    expect(linksOf([way(7, 5, tags)])).toEqual([
       { between: ["0001", "0002"], ways: [7], failures: [{ way: 7, reasons }] },
     ]);
   });
 
   test("a link that qualifies lists only its passing ways", () => {
-    const links = findFixedLinks(
-      [border],
-      [way(3, 4.5), way(9, 5.5, { highway: "track", access: "no" })],
-      mask,
-    );
+    const links = linksOf([way(3, 4.5), way(9, 5.5, { access: "no" })]);
     expect(links).toEqual([{ between: ["0001", "0002"], ways: [3], failures: [] }]);
   });
 
   test("a link that doesn't qualify lists every way and why it fails", () => {
-    const links = findFixedLinks(
-      [border],
-      [way(3, 4.5, { access: "private" }), way(9, 5.5, { highway: "track", access: "no" })],
-      mask,
-    );
+    const links = linksOf([
+      way(3, 4.5, { access: "private" }),
+      way(9, 5.5, { highway: "service", service: "driveway", access: "no" }),
+    ]);
     expect(links).toEqual([
       {
         between: ["0001", "0002"],
         ways: [3, 9],
         failures: [
           { way: 3, reasons: ["access=private"] },
-          { way: 9, reasons: ["access=no", "highway=track"] },
+          { way: 9, reasons: ["access=no", "service=driveway"] },
         ],
       },
     ]);
   });
 
-  test("a way ending on an island under 1 km² doesn't reach land at that end", () => {
+  test("a public way to an island joins it to the land, so its end reaches land", () => {
     const toIslet = road(7, [
       [-1, 3],
       [-1, 5],
       [0.005, 5],
     ]);
-    expect(
-      findFixedLinks([border], [toIslet], { ...mask, land: [...mask.land, eastIslet] }),
-    ).toEqual([
-      { between: ["0001", "0002"], ways: [7], failures: [{ way: 7, reasons: ["no-land-end"] }] },
+    expect(linksOf([toIslet], { land: { ...mask, land: [...mask.land, eastIslet] } })).toEqual([
+      { between: ["0001", "0002"], ways: [7], failures: [] },
+    ]);
+  });
+
+  test("a way that isn't public doesn't join an island, so its end doesn't reach land", () => {
+    const toIslet = road(
+      7,
+      [
+        [-1, 3],
+        [-1, 5],
+        [0.005, 5],
+      ],
+      {
+        highway: "service",
+        service: "driveway",
+      },
+    );
+    expect(linksOf([toIslet], { land: { ...mask, land: [...mask.land, eastIslet] } })).toEqual([
+      {
+        between: ["0001", "0002"],
+        ways: [7],
+        failures: [{ way: 7, reasons: ["service=driveway", "no-land-end"] }],
+      },
     ]);
   });
 
@@ -220,7 +271,7 @@ describe("findFixedLinks", () => {
       [-1, 5],
       [0.5, 5],
     ]);
-    expect(findFixedLinks([border], [pier], mask)).toEqual([
+    expect(linksOf([pier])).toEqual([
       { between: ["0001", "0002"], ways: [7], failures: [{ way: 7, reasons: ["no-land-end"] }] },
     ]);
   });
@@ -236,70 +287,8 @@ describe("findFixedLinks", () => {
       [1, 5],
       [1, 7],
     ]);
-    expect(findFixedLinks([border], [bridgeStart, bridgeEnd], mask)).toEqual([
+    expect(linksOf([bridgeStart], { network: [bridgeEnd] })).toEqual([
       { between: ["0001", "0002"], ways: [3], failures: [] },
-    ]);
-  });
-
-  test("an end reaches land across an islet, through roads that aren't candidates", () => {
-    const toIslet = road(3, [
-      [-1, 3],
-      [-1, 5],
-      [0.005, 5],
-    ]);
-    const acrossIslet = road(5, [
-      [0.005, 5],
-      [0.008, 5],
-    ]);
-    const toLand = road(6, [
-      [0.008, 5],
-      [1, 5],
-      [1, 7],
-    ]);
-    const isletMask = { ...mask, land: [...mask.land, eastIslet] };
-    expect(findFixedLinks([border], [toIslet], isletMask, [toIslet, acrossIslet, toLand])).toEqual([
-      { between: ["0001", "0002"], ways: [3], failures: [] },
-    ]);
-  });
-
-  test("an end doesn't reach land over a ferry", () => {
-    const pier = road(3, [
-      [-1, 3],
-      [-1, 5],
-      [0.5, 5],
-    ]);
-    const ferry = road(4, [
-      [0.5, 5],
-      [1, 7],
-    ]);
-    const ferryTags = { highway: undefined, railway: "ferry", bridge: undefined };
-    expect(findFixedLinks([border], [pier], mask, [pier, { ...ferry, tags: ferryTags }])).toEqual([
-      { between: ["0001", "0002"], ways: [3], failures: [{ way: 3, reasons: ["no-land-end"] }] },
-    ]);
-  });
-
-  test("an end doesn't reach land by crossing the border back over the water", () => {
-    const there = road(3, [
-      [-1, 3],
-      [-1, 5],
-      [0.005, 5],
-    ]);
-    const back = road(4, [
-      [0.005, 5],
-      [-1, 5.1],
-      [-1, 3],
-    ]);
-    expect(
-      findFixedLinks([border], [there, back], { ...mask, land: [...mask.land, eastIslet] }),
-    ).toEqual([
-      {
-        between: ["0001", "0002"],
-        ways: [3, 4],
-        failures: [
-          { way: 3, reasons: ["no-land-end"] },
-          { way: 4, reasons: ["no-land-end"] },
-        ],
-      },
     ]);
   });
 });
@@ -332,7 +321,7 @@ describe("qualifies", () => {
       qualifies({
         ways: [3, 7],
         failures: [
-          { way: 3, reasons: ["highway=track"] },
+          { way: 3, reasons: ["access=no"] },
           { way: 7, reasons: ["no-land-end"] },
         ],
       }),

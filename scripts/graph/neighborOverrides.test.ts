@@ -50,7 +50,7 @@ overrides:
 reviewed:
   - keep: ["0882", "0980"]
     names: [Oskarshamn, Gotland]
-    kinds: [short-border, island-border, exclave-border]
+    kinds: [point-touch, exclave-border]
     reason: Checked on the map.
 `;
     const read = readNeighborOverrides(yaml, kommuner);
@@ -73,7 +73,7 @@ reviewed:
     expect(read.reviewed).toEqual([
       {
         between: ["0882", "0980"],
-        kinds: ["short-border", "island-border", "exclave-border"],
+        kinds: ["point-touch", "exclave-border"],
         reason: "Checked on the map.",
       },
     ]);
@@ -169,7 +169,7 @@ reviewed:
     reason: Fine.
 `;
     expect(() => readNeighborOverrides(yaml, kommuner)).toThrow(
-      /reviewed\[0\]: kinds must list flag kinds from short-border, point-touch, non-qualifying-link, island-border, exclave-border/,
+      /reviewed\[0\]: kinds must list flag kinds from point-touch, non-qualifying-link, exclave-border/,
     );
   });
 
@@ -182,7 +182,7 @@ ferries:
 reviewed:
   - keep: ["0192", "0980"]
     names: [Nynäshamn, Gotland]
-    kinds: [short-border]
+    kinds: [point-touch]
     reason: Again
 `;
     expect(() => readNeighborOverrides(yaml, kommuner)).toThrow(
@@ -230,7 +230,7 @@ reviewed:
       ).toMatchObject([{ between: ["0123", "0139"], action: "remove" }]);
       expect(
         readNeighborOverrides(`reviewed:\n${reviewedExample}`, osmKommuner).reviewed,
-      ).toMatchObject([{ between: ["0123", "0139"], kinds: ["short-border"] }]);
+      ).toMatchObject([{ between: ["0123", "0139"], kinds: ["point-touch"] }]);
     });
   });
 });

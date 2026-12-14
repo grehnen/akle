@@ -1,10 +1,12 @@
 import mapshaper from "mapshaper";
 import type { KommunShapes } from "../../src/graph/graphVersion";
 import { compareCodes } from "../../src/graph/kommunPair";
-import { minIslandArea, sphericalArea } from "./landBorders";
+import { sphericalArea } from "./landBorders";
 import type { Feature } from "./osmTools";
 import type { AreaGeometry, KommunArea } from "./sharedBorders";
 
+/** Islands smaller than this (m²) are left out of the drawn shapes. */
+const minIslandArea = 1_000_000;
 /** Lakes at least this large (m²) are cut out of the drawn shapes when kommuner share them (ADR 0002). */
 const bigLakeArea = 10_000_000;
 /** A kommun holding less than this share of a lake's area doesn't count as sharing it. */

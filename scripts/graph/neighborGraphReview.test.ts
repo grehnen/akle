@@ -8,7 +8,7 @@ const kommuner = [
   { code: "0180", name: "Stockholm" },
 ];
 
-/** A graph version as the build writes it: Ekerö–Stockholm is a 42 m land border. */
+/** A graph version as the build writes it: Ekerö and Stockholm only touch at a point on land. */
 const built = graphVersionFileContents({
   version: { id: "osm-test", startsAtTrip: 31 },
   kommuner,
@@ -30,29 +30,23 @@ const built = graphVersionFileContents({
       {
         between: ["0125", "0127"],
         landLength: 9000,
-        mainlandLength: 9000,
-        islandLength: 0,
         exclaveOf: [],
         at: [17.8, 59.25],
       },
       {
         between: ["0125", "0180"],
-        landLength: 42,
-        mainlandLength: 42,
-        islandLength: 0,
+        landLength: 0,
         exclaveOf: [],
         at: [17.83261, 59.3684],
       },
       {
         between: ["0127", "0180"],
         landLength: 4000,
-        mainlandLength: 4000,
-        islandLength: 0,
         exclaveOf: [],
         at: [17.9, 59.25],
       },
     ],
-    pointTouches: [],
+    pointTouches: [{ between: ["0125", "0180"], at: [17.83261, 59.3684] }],
   },
 });
 
@@ -68,7 +62,7 @@ describe("neighborGraphReview", () => {
   test("applies the overrides to the committed graph and writes the report", () => {
     const result = neighborGraphReview({ files: built, overridesYaml: removeEkeröStockholm });
     expect(result.neighbors).toBe("a,b,link\n0125,0127,land\n0127,0180,land\n");
-    expect(result.report).toContain("| Ekerö–Stockholm | 0125-0180 | short-border |");
+    expect(result.report).toContain("| Ekerö–Stockholm | 0125-0180 | point-touch |");
     expect(result.report).toContain("remove: A 42 m sliver across Hässelby holme.");
     expect(result.problems).toEqual([]);
   });
@@ -93,7 +87,7 @@ describe("checkNeighborGraphReview", () => {
     const { report } = neighborGraphReview({ files: built, overridesYaml: "" });
     expect(
       checkNeighborGraphReview({ files: built, overridesYaml: "", committedReport: report }),
-    ).toEqual(["0125-0180 (Ekerö–Stockholm) is flagged short-border but has no verdict"]);
+    ).toEqual(["0125-0180 (Ekerö–Stockholm) is flagged point-touch but has no verdict"]);
   });
 
   test("fails when the committed graph or report is out of date with the overrides", () => {

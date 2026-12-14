@@ -32,8 +32,6 @@ describe("readBuildEvidence", () => {
           {
             between: ["0125", "0180"],
             landLength: 42,
-            mainlandLength: 12,
-            islandLength: 30,
             exclaveOf: ["0125", "0180"],
             at: [17.83261, 59.3684],
           },
@@ -52,8 +50,6 @@ describe("readBuildEvidence", () => {
         {
           between: ["0125", "0180"],
           landLength: 42,
-          mainlandLength: 12,
-          islandLength: 30,
           exclaveOf: ["0125", "0180"],
           at: [17.83261, 59.3684],
         },
@@ -76,15 +72,18 @@ describe("readBuildEvidence", () => {
     ).toThrow(/land-borders.csv is missing; rebuild with bun run graph:build/);
   });
 
-  test("rejects the land-borders.csv header of versions up to osm-2026-10-01-b, with a river column", () => {
-    const files = graphVersionFileContents({
-      version: { id: "osm-test", startsAtTrip: 3 },
-      kommuner: [],
-      links: [],
-      shapes: { type: "FeatureCollection", features: [] },
-      evidence: { landBorders: [], pointTouches: [] },
-    });
-    files["land-borders.csv"] = "a,b,land,mainland,island,river,exclave,at\n";
-    expect(() => readBuildEvidence(files)).toThrow(/land-borders.csv/);
-  });
+  test.each(["a,b,land,mainland,island,river,exclave,at", "a,b,land,mainland,island,exclave,at"])(
+    "rejects the old land-borders.csv header %s of versions up to osm-2026-10-01-b",
+    (header) => {
+      const files = graphVersionFileContents({
+        version: { id: "osm-test", startsAtTrip: 3 },
+        kommuner: [],
+        links: [],
+        shapes: { type: "FeatureCollection", features: [] },
+        evidence: { landBorders: [], pointTouches: [] },
+      });
+      files["land-borders.csv"] = `${header}\n`;
+      expect(() => readBuildEvidence(files)).toThrow(/land-borders.csv/);
+    },
+  );
 });

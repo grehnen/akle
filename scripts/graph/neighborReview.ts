@@ -18,21 +18,16 @@ export type BuildEvidence = {
   /** The codes that have an OSM boundary and a drawn shape. */
   shapeCodes: readonly KommunCode[];
   /**
-   * Every border two OSM boundaries share, with its length on land (0 when all water), how that
-   * splits between the mainland and islands, and the kommuner whose exclaves hold all of its land.
+   * Every border two OSM boundaries share, with its length on connected land (0 when all water or
+   * on islands no public way joins) and the kommuner whose exclaves hold all of its land.
    */
   landBorders: readonly {
     between: Pair;
     landLength: number;
-    mainlandLength: number;
-    islandLength: number;
     exclaveOf: readonly KommunCode[];
     at: Point;
   }[];
-  /**
-   * Pairs whose OSM boundaries meet only at single points, one of them on meaningful land (the
-   * mainland or an island of 1 km² or more).
-   */
+  /** Pairs whose OSM boundaries meet only at single points, one of them on connected land. */
   pointTouches: readonly { between: Pair; at: Point }[];
   fixedLinks: readonly FixedLink[];
 };
@@ -43,9 +38,6 @@ export type FlaggedPair = {
   kinds: PairFlagKind[];
   /** Length of the shared OSM border on land, in m, when there is one. */
   landLength?: number;
-  /** How the land border splits between the mainland and islands, when some is on islands. */
-  mainlandLength?: number;
-  islandLength?: number;
   /** The kommuner whose exclaves hold the whole land border, when any does. */
   exclaveOf?: KommunCode[];
   /** OSM way ids of the detected fixed link. */
@@ -56,7 +48,7 @@ export type FlaggedPair = {
   at: Point;
   /**
    * The links the build generated for the pair, before any verdict; empty when it isn't a neighbor,
-   * as when its land border is dropped for being on small islands or an exclave.
+   * as when its land border is dropped for being on an exclave.
    */
   built: ("land" | "fixed")[];
   /** The human verdict from `neighbor-overrides.yaml`, if there is one. */
@@ -70,8 +62,8 @@ export type Verdict =
 export type NeighborReview = {
   /**
    * The shipped neighbor graph: the generated links plus ferries, with overrides applied. The
-   * generated links leave out island borders under 1000 m and land borders only on an exclave, and
-   * count a point touch on land as a land border.
+   * generated links leave out land borders only on an exclave, and count a point touch on
+   * connected land as a land border.
    */
   links: NeighborLink[];
   flaggedPairs: FlaggedPair[];
@@ -80,11 +72,6 @@ export type NeighborReview = {
   /** Problems across the whole graph, which no verdict can accept. */
   graphProblems: string[];
 };
-
-/** Below this land border length (m), a land border may be data noise. */
-const shortBorderLength = 100;
-/** Below this length (m), a land border only on islands may be a small island's, not a real one. */
-const shortIslandBorderLength = 1000;
 
 export function reviewNeighborGraph(
   evidence: BuildEvidence,
@@ -113,16 +100,7 @@ export function reviewNeighborGraph(
   const flagKinds = new Map<string, Set<PairFlagKind>>();
   const flag = (key: string, kind: PairFlagKind) =>
     flagKinds.set(key, (flagKinds.get(key) ?? new Set()).add(kind));
-  // A long island border makes neighbors, but needs a look when nothing else does.
-  const hasOtherValidLink = (key: string) => {
-    const link = fixed.get(key);
-    return touches.has(key) || (link !== undefined && qualifies(link));
-  };
   for (const [key, border] of borders) {
-    if (border.landLength > 0 && border.landLength < shortBorderLength) flag(key, "short-border");
-    if (isShortIslandBorder(border) || (isLongIslandBorder(border) && !hasOtherValidLink(key))) {
-      flag(key, "island-border");
-    }
     if (isExclaveBorder(border)) flag(key, "exclave-border");
   }
   for (const key of touches.keys()) flag(key, "point-touch");
@@ -143,11 +121,6 @@ export function reviewNeighborGraph(
         between: sortedPair(key.split("-")),
         kinds: pairFlagKinds.filter((kind) => kinds.has(kind)),
         ...(border && { landLength: border.landLength }),
-        ...(border &&
-          border.islandLength > 0 && {
-            mainlandLength: border.mainlandLength,
-            islandLength: border.islandLength,
-          }),
         ...(border && border.exclaveOf.length > 0 && { exclaveOf: [...border.exclaveOf] }),
         ...(link && { ways: link.ways }),
         ...(link && link.failures.length > 0 && { failures: link.failures }),
@@ -226,33 +199,17 @@ export function reviewNeighborGraph(
 
 type LandBorderEvidence = BuildEvidence["landBorders"][number];
 
-function isShortIslandBorder(border: LandBorderEvidence): boolean {
-  return (
-    border.landLength > 0 &&
-    border.mainlandLength === 0 &&
-    border.islandLength < shortIslandBorderLength
-  );
-}
-
-function isLongIslandBorder(border: LandBorderEvidence): boolean {
-  return (
-    border.landLength > 0 &&
-    border.mainlandLength === 0 &&
-    border.islandLength >= shortIslandBorderLength
-  );
-}
-
 function isExclaveBorder(border: LandBorderEvidence): boolean {
   return border.landLength > 0 && border.exclaveOf.length > 0;
 }
 
 /**
- * Whether a land border makes its pair neighbors: any length on land, unless it lies only on
- * islands and is under 1000 m, or only on an exclave. Such a pair stays a neighbor only through a
- * qualifying fixed link or an `add` override.
+ * Whether a land border makes its pair neighbors: any length on connected land, unless it lies
+ * only on an exclave. Such a pair stays a neighbor only through a qualifying fixed link or an
+ * `add` override.
  */
 function countsAsLandBorder(border: LandBorderEvidence): boolean {
-  return border.landLength > 0 && !isShortIslandBorder(border) && !isExclaveBorder(border);
+  return border.landLength > 0 && !isExclaveBorder(border);
 }
 
 function wholeGraphProblems(evidence: BuildEvidence, links: readonly NeighborLink[]): string[] {
