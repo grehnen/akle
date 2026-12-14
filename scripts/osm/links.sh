@@ -2,7 +2,7 @@
 # Cuts every road, path and railway out of a Sweden extract, the candidate fixed links, which the
 # build narrows to the ways that cross a kommun border. Also cuts the road network around bridges,
 # tunnels and causeways, the ways joined to them three steps out, which the build follows to see
-# that each end of a link over water reaches meaningful land.
+# that each end of a link over water reaches connected land.
 # Runs inside the tools image with the cache directory mounted at /work.
 # Usage: links.sh <extract.osm.pbf> <output directory>
 set -eu

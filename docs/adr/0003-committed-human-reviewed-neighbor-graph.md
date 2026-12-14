@@ -4,7 +4,7 @@ The neighbor graph is built from a pinned OSM extract by a local script, then co
 
 - single-point touches on land
 - land borders only on an exclave
-- pairs linked only by a fixed link
+- fixed links that don't qualify, on pairs with no land border
 - problems across the whole graph: a kommun with no neighbors, a kommun the graph can't reach, or a kommun code missing from or extra to SCB's kommun list
 
 Every flagged pair needs a recorded human verdict in one hand-kept file, `data/neighbor-overrides.yaml`. The file also holds the ferry list. A verdict is either a keep or an add/remove override, keyed by the pair's SCB kommun codes and backed by a reason (overrides also need an evidence link). The build fails on an unreviewed flag, a new flag kind on an already-reviewed pair, or a stale entry. A graph change ships only through a PR the owner approves. An agent may draft verdicts, but the owner signs them off.

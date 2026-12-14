@@ -73,9 +73,9 @@ export function RulesDialog({ onClose }: RulesDialogProps) {
             </li>
           </ul>
           <p>
-            Gränser längs ett vattendrag räknas också, så länge de är minst en kilometer långa. Små
-            holmar, korta gränser längs vattendrag och avskilda delar av en kommun (exklaver) räknas
-            inte.
+            Gränser över hav eller sjöar räknas inte. Gränsen måste ligga på sammanhängande land:
+            fastlandet och öar som går att nå därifrån på allmän väg, gångväg eller järnväg, ö för
+            ö. Öar utan fast förbindelse och avskilda delar av en kommun (exklaver) räknas inte.
           </p>
           <p>
             Gotland och Öckerö har varken bro eller landgräns, så de är förbundna med färja. De är
