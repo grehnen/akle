@@ -144,8 +144,20 @@ _Avoid_: Run, chain, combo
 The short, spoiler-free summary of a finished daily trip, free-play trip or itinerary that a player copies to post elsewhere; only a daily one carries a trip number.
 _Avoid_: Score card, result string
 
+**Pool**:
+The results of every opted-in player for one daily trip, one free-play trip link or one itinerary link; a trip played inside an itinerary counts only in that itinerary's pool.
+_Avoid_: Bucket, group, room
+
+**Global stats**:
+A daily trip's pool as its players see it: how many played, what share won, and how the results spread over Perfekt, each extra, and each away of a loss.
+_Avoid_: World stats, community stats, everyone's stats
+
+**Percentile** (in the UI: _topp X %_):
+The share of a daily trip's pool whose result is as good as a player's or better, a loss having none.
+_Avoid_: Rank, placement, Standing
+
 **Free play** (in the UI: _Fri resa_):
-Playing outside the schedule; it never touches the streak, stats or history.
+Playing outside the schedule; it never touches the streak, personal stats or history.
 _Avoid_: Practice, training, sandbox
 
 **Mode**:
