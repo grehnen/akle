@@ -144,6 +144,10 @@ _Avoid_: Run, chain, combo
 The short, spoiler-free summary of a finished daily trip, free-play trip or itinerary that a player copies to post elsewhere; only a daily one carries a trip number.
 _Avoid_: Score card, result string
 
+**Personal stats**:
+What a player's own finished daily trips on this device add up to: how many were played, the win, Perfect, hint-free-win and last-10 win rates, the streaks, hints used, and how the results spread over Perfekt, each extra, and each away of a loss.
+_Avoid_: My stats, local stats, profile stats
+
 **Pool**:
 The results of every opted-in player for one daily trip, one free-play trip link or one itinerary link; a trip played inside an itinerary counts only in that itinerary's pool.
 _Avoid_: Bucket, group, room
