@@ -4,7 +4,9 @@ Research for [#185](https://github.com/grehnen/akle/issues/185), part of the [gl
 
 ## Recommendation
 
-**Use D1 as the single store.** Keep one result row per player per pool (idempotent, so the backfill can be retried), plus pre-aggregated histogram counters per pool, all updated in one `db.batch()`. Leaderboards are indexed `ORDER BY ... LIMIT` queries on the same database. Put the Worker on the **Workers Paid plan ($5/month)**, because the free write allowance is exhausted by roughly 55 players backfilling in one day (estimate, see [Capacity](#capacity-estimate)).
+**Use D1 as the single store.** Keep one result row per player per pool (idempotent, so the backfill can be retried), plus pre-aggregated histogram counters per pool, all updated in one `db.batch()`. Leaderboards are indexed `ORDER BY ... LIMIT` queries on the same database.
+
+**Stay on the Workers Free plan.** The expected audience is at most 50 players, and at that size even the worst case fits: if all 50 backfill on the same day, they write about 90k of the 100k rows allowed per day (estimate, see [Capacity](#capacity-estimate)). Move to the **Workers Paid plan ($5/month)** if the audience grows past about 50 players, because the free write allowance runs out at roughly 55 full backfills in one day. Keep the histograms from day one even though 50 players don't need them: they double the rows written per result, but they keep reads flat as the audience grows, so scaling up later is a plan change, not a schema change.
 
 For previews, bind a **separate D1 database** when `isPreview` is true in `cloudflare.config.ts`. Previews bound to the same `database_id` share rows, so isolation is something we have to set up, not something we get for free.
 
@@ -65,7 +67,22 @@ For previews, bind a **separate D1 database** when `isPreview` is true in `cloud
 
 ## Capacity (estimate)
 
-Assumptions: results cost about 4 rows written each (result row, its unique-index entry, histogram bucket upsert, total upsert); a full backfill is about 450 results per player (the ticket's "hundreds of daily trips plus 100 free-play plus 50 itineraries"); 20,000 daily players; each finish reads one pool histogram (~30 rows) and, for free-play or itinerary, one leaderboard (~100 rows).
+Assumptions for both tables: results cost about 4 rows written each (result row, its unique-index entry, histogram bucket upsert, total upsert); a full backfill is about 450 results per player (the ticket's "hundreds of daily trips plus 100 free-play plus 50 itineraries"); each finish reads one pool histogram (~30 rows) and, for free-play or itinerary, one leaderboard (~100 rows).
+
+### Expected audience: at most 50 players
+
+| Quantity                        | Estimate                                                      | Compared with free plan           |
+| ------------------------------- | ------------------------------------------------------------- | --------------------------------- |
+| Launch-day backfill, worst case | all 50 players back-fill the same day: 50 x 1,800 = ~90k rows | 100k rows written/day (90%, once) |
+| Steady-state writes             | ~5 finishes per player-day: 50 x 5 x 4 = ~1k rows/day         | 100k rows written/day (1%)        |
+| Reads                           | 50 x 5 x ~130 = ~33k rows/day                                 | 5M rows read/day (under 1%)       |
+| Worker API requests             | a few dozen per player-day                                    | 100k requests/day (1-2%)          |
+| Storage                         | ~22k result rows plus histogram rows                          | 500 MB per database               |
+| Monthly bill                    | $0                                                            |                                   |
+
+The free plan covers this. If a launch day overshoots, D1 returns errors until 00:00 UTC; because submissions are idempotent per `(pool, device)`, the client can retry the remaining batches the next day with no double counting. Free-plan limits that shape the backfill: at most 50 D1 queries per Worker invocation, where a `db.batch()` counts as one query ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/)), and 10 ms of CPU per invocation ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/)). So send the backfill as a few batched requests rather than one result per query.
+
+### Scaling reference: 20,000 daily players
 
 | Quantity                                                             | Estimate                                                                                         | Compared with                                                                          |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
@@ -75,6 +92,8 @@ Assumptions: results cost about 4 rows written each (result row, its unique-inde
 | Percentile via `COUNT(*)` over a result index instead of a histogram | up to pool size rows per finish: 20k x 20k = ~400M rows/day, ~12B/month                          | half the paid read allowance, and 80x the free daily one                               |
 | Worker API requests                                                  | ~3 per player-day (submit, pool, leaderboard)                                                    | free 100k/day covers ~30k players before backfill traffic                              |
 | Monthly bill at this scale                                           | $5 base plus overage from backfill: 100k full backfills = 180M rows, ~$130 of write overage once | most players will have far fewer than 450 results                                      |
+
+This scale needs the Workers Paid plan. The `COUNT(*)` row above is why histograms are kept from day one: at 50 players a `COUNT(*)` over at most 50 rows would cost nothing, but at this scale it would eat half the paid read allowance.
 
 Consequences for the design, whichever store wins: pre-aggregate histograms and update them in the same transaction as the result row; upload backfill in batches; make submissions idempotent per `(pool, device)`; and consider capping or skipping the oldest daily entries to bound the one-off write cost. Daily trips that never get a leaderboard only need the result row for idempotency, not for ranking.
 
@@ -89,13 +108,13 @@ Consequences for the design, whichever store wins: pre-aggregate histograms and 
 ## Trade-offs of the recommendation
 
 - **For D1:** exact counters and rankings from plain SQL; atomic batch for result plus counter; backfill is a few batches; cross-pool queries stay possible (personal stats, abuse checks, retention jobs); standard migrations through `cf d1 migrations`; the 10 GB database limit is far above expected data.
-- **Against D1:** preview isolation is manual and a design decision of its own (shared preview database vs one per PR); every database serialises queries, so a viral day needs a load test; there is no documented write throughput number; the free plan cannot absorb the backfill.
+- **Against D1:** preview isolation is manual and a design decision of its own (shared preview database vs one per PR); every database serialises queries, so a viral day needs a load test; there is no documented write throughput number; past about 50 players, the free plan cannot absorb a day of backfills.
 - **If Durable Objects are chosen instead:** previews isolate for free and counters are naturally per pool, but expect 450-call backfill fan-out, per-object migrations, no cross-pool SQL and more difficult inspection and ops.
 
 ## Open items to verify before building
 
 1. Whether `cf` beta.29 auto-provisions a D1 database by `name` on deploy or needs `cf d1 create` first. The cf docs fetched do not say, and `D1BindingOptions.id` is "not required" in the types.
-2. D1 write throughput on a hot counter row, by a load test at peak (for example 20k finishes in an hour).
+2. D1 write throughput on a hot counter row, by a load test at peak (for example 20k finishes in an hour). Not needed at 50 players; do it before scaling up.
 3. Whether Durable Object stub calls count toward the subrequest limit (matters only for the runner-up).
 4. D1 create/migrate permission needed in the preview token (see ADR 0005).
 5. Recheck type-level facts against `cf` 1.0.0-beta.29, since only beta.20 was installed locally.
