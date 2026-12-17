@@ -156,6 +156,10 @@ _Avoid_: Bucket, group, room
 A player's one-time choice to send their finished results to their pools, which also lets them see global stats and leaderboards; withdrawing stops the sending.
 _Avoid_: Sign-up, registration, consent banner
 
+**Player ID**:
+The random identifier a device creates when its player opts in and sends with their results; one per device, with no account behind it, so a second device or cleared storage is a new player.
+_Avoid_: User ID, account, device ID
+
 **Backfill**:
 Sending, on opt-in, every result finished on the device that hasn't yet reached its pool.
 _Avoid_: Import, sync, migration
