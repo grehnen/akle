@@ -1,0 +1,278 @@
+/* PROTOTYPE (throwaway) styles for #219. */
+
+.proto-lb {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  text-align: start;
+}
+
+.proto-lb h3,
+.proto-lb p {
+  margin: 0;
+}
+
+.proto-lb-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.proto-lb-heading {
+  font-size: 1.05rem;
+}
+
+.proto-lb-players {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.proto-lb-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* rank · name · outcome · (time) · score; the name gives way first. */
+.proto-lb-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.35rem 0.4rem;
+  border-bottom: 1px solid var(--rule);
+  font-variant-numeric: tabular-nums;
+}
+
+.proto-lb-row--you {
+  background: rgb(254 204 2 / 12%);
+  box-shadow: inset 3px 0 0 var(--start);
+}
+
+.proto-lb-rank {
+  min-width: 1.6rem;
+  text-align: end;
+  color: var(--muted);
+}
+
+.proto-lb-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.proto-lb-outcome {
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: end;
+}
+
+.proto-lb-time {
+  font-size: 0.85rem;
+}
+
+.proto-lb-score {
+  min-width: 4.5rem;
+  text-align: end;
+}
+
+.proto-lb-du {
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  border-radius: 4px;
+  background: var(--start);
+  color: var(--night);
+  font-size: 0.7rem;
+}
+
+.proto-lb-gap {
+  padding: 0.1rem 0;
+  text-align: center;
+  color: var(--muted);
+  line-height: 1;
+}
+
+.proto-lb-note,
+.proto-lb-later {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.proto-lb-link {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  color: var(--text);
+  text-decoration: underline;
+  font: inherit;
+}
+
+.proto-lb-all {
+  align-self: flex-start;
+}
+
+.proto-lb-primary {
+  background: var(--start);
+  color: var(--night);
+  font-weight: 700;
+}
+
+.proto-lb-join {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+
+.proto-lb-join p a {
+  color: var(--text);
+}
+
+.proto-lb-join-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.proto-lb-nickname-form {
+  align-self: stretch;
+  justify-content: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.proto-lb-nickname-form label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.proto-lb-nickname-form input {
+  flex: none;
+  width: 14rem;
+  height: auto;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.5rem;
+  font: inherit;
+  color: var(--text);
+}
+
+/* B: the board as its own section under the tabs or totals. */
+.proto-lb--section {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+/* C: a compact top 3 in the header. */
+.proto-lb--compact {
+  grid-column: 1 / -1;
+  gap: 0.2rem;
+  padding: 0.4rem 0;
+  border-block: 1px solid var(--rule);
+}
+
+.proto-lb--compact .proto-lb-row {
+  padding-block: 0.1rem;
+  border-bottom: 0;
+  font-size: 0.85rem;
+}
+
+.proto-lb--compact .proto-lb-heading {
+  font-size: 0.9rem;
+}
+
+.proto-lb--compact .proto-lb-join {
+  padding: 0.6rem;
+}
+
+/* A: the itinerary summary's tab pair. */
+.proto-summary-tabs {
+  width: 100%;
+}
+
+/* D: the page per link, and the quiet links to it. */
+.proto-lb-page {
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+}
+
+.proto-lb-page h2,
+.proto-lb-page p {
+  margin: 0;
+}
+
+.proto-lb-page-eyebrow {
+  color: var(--muted);
+}
+
+.proto-lb-play {
+  align-self: center;
+  padding: 0.6rem 1.2rem;
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.proto-lb-page-link {
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.trip-number .proto-lb-page-link {
+  margin-left: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.proto-switcher {
+  position: fixed;
+  z-index: 10000;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 999px;
+  background: #ff00aa;
+  color: #fff;
+  font:
+    700 0.85rem system-ui,
+    sans-serif;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 50%);
+  white-space: nowrap;
+}
+
+.proto-switcher button {
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 25%);
+  color: #fff;
+  font: inherit;
+}
+
+.proto-switcher-rule {
+  width: 1px;
+  height: 1.4rem;
+  background: rgb(255 255 255 / 50%);
+}
+
+/* Clears the modal's ✕. */
+.modal .proto-lb-head {
+  padding-right: 2.5rem;
+}

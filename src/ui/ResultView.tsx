@@ -20,6 +20,14 @@ import { countdownToMidnight } from "./countdown";
 import { resultOutcome } from "./messages";
 import { StatsPanel } from "./StatsPanel";
 import "./ResultView.css";
+// PROTOTYPE (#219): leaderboard placement variants.
+import {
+  BoardPageLink,
+  boardPageHref,
+  currentVariant,
+  Leaderboard,
+  useFreePlayBoard,
+} from "./prototype/leaderboardPlacement/Leaderboard";
 
 /** A finished trip's score as the result lays it out, and the detail that goes with it. */
 export type ResultScore = { score: ReactNode; detail: ReactNode };
@@ -62,7 +70,12 @@ export function ResultView({
   onClose,
   focusOnOpen = false,
 }: ResultViewProps) {
-  const tabs = stats ? RESULT_TABS : RESULT_TABS.filter(({ id }) => id !== "stats");
+  const boardLink = useFreePlayBoard();
+  const variant = boardLink && currentVariant();
+  const boardOf = boardLink && { kind: "trip" as const, mode: boardLink.mode.kind };
+  const allTabs: ResultTabList =
+    variant === "A" ? [...RESULT_TABS, { id: "board", name: "Topplista" }] : RESULT_TABS;
+  const tabs = stats ? allTabs : allTabs.filter(({ id }) => id !== "stats");
   const [tab, setTab] = useState(() => readTab(sessionStorage, tabs));
   const chooseTab = (chosen: ResultTab) => {
     setTab(chosen);
@@ -105,7 +118,18 @@ export function ResultView({
           {score?.detail}
         </div>
 
-        {actions && <div className="result-actions">{actions}</div>}
+        {variant === "C" && boardOf && <Leaderboard of={boardOf} top={3} compact allInModal />}
+
+        {(actions || variant === "D") && (
+          <div className="result-actions">
+            {actions}
+            {variant === "D" && boardLink && boardOf && (
+              <BoardPageLink href={boardPageHref({ ...boardOf, link: boardLink.link }, true)}>
+                Topplista ›
+              </BoardPageLink>
+            )}
+          </div>
+        )}
       </header>
 
       <ResultTabs tabs={tabs} selected={tab} onSelect={chooseTab} />
@@ -144,8 +168,10 @@ export function ResultView({
             </>
           )}
           {id === tab && id === "stats" && stats && <StatsPanel stats={stats} hideHeading />}
+          {id === tab && id === "board" && boardOf && <Leaderboard of={boardOf} hideHeading />}
         </div>
       ))}
+      {variant === "B" && boardOf && <Leaderboard of={boardOf} className="proto-lb--section" />}
     </section>
   );
 }
@@ -183,14 +209,14 @@ export function ResultStrip({
 
 const TAB_KEY = "akle:result-tab";
 
-const RESULT_TABS = [
+const RESULT_TABS: ResultTabList = [
   { id: "mine", name: "Min rutt" },
   { id: "shortest", name: "Kortaste rutt" },
   { id: "stats", name: "Statistik" },
-] as const;
+];
 
-type ResultTab = (typeof RESULT_TABS)[number]["id"];
-type ResultTabList = readonly (typeof RESULT_TABS)[number][];
+type ResultTab = "mine" | "shortest" | "stats" | "board";
+type ResultTabList = readonly { id: ResultTab; name: string }[];
 
 function readTab(storage: KeyValueStorage, tabs: ResultTabList): ResultTab {
   const stored = readJson(storage, TAB_KEY);

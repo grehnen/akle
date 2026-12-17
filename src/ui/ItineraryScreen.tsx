@@ -33,6 +33,12 @@ import { ModeName } from "./ModeName";
 import { ScoreTooltip } from "./ScoreTooltip";
 import { useNavigation } from "./navigation";
 import "./ItineraryScreen.css";
+// PROTOTYPE (#219)
+import {
+  BoardPageLink,
+  boardPageHref,
+  currentVariant,
+} from "./prototype/leaderboardPlacement/Leaderboard";
 
 type ItineraryScreenProps = {
   /** The version the itinerary's link pins, every trip played on it. */
@@ -89,6 +95,19 @@ export function ItineraryScreen({
         title={title}
         trips={trips}
         url={`${SITE_URL}${link}`}
+        boardHref={
+          currentVariant() === "D"
+            ? boardPageHref(
+                {
+                  kind: "itinerary",
+                  link,
+                  tripCount: trips.length,
+                  hasTieBreaker: trips.some((trip) => trip.mode.kind === "tie-breaker"),
+                },
+                false,
+              )
+            : undefined
+        }
         onBegin={() => moveOn((last) => beginItinerary(trips, last, clock()))}
       />
     );
@@ -166,8 +185,11 @@ function ItineraryIntro({
   title,
   trips,
   url,
+  boardHref,
   onBegin,
 }: {
+  /** PROTOTYPE (#219): D's way to the itinerary's Topplista page before playing. */
+  boardHref?: string;
   title?: string;
   trips: readonly LinkedTrip[];
   /** The itinerary's link in full, for Kopiera länk. */
@@ -199,6 +221,7 @@ function ItineraryIntro({
             </button>
           </div>
           <div className="itinerary-intro-fallback" ref={setFallbackTarget} />
+          {boardHref && <BoardPageLink href={boardHref}>Se topplistan ›</BoardPageLink>}
         </div>
       </div>
       <div className="itinerary-intro-main">

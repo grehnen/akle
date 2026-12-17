@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { type Clock, systemClock } from "../engine/clock";
-import { type Game, newGame, type Trip } from "../engine/game";
+import { type Game, newGame, reviewGame, type Trip } from "../engine/game";
 import { stampThinkingTime, startTime, stopTimeAtWin } from "../engine/tripTime";
 import { type DistanceRange, drawTrip, largestDistance, tripPairs } from "../freePlay/draw";
 import type { LinkedTrip, ModeSetting } from "../freePlay/linkPayload";
@@ -29,6 +29,13 @@ import { ResumeLink } from "./ResumeLink";
 import type { TripChoiceTab } from "./TripChoice";
 import { TripSetup } from "./TripSetup";
 import "./FreePlayScreen.css";
+// PROTOTYPE (#219)
+import {
+  BoardPageLink,
+  boardPageHref,
+  currentVariant,
+  FreePlayBoardContext,
+} from "./prototype/leaderboardPlacement/Leaderboard";
 
 /**
  * Shows a trip's link, `/fri?r=…`, in the address bar while the trip is played. `replace` asks
@@ -199,7 +206,22 @@ export function FreePlayScreen({
       />
     );
   }
-  const label = <p className="trip-number">Fri resa · {modeName(played.trip.mode)}</p>;
+  // PROTOTYPE (#219): D links the trip's own Topplista page from its label, before playing too.
+  const label = (
+    <p className="trip-number">
+      Fri resa · {modeName(played.trip.mode)}
+      {currentVariant() === "D" && (
+        <BoardPageLink
+          href={boardPageHref(
+            { kind: "trip", mode: played.trip.mode.kind, link },
+            reviewGame(graph, played.game).status !== "playing",
+          )}
+        >
+          Topplista ›
+        </BoardPageLink>
+      )}
+    </p>
+  );
   const { count, started } = played;
   // Back to setup, to change the trip: setup opens on it, never giving away ends still hidden.
   const setupOnPlayed = setupOpeningState(
@@ -212,55 +234,57 @@ export function FreePlayScreen({
   // Slumpa ny resa draws in the played mode, from the range the trip was drawn from, else setup's.
   const redrawRange = played.range ?? range;
   return (
-    <GatedBoard
-      // A new trip gets a fresh gate and board, so the last one's result state doesn't carry over.
-      key={count}
-      gate={
-        started
-          ? undefined
-          : {
-              // Behind Starta the trip has no save yet, so leaving for setup records nothing of it.
-              wayBack: (
-                <AppLink className="start-gate-back" href={FREE_PLAY_PATH} state={setupOnPlayed}>
-                  ‹ Tillbaka
-                </AppLink>
-              ),
-              onStart: () =>
-                setPlayed({ ...played, started: true, game: startTime(played.game, clock()) }),
-            }
-      }
-      graph={graph}
-      mode={played.trip.mode}
-      game={played.game}
-      link={link}
-      label={label}
-      clock={clock}
-      // Put on the board by the player, here or by a link within the app, so they can type at once.
-      openedByPlayer={startedHere || arrivedInApp}
-      onGameChange={(game) => {
-        const now = clock();
-        const stamped = stampThinkingTime(graph, stopTimeAtWin(graph, game, now), now);
-        setPlayed({ ...played, game: stamped });
-      }}
-      sessionStorage={sessionStorage}
-      resultActions={
-        <>
-          <button
-            type="button"
-            className="free-play-redraw"
-            onClick={() => draw(played.trip.mode, redrawRange, played.game.trip)}
-          >
-            <span>Slumpa ny resa</span>{" "}
-            <span className="free-play-redraw-draws">
-              {modeName(played.trip.mode)} · {distanceRangeText(redrawRange)}
-            </span>
-          </button>
-          <AppLink className="free-play-setup-link" href={FREE_PLAY_PATH} state={setupOnPlayed}>
-            Ändra inställningar
-          </AppLink>
-        </>
-      }
-    />
+    <FreePlayBoardContext value={{ mode: played.trip.mode, link }}>
+      <GatedBoard
+        // A new trip gets a fresh gate and board, so the last one's result state doesn't carry over.
+        key={count}
+        gate={
+          started
+            ? undefined
+            : {
+                // Behind Starta the trip has no save yet, so leaving for setup records nothing of it.
+                wayBack: (
+                  <AppLink className="start-gate-back" href={FREE_PLAY_PATH} state={setupOnPlayed}>
+                    ‹ Tillbaka
+                  </AppLink>
+                ),
+                onStart: () =>
+                  setPlayed({ ...played, started: true, game: startTime(played.game, clock()) }),
+              }
+        }
+        graph={graph}
+        mode={played.trip.mode}
+        game={played.game}
+        link={link}
+        label={label}
+        clock={clock}
+        // Put on the board by the player, here or by a link within the app, so they can type at once.
+        openedByPlayer={startedHere || arrivedInApp}
+        onGameChange={(game) => {
+          const now = clock();
+          const stamped = stampThinkingTime(graph, stopTimeAtWin(graph, game, now), now);
+          setPlayed({ ...played, game: stamped });
+        }}
+        sessionStorage={sessionStorage}
+        resultActions={
+          <>
+            <button
+              type="button"
+              className="free-play-redraw"
+              onClick={() => draw(played.trip.mode, redrawRange, played.game.trip)}
+            >
+              <span>Slumpa ny resa</span>{" "}
+              <span className="free-play-redraw-draws">
+                {modeName(played.trip.mode)} · {distanceRangeText(redrawRange)}
+              </span>
+            </button>
+            <AppLink className="free-play-setup-link" href={FREE_PLAY_PATH} state={setupOnPlayed}>
+              Ändra inställningar
+            </AppLink>
+          </>
+        }
+      />
+    </FreePlayBoardContext>
   );
 }
 

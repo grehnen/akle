@@ -20,6 +20,14 @@ import { ScoreTooltip } from "./ScoreTooltip";
 import { ShareButton } from "./ShareButton";
 import { Tooltip } from "./Tooltip";
 import "./ItinerarySummary.css";
+// PROTOTYPE (#219)
+import { useState } from "react";
+import {
+  BoardPageLink,
+  boardPageHref,
+  currentVariant,
+  Leaderboard,
+} from "./prototype/leaderboardPlacement/Leaderboard";
 
 /**
  * A finished itinerary's summary: its title, how many trips were won, a row per trip (its ends,
@@ -40,31 +48,71 @@ export function ItinerarySummaryView({
 }) {
   const { rows, standing } = summary;
   const hasTieBreakerTrip = rows.some((row) => row.mode.kind === "tie-breaker");
+  // PROTOTYPE (#219): where the itinerary's Topplista goes.
+  const variant = currentVariant();
+  const [tab, setTab] = useState<"summary" | "board">("summary");
+  const boardOf = {
+    kind: "itinerary" as const,
+    tripCount: rows.length,
+    hasTieBreaker: hasTieBreakerTrip,
+  };
+  const onBoardTab = variant === "A" && tab === "board";
   return (
     <section className="itinerary-summary" aria-labelledby="itinerary-summary-heading">
       <h2 id="itinerary-summary-heading">{title ?? "Resplan"}</h2>
-      <p className="itinerary-summary-subtitle">Sammanfattning</p>
-      <p className="itinerary-summary-headline">{tripsWonText(standing.tripsWon, rows.length)}</p>
-      <ol className="itinerary-summary-trips" aria-label="Resorna">
-        {rows.map((row, index) => (
-          // oxlint-disable-next-line react/no-array-index-key -- the order is fixed: a trip is its place.
-          <SummaryRow key={index} row={row} />
-        ))}
-      </ol>
-      <dl className="itinerary-summary-totals">
-        <div className="itinerary-summary-totals-row">
-          <dt>Totalt</dt>
-          <dd className="itinerary-summary-total">
-            <ScoreTooltip>{scoreText(standing.score)}</ScoreTooltip>
-          </dd>
+      {variant === "A" ? (
+        <div role="tablist" aria-label="Resplan" className="result-tabs proto-summary-tabs">
+          {(
+            [
+              ["summary", "Sammanfattning"],
+              ["board", "Topplista"],
+            ] as const
+          ).map(([id, name]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+            >
+              {name}
+            </button>
+          ))}
         </div>
-        {hasTieBreakerTrip && (
-          <div className="itinerary-summary-totals-row">
-            <dt>Total tid</dt>
-            <dd className="itinerary-summary-total">{timeText(standing.tieBreakerTime)}</dd>
-          </div>
-        )}
-      </dl>
+      ) : (
+        <p className="itinerary-summary-subtitle">Sammanfattning</p>
+      )}
+      <p className="itinerary-summary-headline">{tripsWonText(standing.tripsWon, rows.length)}</p>
+      {variant === "C" && <Leaderboard of={boardOf} top={3} compact allInModal />}
+      {onBoardTab && <Leaderboard of={boardOf} hideHeading />}
+      {!onBoardTab && (
+        <>
+          <ol className="itinerary-summary-trips" aria-label="Resorna">
+            {rows.map((row, index) => (
+              // oxlint-disable-next-line react/no-array-index-key -- the order is fixed: a trip is its place.
+              <SummaryRow key={index} row={row} />
+            ))}
+          </ol>
+          <dl className="itinerary-summary-totals">
+            <div className="itinerary-summary-totals-row">
+              <dt>Totalt</dt>
+              <dd className="itinerary-summary-total">
+                <ScoreTooltip>{scoreText(standing.score)}</ScoreTooltip>
+              </dd>
+            </div>
+            {hasTieBreakerTrip && (
+              <div className="itinerary-summary-totals-row">
+                <dt>Total tid</dt>
+                <dd className="itinerary-summary-total">{timeText(standing.tieBreakerTime)}</dd>
+              </div>
+            )}
+          </dl>
+        </>
+      )}
+      {variant === "B" && <Leaderboard of={boardOf} className="proto-lb--section" />}
+      {variant === "D" && (
+        <BoardPageLink href={boardPageHref({ ...boardOf, link }, true)}>Topplista ›</BoardPageLink>
+      )}
       <ShareButton text={itineraryShareText({ title, summary, link })} primary />
       <ButtonGroup as="nav" label="Vidare">
         <AppLink href={ITINERARY_PATH}>Bygg en resplan</AppLink>

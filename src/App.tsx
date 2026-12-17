@@ -15,6 +15,9 @@ import { DEFAULT_PACING, type Pacing, PacingContext } from "./ui/pacing";
 import { RulesDialog, RulesIcon } from "./ui/RulesDialog";
 import { StatsDialog, StatsIcon } from "./ui/StatsDialog";
 import { useLoaded } from "./ui/useLoaded";
+// PROTOTYPE (#219)
+import { BOARD_PAGE_PARAM, LeaderboardPage } from "./ui/prototype/leaderboardPlacement/Leaderboard";
+import { PrototypeSwitcher } from "./ui/prototype/leaderboardPlacement/PrototypeSwitcher";
 
 type AppProps = {
   source: DailyTripSource;
@@ -171,7 +174,9 @@ export function App({
                 onClose={() => setStatsOpen(false)}
               />
             )}
-            {freePlay ? (
+            {import.meta.env.DEV && new URLSearchParams(search).has(BOARD_PAGE_PARAM) ? (
+              <LeaderboardPage path={path} search={search} />
+            ) : freePlay ? (
               <FreePlayView
                 key={visit}
                 source={source}
@@ -205,6 +210,7 @@ export function App({
                 now={openedAt}
               />
             )}
+            {import.meta.env.DEV && <PrototypeSwitcher />}
           </main>
         </NavigationContext>
       </MapLibreLoaderContext>
