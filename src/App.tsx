@@ -15,6 +15,8 @@ import { DEFAULT_PACING, type Pacing, PacingContext } from "./ui/pacing";
 import { RulesDialog, RulesIcon } from "./ui/RulesDialog";
 import { StatsDialog, StatsIcon } from "./ui/StatsDialog";
 import { useLoaded } from "./ui/useLoaded";
+// PROTOTYPE (#192)
+import { PrototypeSwitcher } from "./ui/prototype/globalStatsPlacement/PrototypeSwitcher";
 
 type AppProps = {
   source: DailyTripSource;
@@ -169,6 +171,7 @@ export function App({
               <StatsDialog
                 stats={deriveStats(readHistory(progressStorage), today)}
                 onClose={() => setStatsOpen(false)}
+                today={Number.isFinite(today) ? today : undefined}
               />
             )}
             {freePlay ? (
@@ -205,6 +208,7 @@ export function App({
                 now={openedAt}
               />
             )}
+            {import.meta.env.DEV && <PrototypeSwitcher />}
           </main>
         </NavigationContext>
       </MapLibreLoaderContext>

@@ -20,6 +20,16 @@ import { countdownToMidnight } from "./countdown";
 import { resultOutcome } from "./messages";
 import { StatsPanel } from "./StatsPanel";
 import "./ResultView.css";
+// PROTOTYPE (#192): global stats placement variants.
+import {
+  BetweenExtra,
+  currentVariant,
+  GlobalTab,
+  HeaderExtra,
+  prototypeHistory,
+  StatsTab,
+  youOf,
+} from "./prototype/globalStatsPlacement/variants";
 
 /** A finished trip's score as the result lays it out, and the detail that goes with it. */
 export type ResultScore = { score: ReactNode; detail: ReactNode };
@@ -62,7 +72,12 @@ export function ResultView({
   onClose,
   focusOnOpen = false,
 }: ResultViewProps) {
-  const tabs = stats ? RESULT_TABS : RESULT_TABS.filter(({ id }) => id !== "stats");
+  const variant = stats ? currentVariant() : undefined;
+  const tripNumber = (game.trip as { number?: number }).number ?? 0;
+  const you = variant && youOf(tripNumber, prototypeHistory(), review.away);
+  const allTabs: ResultTabList =
+    variant === "A" ? [...RESULT_TABS, { id: "global", name: "Alla spelare" }] : RESULT_TABS;
+  const tabs = stats ? allTabs : RESULT_TABS.filter(({ id }) => id !== "stats");
   const [tab, setTab] = useState(() => readTab(sessionStorage, tabs));
   const chooseTab = (chosen: ResultTab) => {
     setTab(chosen);
@@ -103,11 +118,13 @@ export function ResultView({
             {emojiLine(review.cards)}
           </p>
           {score?.detail}
+          {variant && <HeaderExtra variant={variant} you={you} />}
         </div>
 
         {actions && <div className="result-actions">{actions}</div>}
       </header>
 
+      {variant && <BetweenExtra variant={variant} you={you} />}
       <ResultTabs tabs={tabs} selected={tab} onSelect={chooseTab} />
       {tabs.map(({ id }) => (
         <div
@@ -143,7 +160,13 @@ export function ResultView({
               />
             </>
           )}
-          {id === tab && id === "stats" && stats && <StatsPanel stats={stats} hideHeading />}
+          {id === tab && id === "stats" && stats && !variant && (
+            <StatsPanel stats={stats} hideHeading />
+          )}
+          {id === tab && id === "stats" && stats && variant && (
+            <StatsTab variant={variant} stats={stats} you={you} today={tripNumber} />
+          )}
+          {id === tab && id === "global" && <GlobalTab you={you} today={tripNumber} />}
         </div>
       ))}
     </section>
@@ -183,14 +206,14 @@ export function ResultStrip({
 
 const TAB_KEY = "akle:result-tab";
 
-const RESULT_TABS = [
+const RESULT_TABS: ResultTabList = [
   { id: "mine", name: "Min rutt" },
   { id: "shortest", name: "Kortaste rutt" },
   { id: "stats", name: "Statistik" },
-] as const;
+];
 
-type ResultTab = (typeof RESULT_TABS)[number]["id"];
-type ResultTabList = readonly (typeof RESULT_TABS)[number][];
+type ResultTab = "mine" | "shortest" | "stats" | "global";
+type ResultTabList = readonly { id: ResultTab; name: string }[];
 
 function readTab(storage: KeyValueStorage, tabs: ResultTabList): ResultTab {
   const stored = readJson(storage, TAB_KEY);

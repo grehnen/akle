@@ -1,0 +1,290 @@
+/* PROTOTYPE (throwaway) styles for #192. */
+
+.proto-you {
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  border-radius: 4px;
+  background: var(--text);
+  color: var(--night);
+  font-size: 0.7rem;
+  font-weight: 700;
+  position: relative;
+}
+
+.proto-pool .row-bar {
+  white-space: nowrap;
+}
+
+.proto-pool--compact {
+  gap: 0;
+}
+
+.proto-pool--compact .stats-distribution {
+  row-gap: 1px;
+}
+
+.proto-pool--compact .row-label {
+  font-size: 0.65rem;
+  line-height: 1;
+}
+
+.proto-pool--compact .row-bar {
+  min-width: 0.3rem;
+  width: calc(0.3rem + (100% - 0.3rem) * var(--share));
+  padding: 0;
+  height: 0.45rem;
+}
+
+.proto-pool--compact .proto-you {
+  font-size: 0.6rem;
+  line-height: 1;
+}
+
+.proto-chip {
+  align-self: center;
+  justify-self: start;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--start);
+  color: var(--night);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.proto-header-pool {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.5rem 0;
+  border-block: 1px solid var(--rule);
+}
+
+.proto-header-pool-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.proto-header-pool-text strong {
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+.proto-header-pool-text span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.proto-sentence {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--muted);
+}
+
+.proto-sentence strong {
+  color: var(--start);
+}
+
+.proto-figures-3,
+.proto-extra-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.proto-extra-grid {
+  grid-template-columns: repeat(4, 1fr);
+  max-width: 26rem;
+  width: 100%;
+  margin-bottom: -0.4rem;
+}
+
+.proto-note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.proto-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.proto-stepper button {
+  width: 2.5rem;
+}
+
+.proto-switch-stats {
+  width: 100%;
+  max-width: 26rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.proto-segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.proto-segmented button {
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.proto-segmented button[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--night);
+}
+
+.proto-secondary {
+  margin: -0.3rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--rule);
+}
+
+.proto-secondary div,
+.proto-group dl div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.proto-secondary dd {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.proto-secondary dt,
+.proto-group dt {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.proto-subheading {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.proto-trip-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.proto-trip-list button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 3.5rem 1fr 1fr 1rem;
+  text-align: start;
+  background: transparent;
+  border: 1px solid var(--rule);
+  color: var(--text);
+}
+
+.proto-groups {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem 1rem;
+}
+
+.proto-group:last-child {
+  grid-column: 1 / -1;
+}
+
+.proto-group dl {
+  margin: 0.3rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.proto-group dd {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.proto-hide-figures .stats-figures {
+  display: none;
+}
+
+.proto-archive {
+  margin-top: 1.2rem;
+}
+
+.proto-archive-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.3rem;
+}
+
+.proto-archive-grid button {
+  padding: 0.35rem 0;
+  font-size: 0.75rem;
+  border-radius: 6px;
+  background: var(--rule);
+  color: var(--text);
+}
+
+.proto-archive-grid [data-kind="won"] {
+  background: #2f6b46;
+}
+
+.proto-archive-grid [data-kind="perfect"] {
+  background: var(--start);
+  color: var(--night);
+}
+
+.proto-archive-grid [data-kind="lost"] {
+  background: #7a3434;
+}
+
+.proto-archive-grid [aria-pressed="true"] {
+  outline: 2px solid var(--text);
+}
+
+/* The floating variant switcher: obviously not part of the design. */
+.proto-switcher {
+  position: fixed;
+  z-index: 10000;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 999px;
+  background: #ff00aa;
+  color: #fff;
+  font:
+    700 0.9rem system-ui,
+    sans-serif;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 50%);
+}
+
+.proto-switcher button {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 25%);
+  color: #fff;
+}
