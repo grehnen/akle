@@ -1,0 +1,27 @@
+# The akle Worker replays results and stores them in D1
+
+Global stats and leaderboards need a server, so Åkle is no longer a static, client-only app. The `akle` Worker that serves the app gains an API under `/api/*`, backed by a D1 database. The app sends the game (guesses, hints, give-up, timestamps), never its outcome, and the Worker replays it with the same engine and graph versions the app uses. We chose this over trusting a reported outcome so every stored result is consistent with the rules; it doesn't prove the result is honest, because the schedule and the graph ship to every player.
+
+The API is an add-on. When it's down, blocked or over its daily limit, every trip still plays and personal stats still work.
+
+- **Same Worker, TypeScript, shared engine.** Server code lives in `src/server/` and imports the engine directly. The schedule and the graph versions, without their shapes, are bundled into the Worker, so the app and the server agree within a deploy. Only `/api/*` runs Worker code; pages and assets stay static and free.
+- **One way in.** `POST /api/results` takes a list: one item for a finished game, many for a backfill, each answered as accepted, duplicate or rejected. `GET /api/daily/<number>` returns a pool's counts, from which the app works out the percentile. Each free-play link has a leaderboard route, and `/api/player` exports and deletes a player's data. The player ID travels in a header, never in a URL.
+- **Errors say whether to retry.** Any 4xx except 429 means never; 429 and 5xx mean later.
+- **One table per kind:** `daily_results`, `trip_results` and `itinerary_results`. They hold calculated values only; the submitted game is thrown away.
+- **Triggers keep the counters.** The daily distribution is pre-counted in `daily_histogram`, so reads don't grow with the pool. Triggers on `daily_results` add on insert and subtract on delete, because a D1 batch can't branch: a duplicate never counts, and erasing a player corrects the counts.
+- **Databases are created by hand, in the EU jurisdiction,** which can't be changed afterwards, and bound by ID. Production has its own database; all PR previews share a second one.
+- **Migrations run in CI before the deploy, and only add.** Each must work with the Worker version already live, so removing a column takes two deploys. An emergency rollback restores an older Worker but never the database.
+
+## Considered Options
+
+- **Trusting the outcome the app reports:** far less server code, but anyone could post any score. Daily results backfilled from history are the exception: they have no guesses, so they only get plausibility checks, are flagged, and stay off leaderboards.
+- **A server in Rust:** measured on a 20-trip itinerary in Cloudflare's local runtime, cold. Today's engine took 13 ms for typical games, against 1.3 ms in TypeScript with a better route search and 1.1 ms in Rust with the same search. The gain is in the algorithm, and Rust would mean a second copy of the rules that must always match the app's.
+- **One Durable Object per pool:** isolates previews on its own, but a backfill becomes hundreds of object calls and queries across pools are lost.
+- **A database per PR preview:** full isolation, but CI would have to create, migrate and delete one for every PR.
+
+## Consequences
+
+- The Workers Free plan allows 10 ms of CPU per request, so the engine needs the faster route search before the API can ship, and a submission has a cap on its total guesses. An itinerary over the cap plays normally but isn't ranked. Workers Paid is the fallback.
+- A change to the engine changes what the server accepts. The score rules are frozen when global stats launch, and each row records its scoring version.
+- PRs share preview rows, and two PRs that both change the schema can conflict; the fix is to reset the preview database.
+- Both deploy tokens need D1 edit permission ([ADR 0005](./0005-separate-preview-cloudflare-token.md)).
