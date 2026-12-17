@@ -152,6 +152,14 @@ _Avoid_: My stats, local stats, profile stats
 The results of every opted-in player for one daily trip, one free-play trip link or one itinerary link; a trip played inside an itinerary counts only in that itinerary's pool.
 _Avoid_: Bucket, group, room
 
+**Opt-in** (in the UI: _Gå med_):
+A player's one-time choice to send their finished results to their pools, which also lets them see global stats and leaderboards; withdrawing stops the sending.
+_Avoid_: Sign-up, registration, consent banner
+
+**Backfill**:
+Sending, on opt-in, every result finished on the device that hasn't yet reached its pool.
+_Avoid_: Import, sync, migration
+
 **Global stats** (in the UI: _Global statistik_):
 A daily trip's pool as its players see it: how many played, what share won, and how the results spread over Perfekt, each extra, and each away of a loss. Shown in its own tab of the daily result view, which can step back to any past daily trip.
 _Avoid_: World stats, community stats, everyone's stats
