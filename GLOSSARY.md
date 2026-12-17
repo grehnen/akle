@@ -172,6 +172,14 @@ _Avoid_: World stats, community stats, everyone's stats
 The share of a daily trip's pool whose result is as good as a player's or better, a loss having none.
 _Avoid_: Rank, placement, Standing
 
+**Leaderboard** (in the UI: _Topplista_):
+A free-play trip link's or an itinerary link's pool ranked from best to worst, every opted-in player's first result included and shown under their nickname or as _Anonym_; tied results share a rank. Daily trips have none.
+_Avoid_: High score list, ranking, scoreboard
+
+**Nickname** (in the UI: _Smeknamn_):
+The name a player chooses to be shown by on every leaderboard, one per player ID; changing it renames every row they already have, and clearing it makes them _Anonym_ again.
+_Avoid_: Username, display name, handle, alias
+
 **Free play** (in the UI: _Fri resa_):
 Playing outside the schedule; it never touches the streak, personal stats or history.
 _Avoid_: Practice, training, sandbox
