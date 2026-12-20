@@ -7,7 +7,8 @@ import type { ResultItem } from "./api/contract";
 import { type DailyTripLoad, loadDailyTrip } from "./daily/loadDailyTrip";
 import type { ApiFetch } from "./globalStats/apiClient";
 import type { SweepLocks } from "./globalStats/resultSender";
-import { saveGame } from "./progress/savedGame";
+import { recordFinishedGame } from "./progress/history";
+import { loadSavedGame, saveGame } from "./progress/savedGame";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
 import { api, DEC_20, PLAYER_ID, testSource } from "./server/testApi";
 import { DailyTripView } from "./ui/DailyTripView";
@@ -55,8 +56,13 @@ function serverFetch(server: Server): ApiFetch {
     });
 }
 
-/** How the stub answers one `POST /api/results`: pass it to the server, or fail. */
-type Sending = "server" | "network-error" | number | { status: number; retryAfter: number };
+/** How the stub answers one `POST /api/results`: pass it to the server, reject it, or fail. */
+type Sending =
+  | "server"
+  | "rejected"
+  | "network-error"
+  | number
+  | { status: number; retryAfter: number };
 
 /**
  * A `fetch` whose pool reads reach the server and whose sends answer as `sending` says, which
@@ -67,10 +73,17 @@ function stubFetch(server: Server, initially: Sending = "server") {
     sending: initially as Sending,
     pools: "server" as "server" | "network-error",
     sends: [] as ResultItem[][],
+    /** Holds every send until it resolves, when set. */
+    gate: undefined as Promise<void> | undefined,
     fetch: (async (path, init) => {
       if (path === "/api/results") {
-        stub.sends.push(JSON.parse(String(init?.body)).items);
+        const items: ResultItem[] = JSON.parse(String(init?.body)).items;
+        stub.sends.push(items);
+        await stub.gate;
         const sending = stub.sending;
+        if (sending === "rejected") {
+          return Response.json({ answers: items.map(() => "rejected") });
+        }
         if (sending === "network-error") throw new TypeError("Failed to fetch");
         if (typeof sending === "number") return new Response("nej", { status: sending });
         if (sending !== "server") {
@@ -145,6 +158,7 @@ const mountApp = (
       apiFetch={fetch}
       globalStatsOpen
       sweepLocks={locks}
+      pacing={{ winLingerMs: 0, lossLingerMs: 0, tickMs: 5 }}
     />,
   );
 
@@ -202,6 +216,22 @@ const joined = (storage = memoryStorage()) => {
   return storage;
 };
 
+/** Today's trip, finished on the device while the page was closed or offline: never sent. */
+function finishedUnsent(storage: KeyValueStorage, guesses = PERFECT) {
+  saveGame(storage, { trip: daily.trip, guesses });
+  recordFinishedGame(storage, daily.graph, loadSavedGame(storage, daily.graph, daily.trip));
+}
+
+/** Closes every open page, then opens the app again `afterMs` after the first opening. */
+async function reopenAt(storage: KeyValueStorage, fetch: ApiFetch, afterMs: number) {
+  act(() => {
+    for (const root of mounted) root.unmount();
+  });
+  mounted = [];
+  document.body.innerHTML = "";
+  return mountApp(storage, fetch, { at: () => new Date(DEC_20 + afterMs) });
+}
+
 async function poolPlayers(server: Server): Promise<number> {
   return (await (await server.get(`/api/daily/${tripNumber}`)).json()).players;
 }
@@ -221,3 +251,261 @@ describe("the Global statistik tab's states", () => {
     expect(panel.textContent).toContain("Ditt resultat skickas när du är uppkopplad igen");
   });
 });
+
+describe("sweeps", () => {
+  test("a result finished before the page opened goes out on load", async () => {
+    const server = api();
+    const storage = joined();
+    finishedUnsent(storage);
+
+    await mountApp(storage, stubFetch(server).fetch);
+
+    expect(await poolPlayers(server)).toBe(1);
+  });
+
+  test("an open tab reloads by itself once a sweep gets its result answered", async () => {
+    const server = api();
+    const stub = stubFetch(server, "network-error");
+    const storage = joined();
+    const container = await mountApp(storage, stub.fetch);
+    await play(container, PERFECT);
+    const panel = await openGlobalTab(container);
+    expect(panel.textContent).toContain("Ditt resultat skickas när du är uppkopplad igen");
+
+    stub.sending = "server";
+    await act(async () => window.dispatchEvent(new dom.window.Event("online")));
+    await settle();
+
+    expect(markedRow(globalPanel(container))).toBe("Perfekt100 %Du");
+    expect(globalPanel(container).textContent).not.toContain("Ditt resultat skickas");
+  });
+});
+
+describe("backoff", () => {
+  test("after a failed sweep the next waits 1 minute, then 2, doubling", async () => {
+    const server = api();
+    const stub = stubFetch(server, 503);
+    const storage = joined();
+    finishedUnsent(storage);
+
+    await reopenAt(storage, stub.fetch, 0);
+    expect(stub.sends.length).toBe(1);
+    await reopenAt(storage, stub.fetch, 0.5 * MINUTE);
+    expect(stub.sends.length).toBe(1);
+    await reopenAt(storage, stub.fetch, 1.1 * MINUTE);
+    expect(stub.sends.length).toBe(2);
+    await reopenAt(storage, stub.fetch, 2.6 * MINUTE);
+    expect(stub.sends.length).toBe(2);
+    await reopenAt(storage, stub.fetch, 3.2 * MINUTE);
+    expect(stub.sends.length).toBe(3);
+  });
+
+  test("a success resets the wait", async () => {
+    const server = api();
+    const stub = stubFetch(server, 503);
+    const storage = joined();
+    finishedUnsent(storage);
+    await reopenAt(storage, stub.fetch, 0);
+    await reopenAt(storage, stub.fetch, 1.1 * MINUTE);
+    stub.sending = "server";
+    await reopenAt(storage, stub.fetch, 3.2 * MINUTE);
+    expect(await poolPlayers(server)).toBe(1);
+
+    // A later failure, tomorrow's live finish, waits 1 minute again, not 4.
+    const tomorrow = 24 * 60 * MINUTE;
+    stub.sending = 503;
+    await play(await reopenAt(storage, stub.fetch, tomorrow), PERFECT);
+    expect(stub.sends.length).toBe(4);
+    await reopenAt(storage, stub.fetch, tomorrow + 1.1 * MINUTE);
+    expect(stub.sends.length).toBe(5);
+  });
+
+  test("Retry-After sets the wait instead", async () => {
+    const server = api();
+    const stub = stubFetch(server, { status: 429, retryAfter: 600 });
+    const storage = joined();
+    finishedUnsent(storage);
+
+    await reopenAt(storage, stub.fetch, 0);
+    await reopenAt(storage, stub.fetch, 2 * MINUTE);
+    expect(stub.sends.length).toBe(1);
+    stub.sending = "server";
+    await reopenAt(storage, stub.fetch, 10.1 * MINUTE);
+    expect(stub.sends.length).toBe(2);
+    expect(await poolPlayers(server)).toBe(1);
+  });
+
+  test("coming back online skips the wait after a network error only", async () => {
+    const server = api();
+    const stub = stubFetch(server, 503);
+    const storage = joined();
+    finishedUnsent(storage);
+    await reopenAt(storage, stub.fetch, 0);
+
+    await act(async () => window.dispatchEvent(new dom.window.Event("online")));
+    await settle();
+    expect(stub.sends.length).toBe(1);
+
+    stub.sending = "network-error";
+    await reopenAt(storage, stub.fetch, 1.1 * MINUTE);
+    stub.sending = "server";
+    await act(async () => window.dispatchEvent(new dom.window.Event("online")));
+    await settle();
+    expect(stub.sends.length).toBe(3);
+    expect(await poolPlayers(server)).toBe(1);
+  });
+
+  test("a result that fails 5 sweeps is given up: it can't count, and isn't sent again", async () => {
+    const server = api();
+    const stub = stubFetch(server, 503);
+    const storage = joined();
+    finishedUnsent(storage);
+
+    let container = await reopenAt(storage, stub.fetch, 0);
+    for (const minutes of [1.1, 3.2, 7.3, 15.4]) {
+      container = await reopenAt(storage, stub.fetch, minutes * MINUTE);
+    }
+    expect(stub.sends.length).toBe(5);
+    stub.sending = "server";
+    container = await reopenAt(storage, stub.fetch, 60 * MINUTE);
+    expect(stub.sends.length).toBe(5);
+
+    const panel = await openGlobalTab(container);
+    expect(poolShown(panel)).toBe(true);
+    expect(markedRow(panel)).toBeUndefined();
+    expect(panel.textContent).toContain("Ditt resultat kunde inte räknas");
+  });
+});
+
+describe("live finish and Försök igen", () => {
+  test("a live finish goes out at once, whatever the wait", async () => {
+    const server = api();
+    const stub = stubFetch(server, 503);
+    const storage = joined();
+    const container = await mountApp(storage, stub.fetch);
+    await play(container, ["X1"]);
+    // Nothing unsent yet: the load sweep sent nothing and set no wait.
+    expect(stub.sends.length).toBe(0);
+    await play(container, PERFECT);
+    expect(stub.sends.length).toBe(1);
+  });
+
+  test("Försök igen sends the unsent result at once and loads the pool", async () => {
+    const server = api();
+    const stub = stubFetch(server, "network-error");
+    stub.pools = "network-error";
+    const container = await mountApp(joined(), stub.fetch);
+    await play(container, PERFECT);
+    const panel = await openGlobalTab(container);
+    expect(panel.textContent).toContain("Global statistik kan inte visas just nu");
+    expect(stub.sends.length).toBe(1);
+
+    stub.sending = "server";
+    stub.pools = "server";
+    await click(buttonNamed(panel, "Försök igen"));
+
+    expect(stub.sends.length).toBe(2);
+    expect(markedRow(globalPanel(container))).toBe("Perfekt100 %Du");
+  });
+
+  test("Försök igen waits out an unexpired Retry-After", async () => {
+    const server = api();
+    const stub = stubFetch(server, { status: 429, retryAfter: 600 });
+    stub.pools = "network-error";
+    const container = await mountApp(joined(), stub.fetch);
+    await play(container, PERFECT);
+    const panel = await openGlobalTab(container);
+
+    stub.pools = "server";
+    await click(buttonNamed(panel, "Försök igen"));
+
+    expect(stub.sends.length).toBe(1);
+    expect(globalPanel(container).textContent).toContain(
+      "Ditt resultat skickas när du är uppkopplad igen",
+    );
+  });
+
+  test("a failed Försök igen counts as an attempt and lengthens the wait", async () => {
+    const server = api();
+    const stub = stubFetch(server, 503);
+    stub.pools = "network-error";
+    const storage = joined();
+    const container = await mountApp(storage, stub.fetch, { at: () => new Date(DEC_20) });
+    await play(container, PERFECT);
+    await openGlobalTab(container);
+    for (let retry = 0; retry < 4; retry++) {
+      await click(buttonNamed(globalPanel(container), "Försök igen"));
+    }
+    expect(stub.sends.length).toBe(5);
+
+    stub.pools = "server";
+    await click(buttonNamed(globalPanel(container), "Försök igen"));
+    expect(stub.sends.length).toBe(5);
+    expect(globalPanel(container).textContent).toContain("Ditt resultat kunde inte räknas");
+  });
+});
+
+describe("answers", () => {
+  test("a rejected result can't count: the pool without Du, and it isn't sent again", async () => {
+    const server = api();
+    const stub = stubFetch(server, "rejected");
+    const storage = joined();
+    const container = await mountApp(storage, stub.fetch);
+    await play(container, PERFECT);
+    const panel = await openGlobalTab(container);
+
+    expect(poolShown(panel)).toBe(true);
+    expect(markedRow(panel)).toBeUndefined();
+    expect(panel.textContent).toContain("Ditt resultat kunde inte räknas");
+    await reopenAt(storage, stub.fetch, 0);
+    expect(stub.sends.length).toBe(1);
+  });
+
+  test("a rejected result still plays and shows normally on the device", async () => {
+    const server = api();
+    const stub = stubFetch(server, "rejected");
+    const container = await mountApp(joined(), stub.fetch);
+    await play(container, PERFECT);
+
+    await click(buttonNamed(container, "Statistik"));
+    expect(container.querySelector("#result-panel-stats")?.textContent).toContain("Perfekt");
+  });
+});
+
+describe("two open tabs", () => {
+  test("only one sweeps, and the result is sent once", async () => {
+    const server = api();
+    const stub = stubFetch(server);
+    let open: () => void = () => {};
+    stub.gate = new Promise((resolve) => {
+      open = resolve;
+    });
+    const storage = joined();
+    finishedUnsent(storage);
+    const locks = fakeLocks();
+
+    await mountApp(storage, stub.fetch, { locks });
+    await mountApp(storage, stub.fetch, { locks });
+    open();
+    await settle();
+
+    expect(stub.sends.length).toBe(1);
+    expect(await poolPlayers(server)).toBe(1);
+  });
+});
+
+/** `navigator.locks` as two tabs of one browser share it: `ifAvailable` only. */
+function fakeLocks(): SweepLocks {
+  const held = new Set<string>();
+  return {
+    async request(name, _options, callback) {
+      if (held.has(name)) return callback(null);
+      held.add(name);
+      try {
+        return await callback({ name });
+      } finally {
+        held.delete(name);
+      }
+    },
+  };
+}

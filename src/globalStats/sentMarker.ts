@@ -28,7 +28,7 @@ export type SendStatus = "unsent" | "counted" | "not-counted";
 export function sendStatus(state: SendState): SendStatus {
   const { sent } = state;
   if (!isMarker(sent)) return "unsent";
-  if (sent.answer === "accepted" || sent.answer === "duplicate") return "counted";
+  if (!("version" in sent)) return "counted";
   return sent.version < RETRY_VERSION ? "unsent" : "not-counted";
 }
 

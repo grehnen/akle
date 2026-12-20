@@ -9,7 +9,10 @@ import { FREE_PLAY_PATH } from "./freePlay/tripLink";
 import { type LoadMapLibre, loadMapLibre, MapLibreLoaderContext } from "./map/mapLibreLoader";
 import { AppLink } from "./ui/AppLink";
 import { NavigationContext } from "./ui/navigation";
-import type { ApiFetch } from "./globalStats/apiClient";
+import { type ApiFetch, browserFetch } from "./globalStats/apiClient";
+import { unsentDailyResults } from "./globalStats/dailyResults";
+import { globalStatsShown } from "./globalStats/launch";
+import { createResultSender, type SweepLocks } from "./globalStats/resultSender";
 import { DailyTripView } from "./ui/DailyTripView";
 import { FreePlayView } from "./ui/FreePlayView";
 import { ItineraryView } from "./ui/ItineraryView";
@@ -38,6 +41,8 @@ type AppProps = {
   apiFetch?: ApiFetch;
   /** The launch switch for global stats; on in development and PR previews only by default. */
   globalStatsOpen?: boolean;
+  /** Lets one tab at a time sweep unsent results; `navigator.locks` by default. */
+  sweepLocks?: SweepLocks;
 };
 
 function lostTripNumbers(history: History): number[] {
@@ -60,8 +65,9 @@ export function App({
   search: initialSearch = globalThis.location?.search ?? "",
   pacing = DEFAULT_PACING,
   loadMap = loadMapLibre,
-  apiFetch,
-  globalStatsOpen,
+  apiFetch = browserFetch,
+  globalStatsOpen = globalStatsShown(),
+  sweepLocks,
 }: AppProps) {
   const [openedAt] = useState(now);
   const [progressStorage] = useState(() => storage ?? browserStorage());
@@ -78,6 +84,23 @@ export function App({
   const daily = loaded?.daily;
   // A free-play trip's time is read from `now` as it runs, not frozen at opening like the day.
   const [clock] = useState(() => () => now().getTime());
+  const [sender] = useState(() =>
+    createResultSender({
+      storage: progressStorage,
+      fetch: apiFetch,
+      sources: [unsentDailyResults],
+      clock,
+      locks: sweepLocks,
+    }),
+  );
+  // A joined player's unsent results go out on load and on coming back online; no timer.
+  useEffect(() => {
+    if (!globalStatsOpen) return;
+    void sender.sweep("load");
+    const onOnline = () => void sender.sweep("online");
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [sender, globalStatsOpen]);
   const [statsOpen, setStatsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [path, setPath] = useState(initialPath);
@@ -248,6 +271,7 @@ export function App({
                 now={openedAt}
                 fetch={apiFetch}
                 globalStatsOpen={globalStatsOpen}
+                sender={sender}
               />
             )}
             {!privacy && (

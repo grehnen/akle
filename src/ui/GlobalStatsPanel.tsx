@@ -134,9 +134,7 @@ export function PoolTab({
 }) {
   switch (state.kind) {
     case "not-joined":
-      return (
-        <JoinCard shows="Global statistik" earlierResults={earlierResults} onJoin={onJoin} />
-      );
+      return <JoinCard shows="Global statistik" earlierResults={earlierResults} onJoin={onJoin} />;
     case "loading":
       return <p className="global-stats-note">Laddar global statistik…</p>;
     case "unavailable":

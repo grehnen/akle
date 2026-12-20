@@ -67,5 +67,6 @@ export function updateHistoryEntry(
 ): void {
   const history = readHistory(storage);
   const entry = history[tripNumber];
-  if (entry !== undefined) writeJson(storage, HISTORY_KEY, { ...history, [tripNumber]: update(entry) });
+  if (entry !== undefined)
+    writeJson(storage, HISTORY_KEY, { ...history, [tripNumber]: update(entry) });
 }
