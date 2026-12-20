@@ -1,11 +1,12 @@
 import type { TripLeaderboardRow } from "../api/contract";
 import { latestPlayedTripNumber } from "../daily/tripNumber";
-import type { Game } from "../engine/game";
+import type { Game, GameReview } from "../engine/game";
 import { tripScore } from "../engine/score";
 import { tripTime } from "../engine/tripTime";
 import { decodeLinkPayload, encodeLinkPayload, type LinkedTrip } from "../freePlay/linkPayload";
 import { freePlayRules } from "../freePlay/modeRules";
 import { pickedTrip } from "../freePlay/endpoints";
+import type { GraphVersion } from "../graph/graphVersion";
 import type { D1Database, D1PreparedStatement } from "./d1";
 import type { GameData } from "./gameData";
 import type { BoardTable } from "./leaderboard";
@@ -50,10 +51,41 @@ export async function replayTripGame(
   const latest = latestPlayedTripNumber(new Date(receivedAt), await data.epoch());
   const graph = await data.pinnedVersion(link.versionOrdinal, latest);
   if (!graph) return undefined;
-  const { trip } = link;
+  const replayed = replayLinkedTrip(graph, link.trip, game, { inItinerary: false });
+  if (!replayed) return undefined;
+  const { review, won, score, time } = replayed;
+  return {
+    poolKey: link.poolKey,
+    won,
+    perfect: review.perfect,
+    extra: won ? (review.extra ?? 0) : null,
+    away: won ? null : review.away,
+    givenUp: review.givenUp,
+    hintsUsed: review.hintsUsed,
+    timeouts: review.timeouts,
+    score,
+    time: time ?? null,
+  };
+}
+
+/** A linked trip's game, replayed: its review, whether it was won, its score and a win's time. */
+export type ReplayedTrip = { review: GameReview; won: boolean; score: number; time?: number };
+
+/**
+ * Replays one linked trip's game on `graph` under its mode's rules, alone or as a trip of an
+ * itinerary (which stamps every trip's start). Undefined when it can't count: ends that aren't a
+ * playable trip, timestamps its mode doesn't keep or lacks, a game that couldn't have been
+ * played, or a tie-breaker win faster than `MIN_TIE_BREAKER_MS_PER_GUESS` per counted guess.
+ */
+export function replayLinkedTrip(
+  graph: GraphVersion,
+  trip: LinkedTrip,
+  game: SubmittedGame,
+  { inItinerary }: { inItinerary: boolean },
+): ReplayedTrip | undefined {
   if (!graph.kommuner.has(trip.start) || !graph.kommuner.has(trip.destination)) return undefined;
   if (!pickedTrip(graph, trip.start, trip.destination)) return undefined;
-  if (!keepsModeStamps(trip, game)) return undefined;
+  if (!keepsModeStamps(trip, game, inItinerary)) return undefined;
 
   const rules = freePlayRules(trip.mode);
   const review = replayGame(graph, trip, rules, game);
@@ -68,22 +100,15 @@ export async function replayTripGame(
   }
   const score = tripScore(review);
   if (score === undefined) return undefined;
-  return {
-    poolKey: link.poolKey,
-    won,
-    perfect: review.perfect,
-    extra: won ? (review.extra ?? 0) : null,
-    away: won ? null : review.away,
-    givenUp: review.givenUp,
-    hintsUsed: review.hintsUsed,
-    timeouts: review.timeouts,
-    score,
-    time: won ? (tripTime(played) ?? null) : null,
-  };
+  const time = won ? tripTime(played) : undefined;
+  return { review, won, score, ...(time !== undefined && { time }) };
 }
 
-/** Whether a game carries exactly the timestamps its mode keeps. */
-function keepsModeStamps({ mode }: LinkedTrip, game: SubmittedGame): boolean {
+/**
+ * Whether a game carries exactly the timestamps its mode keeps. An itinerary starts every
+ * trip's time, so there standard and unlimited trips keep `startedAt` too.
+ */
+function keepsModeStamps({ mode }: LinkedTrip, game: SubmittedGame, inItinerary: boolean) {
   const has = {
     startedAt: game.startedAt !== undefined,
     wonAt: game.wonAt !== undefined,
@@ -93,7 +118,7 @@ function keepsModeStamps({ mode }: LinkedTrip, game: SubmittedGame): boolean {
   switch (mode.kind) {
     case "standard":
     case "unlimited":
-      return !has.startedAt && !has.wonAt && !has.guessedAt && !has.endedAt;
+      return has.startedAt === inItinerary && !has.wonAt && !has.guessedAt && !has.endedAt;
     case "tie-breaker":
       return has.startedAt && !has.guessedAt && !has.endedAt;
     case "timed":

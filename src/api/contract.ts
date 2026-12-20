@@ -100,7 +100,36 @@ export interface FreePlayTripItem {
   endedAt?: number;
 }
 
-export type ResultItem = DailyTripItem | BackfilledDailyItem | FreePlayTripItem;
+/**
+ * One trip of a finished itinerary, as played: its game with the timestamps an itinerary keeps
+ * for its mode. Every trip of an itinerary has `startedAt`; tie-breaker adds `wonAt` on a win;
+ * timed adds `guessedAt` and `endedAt`.
+ */
+export interface ItineraryTripGame {
+  /** Kommun codes, in the order they were guessed. */
+  guesses: string[];
+  /** How many hints were taken, 0–3. */
+  hints: number;
+  givenUp?: true;
+  startedAt: number;
+  wonAt?: number;
+  guessedAt?: number[];
+  endedAt?: number;
+}
+
+/**
+ * A finished itinerary, sent whole, live or from its save: its trips payload (never its title)
+ * and a game per trip in order. Never its outcome or Standing.
+ */
+export interface ItineraryItem {
+  format: typeof RESULTS_FORMAT;
+  kind: "itinerary";
+  /** The itinerary link's payload, its `r`: the trips and the graph version, without the title. */
+  link: string;
+  trips: ItineraryTripGame[];
+}
+
+export type ResultItem = DailyTripItem | BackfilledDailyItem | FreePlayTripItem | ItineraryItem;
 
 /** `POST /api/results`. */
 export interface ResultsRequest {
@@ -161,3 +190,20 @@ export interface Leaderboard<Row extends LeaderboardRowBase> {
 
 /** `GET /api/boards/trip/<payload>`, with `/all` for every row: a free-play trip link's board. */
 export type TripLeaderboard = Leaderboard<TripLeaderboardRow>;
+
+/** A finished itinerary's result as its board ranks it, by Standing. */
+export interface ItineraryLeaderboardRow extends LeaderboardRowBase {
+  tripsWon: number;
+  /** How many trips the itinerary has. */
+  trips: number;
+  /** The trips' summed score. */
+  score: number;
+  /**
+   * The tie-breaker trips' summed time in tenths of a second, a lost one counting as 5 minutes;
+   * null for an itinerary without a tie-breaker trip.
+   */
+  tieBreakerTime: number | null;
+}
+
+/** `GET /api/boards/itinerary/<payload>`, with `/all` for every row: an itinerary link's board. */
+export type ItineraryLeaderboard = Leaderboard<ItineraryLeaderboardRow>;

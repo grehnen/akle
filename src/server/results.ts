@@ -11,6 +11,7 @@ import type { GameData } from "./gameData";
 import { emptyAnswer, json } from "./http";
 import { calendarDay, type Player } from "./player";
 import { decodeItem, guessCount } from "./resultFormats";
+import { insertItineraryResult, replayItinerary } from "./itineraryResult";
 import { insertTripResult, replayTripGame } from "./tripResult";
 import type { RequestContext } from "./worker";
 
@@ -66,6 +67,10 @@ async function replayItem(
   if (guessCount(item) > MAX_GUESSES_PER_ITEM) return undefined;
   const decoded = decodeItem(item);
   if (!decoded) return undefined;
+  if (decoded.kind === "itinerary") {
+    const result = await replayItinerary(data, receivedAt, decoded.link, decoded.games);
+    return result && { insert: (db, player, at) => insertItineraryResult(db, player, result, at) };
+  }
   if (decoded.kind === "trip") {
     const result = await replayTripGame(data, receivedAt, decoded.link, decoded.game);
     return result && { insert: (db, player, at) => insertTripResult(db, player, result, at) };
