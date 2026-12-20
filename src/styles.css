@@ -170,6 +170,13 @@ a {
   color: inherit;
 }
 
+/* A quiet line under every page, for what matters to few but must be easy to find. */
+.site-footer {
+  margin-top: 1.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

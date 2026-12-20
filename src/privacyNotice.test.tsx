@@ -104,4 +104,27 @@ describe("finding the privacy notice", () => {
     expect(noticeHeading(container)).toBeDefined();
     expect(container.querySelector("dialog")).toBeNull();
   });
+
+  test.each(["/", "/fri", "/resplan"])(
+    "at %p a footer at the bottom of the page links to it",
+    async (path) => {
+      const container = await mountApp(path);
+      const footer = container.querySelector("main > footer:last-child");
+      const footerLink = footer?.querySelector("a");
+
+      expect(footerLink?.textContent).toBe("Integritet");
+      expect(footerLink?.getAttribute("href")).toBe("/integritet");
+
+      await click(footerLink as HTMLAnchorElement);
+
+      expect(dom.window.location.pathname).toBe("/integritet");
+      expect(noticeHeading(container)).toBeDefined();
+    },
+  );
+
+  test("the notice itself has no footer link to itself", async () => {
+    const container = await mountApp("/integritet");
+
+    expect(container.querySelector('footer a[href="/integritet"]')).toBeNull();
+  });
 });

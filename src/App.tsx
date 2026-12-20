@@ -241,6 +241,11 @@ export function App({
                 now={openedAt}
               />
             )}
+            {!privacy && (
+              <footer className="site-footer">
+                <AppLink href={PRIVACY_PATH}>Integritet</AppLink>
+              </footer>
+            )}
           </main>
         </NavigationContext>
       </MapLibreLoaderContext>
