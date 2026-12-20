@@ -1,5 +1,6 @@
 import type { DailyTrip } from "../daily/dailyTrip";
 import { type Game, type GuessCard, reviewGame } from "../engine/game";
+import type { SendState } from "../globalStats/sentMarker";
 import type { GraphVersion } from "../graph/graphVersion";
 import { type KeyValueStorage, readJson, writeJson } from "./storage";
 
@@ -14,7 +15,7 @@ export type HistoryEntry = {
   hintsUsed: number;
   /** One ✅/🟩/🟧/🟥 per counted guess, in guess order. */
   emojiLine: string;
-};
+} & SendState;
 
 export type History = Record<number, HistoryEntry>;
 
@@ -56,4 +57,15 @@ export function recordFinishedGame(
   const history = readHistory(storage);
   const updated = withFinishedGame(history, graph, game);
   if (updated !== history) writeJson(storage, HISTORY_KEY, updated);
+}
+
+/** Rewrites a recorded trip's entry in place; a trip not recorded is left alone. */
+export function updateHistoryEntry(
+  storage: KeyValueStorage,
+  tripNumber: number,
+  update: (entry: HistoryEntry) => HistoryEntry,
+): void {
+  const history = readHistory(storage);
+  const entry = history[tripNumber];
+  if (entry !== undefined) writeJson(storage, HISTORY_KEY, { ...history, [tripNumber]: update(entry) });
 }

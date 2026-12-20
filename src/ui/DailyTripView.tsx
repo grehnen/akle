@@ -1,7 +1,9 @@
 import type { DailyTripLoad } from "../daily/loadDailyTrip";
 import { useState } from "react";
 import { type ApiFetch, browserFetch } from "../globalStats/apiClient";
+import { unsentDailyResults } from "../globalStats/dailyResults";
 import { globalStatsShown } from "../globalStats/launch";
+import { createResultSender, type ResultSender } from "../globalStats/resultSender";
 import type { TripDistances } from "../progress/stats";
 import { browserSessionStorage, browserStorage, type KeyValueStorage } from "../progress/storage";
 import { DailyPlayScreen } from "./DailyPlayScreen";
@@ -18,6 +20,8 @@ type DailyTripViewProps = {
   fetch?: ApiFetch;
   /** The launch switch: whether global stats show; on in development and PR previews only. */
   globalStatsOpen?: boolean;
+  /** Sends results, shared with the app's sweeps; one of its own over `fetch` by default. */
+  sender?: ResultSender;
 };
 
 export function DailyTripView({
@@ -28,8 +32,16 @@ export function DailyTripView({
   now,
   fetch = browserFetch,
   globalStatsOpen = globalStatsShown(),
+  sender,
 }: DailyTripViewProps) {
   const [fallbackStorage] = useState(browserStorage);
+  const [fallbackSender] = useState(() =>
+    createResultSender({
+      storage: storage ?? fallbackStorage,
+      fetch,
+      sources: [unsentDailyResults],
+    }),
+  );
   const [fallbackSessionStorage] = useState(browserSessionStorage);
   const [openedAt] = useState(() => now ?? new Date());
   if (daily === undefined) {
@@ -47,7 +59,7 @@ export function DailyTripView({
       storage={storage ?? fallbackStorage}
       sessionStorage={sessionStorage ?? fallbackSessionStorage}
       now={openedAt}
-      globalStats={globalStatsOpen ? { fetch } : undefined}
+      globalStats={globalStatsOpen ? { fetch, sender: sender ?? fallbackSender } : undefined}
     />
   );
 }

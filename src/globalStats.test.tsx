@@ -291,18 +291,15 @@ describe("Global statistik", () => {
     const server = api();
     await seedPool(server, [[0], [0], [0], [0], [0], [0], [0], [0], [0]]);
     const storage = memoryStorage();
-    // Nine wasted guesses use up the guess limit of a trip four apart.
-    saveGame(storage, {
-      trip: daily.trip,
-      guesses: Array.from({ length: 9 }, (_, i) => `X${i + 1}`),
-    });
     storage.setItem(PLAYER_KEY, JSON.stringify("3f2b8c1e-7a4d-4e9f-b1c2-5d6e7f8a9b0c"));
     const container = await mount({ storage, fetch: serverFetch(server) });
+    // Nine wasted guesses use up the guess limit of a trip four apart.
+    await play(container, ...Array.from({ length: 9 }, (_, i) => `X${i + 1}`));
     await click(buttonNamed(container, "Global statistik"));
 
     const panel = globalPanel(container) as HTMLElement;
-    expect(figures(panel)).toEqual({ Spelare: "9", "Vinst %": "100" });
-    expect(markedRow(panel)).toBe("3+ ifrån0 %Du");
+    expect(figures(panel)).toEqual({ Spelare: "10", "Vinst %": "90" });
+    expect(markedRow(panel)).toBe("3+ ifrån10 %Du");
     expect(panel.textContent).not.toContain("topp");
   });
 

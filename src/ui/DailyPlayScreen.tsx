@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DailyTrip } from "../daily/dailyTrip";
 import { type Game, reviewGame } from "../engine/game";
-import { type ApiFetch, sendResults } from "../globalStats/apiClient";
-import { liveDailyItem } from "../globalStats/dailyItem";
+import type { ApiFetch } from "../globalStats/apiClient";
+import { dailyResultKey } from "../globalStats/dailyResults";
 import { joinGlobalStats, readPlayerId } from "../globalStats/playerId";
+import type { ResultSender } from "../globalStats/resultSender";
 import type { GraphVersion } from "../graph/graphVersion";
 import { readHistory, recordFinishedGame, withFinishedGame } from "../progress/history";
 import { gameOutcome } from "../progress/outcome";
@@ -25,8 +26,11 @@ type DailyPlayScreenProps = {
   storage: KeyValueStorage;
   sessionStorage: KeyValueStorage;
   now: Date;
-  /** Shows global stats, reached through this `fetch`; absent while the launch switch is off. */
-  globalStats?: { fetch: ApiFetch };
+  /**
+   * Shows global stats, reached through this `fetch`, with results sent by `sender`; absent while
+   * the launch switch is off.
+   */
+  globalStats?: { fetch: ApiFetch; sender: ResultSender };
 };
 
 /**
@@ -49,9 +53,14 @@ export function DailyPlayScreen({
     () => readJson(sessionStorage, CLOSED_RESULT_KEY) === trip.number,
   );
   const review = useMemo(() => reviewGame(graph, game), [graph, game]);
+  const sender = globalStats?.sender;
+  // Bumped whenever a send is answered or fails, here or in a sweep, to read the history afresh.
+  const [sendEvents, setSendEvents] = useState(0);
+  useEffect(() => sender?.subscribe(() => setSendEvents((count) => count + 1)), [sender]);
   const history = useMemo(
     () => withFinishedGame(readHistory(storage), graph, game),
-    [storage, graph, game],
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- sendEvents marks new sent markers
+    [storage, graph, game, sendEvents],
   );
   const todayEntry = history[trip.number];
   const outcome = gameOutcome(review);
@@ -70,14 +79,20 @@ export function DailyPlayScreen({
   const ownResultSent = useRef(false);
   const finished = review.status !== "playing";
   const fetch = globalStats?.fetch;
-  // Every send reads the player ID afresh, so a tab stops sending as soon as the player leaves.
-  const sendOwnResult = () => {
-    const id = readPlayerId(storage);
-    if (!fetch || !id || !finished || ownResultSent.current) return;
-    ownResultSent.current = true;
-    setSending(sendResults(fetch, id, [liveDailyItem(game)]));
+  /** Sends a trip's result at once if it's still unsent; true if there was one to send. */
+  const sendAtOnce = (tripNumber: number) => {
+    const key = dailyResultKey(tripNumber);
+    const unsent = sender?.unsent().filter((result) => result.key === key) ?? [];
+    if (!sender || !readPlayerId(storage) || unsent.length === 0) return false;
+    setSending(sender.sendNow(unsent));
+    return true;
   };
-  // A finish played just now goes out at once; one already finished when the page opened doesn't.
+  const sendOwnResult = () => {
+    if (!finished || ownResultSent.current) return;
+    ownResultSent.current = sendAtOnce(trip.number);
+  };
+  // A finish played just now goes out at once; one already finished when the page opened goes
+  // with the sweeps.
   useEffect(() => {
     if (finished && !finishedOnOpen) sendOwnResult();
   });
@@ -114,9 +129,15 @@ export function DailyPlayScreen({
               onJoin={() => {
                 setPlayerId(joinGlobalStats(storage));
                 sendOwnResult();
+                void sender?.sweep("join");
               }}
               fetch={fetch}
               sending={sending}
+              earlierResults={
+                sender?.unsent().filter((result) => result.key !== dailyResultKey(trip.number))
+                  .length
+              }
+              onRetry={sendAtOnce}
             />
           ),
         }

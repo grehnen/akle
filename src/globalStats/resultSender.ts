@@ -1,0 +1,185 @@
+import { MAX_RESULTS_PER_REQUEST, type ResultItem } from "../api/contract";
+import { type KeyValueStorage, readJson, removeKey, writeJson } from "../progress/storage";
+import { type ApiFetch, type ApiReply, sendResults } from "./apiClient";
+import { readPlayerId } from "./playerId";
+import { answered, failedOnce, type SendState } from "./sentMarker";
+
+/**
+ * A finished result that awaits sending, as a result source finds it on the device. It knows
+ * how to keep its own send state, on the stored result itself.
+ */
+export type UnsentResult = {
+  /** Tells results apart across sources, such as `daily:56`. */
+  key: string;
+  item: ResultItem;
+  /**
+   * Replaces the result's send state (`sent`, `failedSends`) with `change` of the state stored
+   * now, leaving the result's other fields as they are.
+   */
+  record(storage: KeyValueStorage, change: (state: SendState) => SendState): void;
+};
+
+/** Finds the unsent results of one kind on the device, in the order they're to be sent. */
+export type ResultSource = (storage: KeyValueStorage) => UnsentResult[];
+
+/** What starts a sweep; only `online` may cut short a wait after a network error. */
+export type SweepTrigger = "load" | "online" | "join" | "after-send";
+
+/** `navigator.locks`, or a stand-in: lets one tab at a time sweep. */
+export type SweepLocks = {
+  request<T>(
+    name: string,
+    options: { ifAvailable: true },
+    callback: (lock: unknown) => Promise<T>,
+  ): Promise<T>;
+};
+
+export type ResultSender = {
+  /**
+   * Sends every unsent result found as it starts, one request at a time, unless another tab is
+   * sweeping or the wait after a failure hasn't run out. Stops at the first failure.
+   */
+  sweep(trigger: SweepTrigger): Promise<void>;
+  /**
+   * Sends these results at once (a live finish, _Försök igen_): no lock, and no wait except an
+   * unexpired `Retry-After`. A failure counts as an attempt and lengthens the wait all the same.
+   */
+  sendNow(results: UnsentResult[]): Promise<void>;
+  /** The unsent results on the device, in send order. */
+  unsent(): UnsentResult[];
+  /** Called whenever this tab records an answer or a failure. */
+  subscribe(listener: () => void): () => void;
+};
+
+/** Where the wait after a failed send is kept, so a reload doesn't cut it short. */
+export const SEND_WAIT_KEY = "akle:send-wait";
+
+/** The wait after a failed send: the next sweep not before `notBefore`. */
+type SendWait = {
+  notBefore: number;
+  /** Failures in a row, which double the wait. */
+  failures: number;
+  /** What the last failure was: the server's `Retry-After` binds even a live send. */
+  cause: "network-error" | "server" | "retry-after";
+};
+
+const FIRST_WAIT_MS = 60_000;
+const LONGEST_WAIT_MS = 60 * 60_000;
+const SWEEP_LOCK = "akle:sweep";
+
+export function createResultSender({
+  storage,
+  fetch,
+  sources,
+  clock = Date.now,
+  locks = globalThis.navigator?.locks as SweepLocks | undefined,
+}: {
+  storage: KeyValueStorage;
+  fetch: ApiFetch;
+  sources: ResultSource[];
+  clock?: () => number;
+  locks?: SweepLocks;
+}): ResultSender {
+  const listeners = new Set<() => void>();
+  let sweepingHere = false;
+  const unsent = () => sources.flatMap((source) => source(storage));
+
+  /** Sends one request and records its outcome; true when the server answered. */
+  async function send(results: UnsentResult[]): Promise<boolean> {
+    // Read afresh for every request, so sending stops as soon as the player leaves in any tab.
+    const playerId = readPlayerId(storage);
+    if (!playerId || results.length === 0) return false;
+    const reply = await sendResults(
+      fetch,
+      playerId,
+      results.map((result) => result.item),
+    );
+    record(results, reply);
+    for (const listener of listeners) listener();
+    return reply.kind === "ok";
+  }
+
+  function record(results: UnsentResult[], reply: ApiReply<string[]>) {
+    if (reply.kind === "ok") {
+      removeKey(storage, SEND_WAIT_KEY);
+      results.forEach((result, index) => {
+        const answer = reply.value[index];
+        result.record(storage, () => answered(isAnswer(answer) ? answer : "rejected"));
+      });
+    } else if (reply.kind === "refused") {
+      // Any 4xx but 429 says the request can never succeed as it is.
+      for (const result of results) result.record(storage, () => answered("rejected"));
+    } else {
+      for (const result of results) result.record(storage, failedOnce);
+      lengthenWait(reply);
+    }
+  }
+
+  function lengthenWait(reply: Exclude<ApiReply<unknown>, { kind: "ok" | "refused" }>) {
+    const previous = readWait();
+    const failures = (previous?.failures ?? 0) + 1;
+    const retryAfterSeconds = reply.kind === "retry-later" ? reply.retryAfterSeconds : undefined;
+    const wait: SendWait =
+      retryAfterSeconds !== undefined
+        ? { notBefore: clock() + retryAfterSeconds * 1000, failures, cause: "retry-after" }
+        : {
+            notBefore: clock() + Math.min(FIRST_WAIT_MS * 2 ** (failures - 1), LONGEST_WAIT_MS),
+            failures,
+            cause: reply.kind === "network-error" ? "network-error" : "server",
+          };
+    writeJson(storage, SEND_WAIT_KEY, wait);
+  }
+
+  function readWait(): SendWait | undefined {
+    const stored = readJson(storage, SEND_WAIT_KEY) as Partial<SendWait> | undefined;
+    if (typeof stored?.notBefore !== "number" || typeof stored.failures !== "number") {
+      return undefined;
+    }
+    return stored as SendWait;
+  }
+
+  async function sweepUnlocked(): Promise<boolean> {
+    const found = unsent();
+    let sentAny = false;
+    for (let start = 0; start < found.length; start += MAX_RESULTS_PER_REQUEST) {
+      if (!(await send(found.slice(start, start + MAX_RESULTS_PER_REQUEST)))) return sentAny;
+      sentAny = true;
+    }
+    return sentAny;
+  }
+
+  const sender: ResultSender = {
+    async sweep(trigger) {
+      if (!readPlayerId(storage) || sweepingHere) return;
+      const wait = readWait();
+      const waiting = wait !== undefined && clock() < wait.notBefore;
+      if (waiting && !(trigger === "online" && wait.cause === "network-error")) return;
+      sweepingHere = true;
+      let sentAny = false;
+      try {
+        sentAny = locks
+          ? await locks.request(SWEEP_LOCK, { ifAvailable: true }, (lock) =>
+              lock ? sweepUnlocked() : Promise.resolve(false),
+            )
+          : await sweepUnlocked();
+      } finally {
+        sweepingHere = false;
+      }
+      if (sentAny) await sender.sweep("after-send");
+    },
+    async sendNow(results) {
+      const wait = readWait();
+      if (wait?.cause === "retry-after" && clock() < wait.notBefore) return;
+      if (await send(results)) await sender.sweep("after-send");
+    },
+    unsent,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  return sender;
+}
+
+const isAnswer = (value: unknown): value is "accepted" | "duplicate" | "rejected" =>
+  value === "accepted" || value === "duplicate" || value === "rejected";

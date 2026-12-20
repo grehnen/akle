@@ -1,0 +1,55 @@
+/**
+ * Bump to send every rejected and given-up result again at the next sweep: their marks carry the
+ * version they were made under, and an older one no longer counts as answered.
+ */
+export const RETRY_VERSION = 1;
+
+/** After this many failed attempts a result is given up, so it stops holding the others back. */
+export const MAX_FAILED_SENDS = 5;
+
+/**
+ * How the server answered for a result, kept on the result itself (a daily history entry, a
+ * saved game). A result without one is unsent: there is no separate queue.
+ */
+export type SentMarker =
+  | { answer: "accepted" | "duplicate" }
+  | { answer: "rejected" | "given-up"; version: number };
+
+/** What a stored result carries about its sending, beside its own fields. */
+export type SendState = {
+  sent?: SentMarker;
+  /** Failed attempts so far; dropped once answered or given up. */
+  failedSends?: number;
+};
+
+/** Where a result stands with the server, as its tab shows it. */
+export type SendStatus = "unsent" | "counted" | "not-counted";
+
+export function sendStatus(state: SendState): SendStatus {
+  const { sent } = state;
+  if (!isMarker(sent)) return "unsent";
+  if (sent.answer === "accepted" || sent.answer === "duplicate") return "counted";
+  return sent.version < RETRY_VERSION ? "unsent" : "not-counted";
+}
+
+/** Whether a sweep should send the result: never answered, or marked under an older version. */
+export const awaitsSending = (state: SendState): boolean => sendStatus(state) === "unsent";
+
+export function answered(answer: SentMarker["answer"]): SendState {
+  return answer === "accepted" || answer === "duplicate"
+    ? { sent: { answer } }
+    : { sent: { answer, version: RETRY_VERSION } };
+}
+
+/** One more failed attempt; the fifth gives the result up. */
+export function failedOnce(state: SendState): SendState {
+  const failedSends = (typeof state.failedSends === "number" ? state.failedSends : 0) + 1;
+  return failedSends >= MAX_FAILED_SENDS ? answered("given-up") : { failedSends };
+}
+
+function isMarker(value: unknown): value is SentMarker {
+  if (typeof value !== "object" || value === null) return false;
+  const { answer, version } = value as { answer?: unknown; version?: unknown };
+  if (answer === "accepted" || answer === "duplicate") return true;
+  return (answer === "rejected" || answer === "given-up") && typeof version === "number";
+}
