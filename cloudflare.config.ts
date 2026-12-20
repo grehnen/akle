@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 import { DATABASE_IDS } from "./src/server/databases.ts";
 import { PLAYER_LIMIT_PERIOD_SECONDS, PLAYER_LIMIT_REQUESTS } from "./src/server/playerLimit.ts";
 import { SITE_URL } from "./src/siteUrl.ts";
@@ -26,6 +26,8 @@ export default defineConfig({
         simple: { limit: PLAYER_LIMIT_REQUESTS, period: PLAYER_LIMIT_PERIOD_SECONDS },
       }),
     },
+    // Daily at 03:00 UTC: expires players last seen more than 12 months ago (ADR 0009).
+    triggers: [triggers.scheduled({ schedule: "0 3 * * *" })],
     // The API logs nothing (no IPs, no player IDs), so every log and trace sink stays off.
     observability: {
       enabled: false,

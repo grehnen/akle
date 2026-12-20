@@ -29,6 +29,13 @@ async function sha256Hex(text: string): Promise<string> {
 /** A UTC calendar date, YYYY-MM-DD, as `players.first_seen` and `last_seen` store it. */
 export const calendarDay = (timestamp: number) => new Date(timestamp).toISOString().slice(0, 10);
 
+/** The day 12 months before `timestamp`'s UTC day: players last seen before it expire. */
+export function expiryCutoff(timestamp: number): string {
+  const date = new Date(timestamp);
+  date.setUTCFullYear(date.getUTCFullYear() - 1);
+  return calendarDay(date.getTime());
+}
+
 /**
  * Marks a known player as seen on `day`. Writes at most once per player per day, so repeat
  * requests cost no D1 row writes, and never creates a player: only an accepted result does.

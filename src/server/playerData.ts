@@ -69,12 +69,26 @@ export async function exportPlayer(db: D1Database, player: Player): Promise<Play
  * histogram only adds, so their daily results stay in its counts as anonymous numbers.
  */
 export async function deletePlayer(db: D1Database, player: Player): Promise<void> {
+  await deletePlayersWhere(db, "id_hash = ?1", player.idHash);
+}
+
+/**
+ * Expires every player last seen before `day` (YYYY-MM-DD), erasing them as `deletePlayer`
+ * does: their result rows and `players` rows go, their daily counts stay.
+ */
+export async function deletePlayersLastSeenBefore(db: D1Database, day: string): Promise<void> {
+  await deletePlayersWhere(db, "last_seen < ?1", day);
+}
+
+/** Deletes the `players` rows matching `condition` (bound to `value`) and all their results. */
+async function deletePlayersWhere(db: D1Database, condition: string, value: string) {
+  const players = `SELECT id_hash FROM players WHERE ${condition}`;
   await db.batch(
     [
-      "DELETE FROM daily_results WHERE player_hash = ?1",
-      "DELETE FROM trip_results WHERE player_hash = ?1",
-      "DELETE FROM itinerary_results WHERE player_hash = ?1",
-      "DELETE FROM players WHERE id_hash = ?1",
-    ].map((query) => db.prepare(query).bind(player.idHash)),
+      `DELETE FROM daily_results WHERE player_hash IN (${players})`,
+      `DELETE FROM trip_results WHERE player_hash IN (${players})`,
+      `DELETE FROM itinerary_results WHERE player_hash IN (${players})`,
+      `DELETE FROM players WHERE ${condition}`,
+    ].map((query) => db.prepare(query).bind(value)),
   );
 }
