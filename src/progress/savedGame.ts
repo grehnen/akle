@@ -24,6 +24,24 @@ export function saveGame(
   writeJson(storage, GAME_KEY, stored);
 }
 
+/**
+ * The daily game slot as stored, unchecked against any graph: the trip it holds, its guesses
+ * and how many hints were taken. Undefined when it holds nothing readable.
+ */
+export function readGameSlot(
+  storage: KeyValueStorage,
+): { tripNumber: number; guesses: string[]; hintsTaken: number } | undefined {
+  const stored = readJson(storage, GAME_KEY) as Partial<StoredGame> | undefined;
+  if (typeof stored?.tripNumber !== "number" || !Array.isArray(stored.guesses)) return undefined;
+  const guesses = stored.guesses.filter((code): code is string => typeof code === "string");
+  const taken = stored.hints?.taken;
+  return {
+    tripNumber: stored.tripNumber,
+    guesses,
+    hintsTaken: typeof taken === "number" ? taken : 0,
+  };
+}
+
 /** Today's game as last saved, or a fresh one when the saved game is for another trip number. */
 export function loadSavedGame(
   storage: KeyValueStorage,

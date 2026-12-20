@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { DAILY_OUTCOMES, type DailyOutcome, type DailyPool } from "../api/contract";
 import { type ApiFetch, loadDailyPool } from "../globalStats/apiClient";
 import { MIN_PLAYERS_FOR_PERCENTILE, poolPercentile } from "../globalStats/percentile";
+import { sendStatus } from "../globalStats/sentMarker";
 import type { History } from "../progress/history";
 import { rowLabel, type TripDistances } from "../progress/stats";
 import { DistributionChart } from "./DistributionChart";
@@ -29,7 +30,14 @@ type GlobalStatsPanelProps = {
   fetch: ApiFetch;
   /** The player's own result on its way to the server; the pool loads once it's answered. */
   sending: Promise<unknown> | undefined;
+  /** Unsent finished results besides this one, which joining sends too. */
+  earlierResults?: number;
+  /** _Försök igen_: sends the trip's own result at once if it's still unsent. */
+  onRetry?: (tripNumber: number) => void;
 };
+
+/** Why the player's own row isn't marked: their result is still unsent, or can't count. */
+export type OwnResultNote = "unsent" | "not-counted";
 
 /**
  * The Global statistik tab: a ‹ Resa #n › stepper over the _Gå med_ card until the player joins,
@@ -44,16 +52,31 @@ export function GlobalStatsPanel({
   onJoin,
   fetch,
   sending,
+  earlierResults,
+  onRetry,
 }: GlobalStatsPanelProps) {
   const [tripNumber, setTripNumber] = useState(today);
-  const state = useDailyPool(fetch, playerId, tripNumber, sending);
   const entry = history[tripNumber];
+  const status = entry && sendStatus(entry);
+  const [attempt, setAttempt] = useState(0);
+  // The pool loads again once the trip's own result is answered, here or by a sweep.
+  const state = useDailyPool(fetch, playerId, tripNumber, sending, `${status}:${attempt}`);
   const label = entry && rowLabel(entry, distances[tripNumber]);
   const you = DAILY_OUTCOMES.find((outcome) => outcome === label);
   return (
     <section className="global-stats" aria-label="Global statistik">
       <TripStepper tripNumber={tripNumber} today={today} onStep={setTripNumber} />
-      <PoolTab state={state} you={you} onJoin={onJoin} />
+      <PoolTab
+        state={state}
+        you={you}
+        ownResult={status === "counted" ? undefined : status}
+        earlierResults={earlierResults}
+        onJoin={onJoin}
+        onRetry={() => {
+          onRetry?.(tripNumber);
+          setAttempt((count) => count + 1);
+        }}
+      />
       {state.kind === "pool" && entry === undefined && (
         <p className="global-stats-note">Du spelade inte den här resan</p>
       )}
@@ -66,9 +89,10 @@ function useDailyPool(
   playerId: string | undefined,
   tripNumber: number,
   sending: Promise<unknown> | undefined,
+  reload: string,
 ): PoolTabState {
   const [loaded, setLoaded] = useState<{ key: unknown[]; state: PoolTabState }>();
-  const key = [fetch, playerId, tripNumber, sending];
+  const key = [fetch, playerId, tripNumber, sending, reload];
   useEffect(() => {
     if (!playerId) return;
     let current = true;
@@ -78,13 +102,13 @@ function useDailyPool(
       if (!current) return;
       const state: PoolTabState =
         reply.kind === "ok" ? { kind: "pool", pool: reply.value } : { kind: "unavailable" };
-      setLoaded({ key: [fetch, playerId, tripNumber, sending], state });
+      setLoaded({ key: [fetch, playerId, tripNumber, sending, reload], state });
     };
     void load();
     return () => {
       current = false;
     };
-  }, [fetch, playerId, tripNumber, sending]);
+  }, [fetch, playerId, tripNumber, sending, reload]);
   if (!playerId) return { kind: "not-joined" };
   const fresh = loaded && loaded.key.every((part, index) => part === key[index]);
   return fresh ? loaded.state : { kind: "loading" };
@@ -94,28 +118,50 @@ function useDailyPool(
 export function PoolTab({
   state,
   you,
+  ownResult,
+  earlierResults,
   onJoin,
+  onRetry,
 }: {
   state: PoolTabState;
   /** The player's own row, from the device's history; none if they didn't play the trip. */
   you: DailyOutcome | undefined;
+  /** Set when the player's own result isn't counted (yet): the pool shows without _Du_. */
+  ownResult?: OwnResultNote;
+  earlierResults?: number;
   onJoin: () => void;
+  onRetry: () => void;
 }) {
   switch (state.kind) {
     case "not-joined":
-      return <JoinCard shows="Global statistik" onJoin={onJoin} />;
+      return (
+        <JoinCard shows="Global statistik" earlierResults={earlierResults} onJoin={onJoin} />
+      );
     case "loading":
       return <p className="global-stats-note">Laddar global statistik…</p>;
     case "unavailable":
       return (
-        <p role="alert" className="global-stats-note">
-          Global statistik kan inte visas just nu
-        </p>
+        <div role="alert" className="global-stats-unavailable">
+          <p className="global-stats-note">Global statistik kan inte visas just nu</p>
+          <button type="button" className="global-stats-retry" onClick={onRetry}>
+            Försök igen
+          </button>
+        </div>
       );
     case "pool":
-      return <DailyPoolView pool={state.pool} you={you} />;
+      return (
+        <>
+          <DailyPoolView pool={state.pool} you={ownResult ? undefined : you} />
+          {ownResult && <p className="global-stats-note">{OWN_RESULT_NOTES[ownResult]}</p>}
+        </>
+      );
   }
 }
+
+const OWN_RESULT_NOTES: Record<OwnResultNote, string> = {
+  unsent: "Ditt resultat skickas när du är uppkopplad igen",
+  "not-counted": "Ditt resultat kunde inte räknas",
+};
 
 /**
  * Spelare, Vinst % and topp X %, over the pool's distribution with _Du_ on the player's row. In a
