@@ -70,18 +70,25 @@ export function itinerarySummary(
       ...(time !== undefined && { time }),
     };
   });
-  const tripsLost = rows.filter((row) => row.outcome.kind === "lost").length;
   return {
     rows,
-    standing: {
-      tripsWon: rows.length - tripsLost,
-      score: sum(rows.map((row) => row.score)),
-      tieBreakerTime: sum(
-        rows
-          .filter((row) => row.mode.kind === "tie-breaker")
-          .map((row) => row.time ?? LOST_TIE_BREAKER_TIME),
-      ),
-    },
+    standing: itineraryStanding(rows.map((row) => ({ ...row, won: row.outcome.kind !== "lost" }))),
+  };
+}
+
+/** What a trip adds to its itinerary's Standing. */
+export type StandingPart = { mode: ModeSetting; won: boolean; score: number; time?: number };
+
+/** The Standing of an itinerary whose trips, all over, ended as `trips` say. */
+export function itineraryStanding(trips: readonly StandingPart[]): ItineraryStanding {
+  return {
+    tripsWon: trips.filter((trip) => trip.won).length,
+    score: sum(trips.map((trip) => trip.score)),
+    tieBreakerTime: sum(
+      trips
+        .filter((trip) => trip.mode.kind === "tie-breaker")
+        .map((trip) => trip.time ?? LOST_TIE_BREAKER_TIME),
+    ),
   };
 }
 

@@ -5,7 +5,8 @@ import type { SubmittedGame } from "./replay";
 export type DecodedItem =
   | { kind: "daily"; trip: number; game: SubmittedGame }
   | { kind: "daily-backfill"; trip: number; emojiLine: string; hints: number }
-  | { kind: "trip"; link: string; game: SubmittedGame };
+  | { kind: "trip"; link: string; game: SubmittedGame }
+  | { kind: "itinerary"; link: string; games: SubmittedGame[] };
 
 type Fields = Record<string, unknown>;
 
@@ -17,6 +18,7 @@ type Fields = Record<string, unknown>;
 const DECODERS: Record<number, (item: Fields) => DecodedItem | undefined> = {
   [RESULTS_FORMAT]: (item) => {
     if (item.kind === "trip") return decodeTripItem(item);
+    if (item.kind === "itinerary") return decodeItineraryItem(item);
     if (!Number.isSafeInteger(item.trip)) return undefined;
     if (item.kind === "daily-backfill") {
       if (!onlyFields(item, ["format", "kind", "trip", "emojiLine", "hints"])) return undefined;
@@ -47,9 +49,16 @@ export function decodeItem(item: unknown): DecodedItem | undefined {
   return decode?.(fields);
 }
 
-/** How many guesses an item holds, counted before anything is decoded or replayed. */
+/**
+ * How many guesses an item holds, counted before anything is decoded or replayed: an itinerary's
+ * across all its trips.
+ */
 export function guessCount(item: unknown): number {
-  const guesses = (item as Fields | null)?.guesses;
+  const fields = item as Fields | null;
+  if (fields?.kind === "itinerary" && Array.isArray(fields.trips)) {
+    return fields.trips.reduce<number>((total, trip) => total + guessCount(trip), 0);
+  }
+  const guesses = fields?.guesses;
   return Array.isArray(guesses) ? guesses.length : 0;
 }
 
@@ -75,9 +84,40 @@ const TRIP_ITEM_KEYS = [
 /** A free-play trip item; which timestamps its mode keeps is checked once its link is read. */
 function decodeTripItem(item: Fields): DecodedItem | undefined {
   if (!onlyFields(item, TRIP_ITEM_KEYS)) return undefined;
-  const { link, hints, givenUp, startedAt, wonAt, guessedAt, endedAt } = item;
+  const { link } = item;
+  const game = decodeGame(item);
+  if (typeof link !== "string" || !game) return undefined;
+  return { kind: "trip", link, game };
+}
+
+const ITINERARY_GAME_KEYS = TRIP_ITEM_KEYS.filter(
+  (key) => !["format", "kind", "link"].includes(key),
+);
+
+/**
+ * An itinerary item: its link and a game per trip. Which timestamps each trip's mode keeps is
+ * checked once its link is read.
+ */
+function decodeItineraryItem(item: Fields): DecodedItem | undefined {
+  if (!onlyFields(item, ["format", "kind", "link", "trips"])) return undefined;
+  const { link, trips } = item;
+  if (typeof link !== "string" || !Array.isArray(trips)) return undefined;
+  const games: SubmittedGame[] = [];
+  for (const trip of trips) {
+    if (typeof trip !== "object" || trip === null || Array.isArray(trip)) return undefined;
+    if (!onlyFields(trip as Fields, ITINERARY_GAME_KEYS)) return undefined;
+    const game = decodeGame(trip as Fields);
+    if (!game) return undefined;
+    games.push(game);
+  }
+  return { kind: "itinerary", link, games };
+}
+
+/** A free-play game's fields: guesses, hints, a give-up and whichever timestamps it carries. */
+function decodeGame(item: Fields): SubmittedGame | undefined {
+  const { hints, givenUp, startedAt, wonAt, guessedAt, endedAt } = item;
   const guesses = codeList(item.guesses);
-  if (typeof link !== "string" || !guesses || typeof hints !== "number") return undefined;
+  if (!guesses || typeof hints !== "number") return undefined;
   if (givenUp !== undefined && typeof givenUp !== "boolean") return undefined;
   if (![startedAt, wonAt, endedAt].every((stamp) => stamp === undefined || isStamp(stamp))) {
     return undefined;
@@ -86,17 +126,13 @@ function decodeTripItem(item: Fields): DecodedItem | undefined {
     return undefined;
   }
   return {
-    kind: "trip",
-    link,
-    game: {
-      guesses,
-      hints,
-      givenUp: givenUp === true,
-      ...(startedAt !== undefined && { startedAt: startedAt as number }),
-      ...(wonAt !== undefined && { wonAt: wonAt as number }),
-      ...(guessedAt !== undefined && { guessedAt: guessedAt as number[] }),
-      ...(endedAt !== undefined && { endedAt: endedAt as number }),
-    },
+    guesses,
+    hints,
+    givenUp: givenUp === true,
+    ...(startedAt !== undefined && { startedAt: startedAt as number }),
+    ...(wonAt !== undefined && { wonAt: wonAt as number }),
+    ...(guessedAt !== undefined && { guessedAt: guessedAt as number[] }),
+    ...(endedAt !== undefined && { endedAt: endedAt as number }),
   };
 }
 

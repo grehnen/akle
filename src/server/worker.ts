@@ -6,6 +6,7 @@ import type { GameData } from "./gameData";
 import { emptyAnswer, json } from "./http";
 import { calendarDay, markSeen, playerFromRequest, type Player } from "./player";
 import { PLAYER_LIMIT_PERIOD_SECONDS, withinPlayerLimit } from "./playerLimit";
+import { ITINERARY_BOARD, readItineraryLink } from "./itineraryResult";
 import { readLeaderboard } from "./leaderboard";
 import { submitResults } from "./results";
 import { readTripLink, TRIP_BOARD } from "./tripResult";
@@ -46,6 +47,19 @@ const ROUTES: Route[] = [
       const link = readTripLink(payload!);
       if (!link) return emptyAnswer(404);
       return json(await readLeaderboard(db, TRIP_BOARD, link.poolKey, player, { all: !!all }));
+    },
+  },
+  {
+    method: "GET",
+    // At most 20 trips of up to 36 bits each, with the header and check: 124 characters.
+    path: /^\/api\/boards\/itinerary\/([\w-]{1,128})(\/all)?$/,
+    handle: async ({ db, player }, [payload, all]) => {
+      const link = readItineraryLink(payload!);
+      if (!link) return emptyAnswer(404);
+      const board = await readLeaderboard(db, ITINERARY_BOARD, link.poolKey, player, {
+        all: !!all,
+      });
+      return json(board);
     },
   },
 ];

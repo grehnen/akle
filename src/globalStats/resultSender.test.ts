@@ -25,7 +25,7 @@ async function sweepRequests(results: UnsentResult[]): Promise<number[][]> {
   const requests: number[][] = [];
   const fetch: ApiFetch = async (_path, init) => {
     const items: ResultItem[] = JSON.parse(String(init?.body)).items;
-    requests.push(items.map((item) => (item.kind === "trip" ? -1 : item.trip)));
+    requests.push(items.map((item) => ("trip" in item ? item.trip : -1)));
     return Response.json({ answers: items.map(() => "accepted") });
   };
   let swept = false;
