@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { PLAYER_ID_HEADER } from "../api/contract";
 import { migratedD1 } from "../testSupport/sqliteD1";
 import type { RateLimit } from "./env";
+import { gameDataFrom } from "./gameData";
+import { testSource } from "./testApi";
 import { createWorker } from "./worker";
 
 const PLAYER_ID = "3f2b8c1e-7a4d-4e9f-b1c2-5d6e7f8a9b0c";
@@ -26,7 +28,10 @@ function fixedWindowLimit(limit: number) {
 function limitedApi() {
   const { d1 } = migratedD1();
   const limit = fixedWindowLimit(60);
-  const worker = createWorker({ clock: () => Date.UTC(2026, 11, 20, 12, 0) });
+  const worker = createWorker({
+    clock: () => Date.UTC(2026, 11, 20, 12, 0),
+    gameData: gameDataFrom(testSource()),
+  });
   const get = (path: string, headers: Record<string, string> = {}) =>
     worker.fetch(new Request(`https://akle.example${path}`, { headers }), {
       DB: d1,
