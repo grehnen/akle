@@ -1,0 +1,106 @@
+import { type Leaderboard, LEADERBOARD_TOP, type LeaderboardRowBase } from "../api/contract";
+import type { D1Database, D1Value } from "./d1";
+import type { Player } from "./player";
+import { SCORING_VERSION } from "./scoringVersion";
+
+/**
+ * A results table a leaderboard is read from. Every such table has `pool_key`,
+ * `scoring_version`, `player_hash` and `received_at`, and an index on
+ * (pool_key, scoring_version, ...ranking, received_at) that serves the board in order.
+ */
+export type BoardTable<Fields> = {
+  table: string;
+  /** The columns that rank a result, best first; results equal in all of them tie. */
+  ranking: { column: string; direction: "ASC" | "DESC" }[];
+  /** The columns a row shows, read into `toRow`. */
+  columns: string[];
+  toRow(record: Record<string, unknown>): Fields;
+};
+
+type Board<Fields> = Leaderboard<Fields & LeaderboardRowBase>;
+
+/**
+ * A pool's board: its player count, its top rows (every row with `all`) and the caller's own
+ * row, each with its rank. Results that tie share a rank and keep the order they were received
+ * in. A row's name is its player's Smeknamn, null for a player without one.
+ */
+export async function readLeaderboard<Fields>(
+  db: D1Database,
+  board: BoardTable<Fields>,
+  poolKey: string,
+  player: Player | undefined,
+  { all = false } = {},
+): Promise<Board<Fields>> {
+  const { table, ranking } = board;
+  const order = [
+    ...ranking.map(({ column, direction }) => `${column} ${direction}`),
+    "received_at ASC",
+  ].join(", ");
+  const selected = [...ranking.map(({ column }) => column), ...board.columns]
+    .filter((column, index, columns) => columns.indexOf(column) === index)
+    .map((column) => `results.${column} AS ${column}`)
+    .join(", ");
+  const ownHash: D1Value = player?.idHash ?? null;
+  const pool = `results.pool_key = ?1 AND results.scoring_version = ?2`;
+
+  const [counted, listed, owned] = await db.batch([
+    db
+      .prepare(`SELECT COUNT(*) AS players FROM ${table} AS results WHERE ${pool}`)
+      .bind(poolKey, SCORING_VERSION),
+    db
+      .prepare(
+        `SELECT ${selected}, players.nickname AS name, results.player_hash = ?3 AS you
+         FROM ${table} AS results JOIN players ON players.id_hash = results.player_hash
+         WHERE ${pool} ORDER BY ${order} LIMIT ?4`,
+      )
+      .bind(poolKey, SCORING_VERSION, ownHash, all ? -1 : LEADERBOARD_TOP),
+    db
+      .prepare(
+        `SELECT ${selected}, players.nickname AS name, 1 AS you,
+           (SELECT COUNT(*) FROM ${table} AS better
+            WHERE better.pool_key = ?1 AND better.scoring_version = ?2
+              AND (${betterThanOwn(ranking)})) + 1 AS rank
+         FROM ${table} AS results JOIN players ON players.id_hash = results.player_hash
+         WHERE ${pool} AND results.player_hash = ?3`,
+      )
+      .bind(poolKey, SCORING_VERSION, ownHash),
+  ]);
+
+  const toRow = (record: Record<string, unknown>, rank: number) => ({
+    rank,
+    name: typeof record.name === "string" ? record.name : null,
+    you: record.you === 1,
+    ...board.toRow(record),
+  });
+  let rank = 0;
+  let previous: Record<string, unknown> | undefined;
+  const rows = listed.results.map((record, index) => {
+    if (!previous || ranking.some(({ column }) => record[column] !== previous![column])) {
+      rank = index + 1;
+    }
+    previous = record;
+    return toRow(record, rank);
+  });
+  const own = owned.results[0];
+  return {
+    players: Number(counted.results[0]?.players ?? 0),
+    rows,
+    own: own ? toRow(own, Number(own.rank)) : null,
+  };
+}
+
+/**
+ * Whether a row `better` ranks strictly ahead of the caller's row `results`: ahead in the first
+ * ranking column they differ in. A NULL never compares, so NULLs tie with each other.
+ */
+function betterThanOwn(ranking: BoardTable<unknown>["ranking"]): string {
+  return ranking
+    .map(({ column, direction }, index) => {
+      const equalBefore = ranking
+        .slice(0, index)
+        .map((earlier) => `better.${earlier.column} IS results.${earlier.column}`);
+      const ahead = `better.${column} ${direction === "DESC" ? ">" : "<"} results.${column}`;
+      return `(${[...equalBefore, ahead].join(" AND ")})`;
+    })
+    .join(" OR ");
+}
