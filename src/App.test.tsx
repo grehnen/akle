@@ -111,4 +111,15 @@ describe("App", () => {
       expect(markup).not.toContain("Laddar dagens resa");
     },
   );
+
+  test.each(["/integritet", "/integritet/", "/integritet.html"])(
+    "at %p shows the privacy notice, with the title linking back to today's trip",
+    (path) => {
+      const markup = renderToStaticMarkup(<App source={neverLoads} path={path} />);
+
+      expect(markup).toContain('<h1><a href="/">Åkle</a></h1>');
+      expect(markup).toMatch(/<h2[^>]*>Integritet<\/h2>/);
+      expect(markup).not.toContain("Laddar dagens resa");
+    },
+  );
 });

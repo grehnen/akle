@@ -45,14 +45,17 @@ describe("Åkle's _headers", () => {
     );
   });
 
-  test.each(["fri", "resplan"])("the %s page is revalidated on every load", (page) => {
-    expect(headersFor(akleRules, `https://akle.grehn.net/${page}`)["cache-control"]).toBe(
-      "no-cache",
-    );
-    expect(headersFor(akleRules, `https://akle.grehn.net/${page}.html`)["cache-control"]).toBe(
-      "no-cache",
-    );
-  });
+  test.each(["fri", "resplan", "integritet"])(
+    "the %s page is revalidated on every load",
+    (page) => {
+      expect(headersFor(akleRules, `https://akle.grehn.net/${page}`)["cache-control"]).toBe(
+        "no-cache",
+      );
+      expect(headersFor(akleRules, `https://akle.grehn.net/${page}.html`)["cache-control"]).toBe(
+        "no-cache",
+      );
+    },
+  );
 
   test("previews on workers.dev are noindex, production is not", () => {
     expect(headersFor(akleRules, "https://pr-21-akle.grehnen.workers.dev/")["x-robots-tag"]).toBe(

@@ -12,6 +12,7 @@ import { NavigationContext } from "./ui/navigation";
 import { DailyTripView } from "./ui/DailyTripView";
 import { FreePlayView } from "./ui/FreePlayView";
 import { ItineraryView } from "./ui/ItineraryView";
+import { PRIVACY_PATH, PrivacyNotice } from "./ui/PrivacyNotice";
 import { DEFAULT_PACING, type Pacing, PacingContext } from "./ui/pacing";
 import { RulesDialog, RulesIcon } from "./ui/RulesDialog";
 import { StatsDialog, StatsIcon } from "./ui/StatsDialog";
@@ -82,6 +83,7 @@ export function App({
   const [arrivedInApp, setArrivedInApp] = useState(false);
   const freePlay = isPagePath(path, FREE_PLAY_PATH);
   const itinerary = isPagePath(path, ITINERARY_PATH);
+  const privacy = isPagePath(path, PRIVACY_PATH);
   // Without today's trip (still loading, or no trip today) there is no streak to keep alive.
   const today = daily?.kind === "trip" ? daily.trip.number : Number.POSITIVE_INFINITY;
   const distances: TripDistances = useMemo(
@@ -105,8 +107,14 @@ export function App({
   }, []);
 
   useEffect(() => {
-    document.title = freePlay ? "Åkle – Fri resa" : itinerary ? "Åkle – Resplan" : "Åkle";
-  }, [freePlay, itinerary]);
+    document.title = freePlay
+      ? "Åkle – Fri resa"
+      : itinerary
+        ? "Åkle – Resplan"
+        : privacy
+          ? "Åkle – Integritet"
+          : "Åkle";
+  }, [freePlay, itinerary, privacy]);
 
   const navigate = useCallback((to: string, state?: unknown) => {
     window.history.pushState(state ?? null, "", to);
@@ -158,7 +166,7 @@ export function App({
               >
                 <StatsIcon />
               </button>
-              {freePlay || itinerary ? (
+              {freePlay || itinerary || privacy ? (
                 <h1>
                   <AppLink href="/">Åkle</AppLink>
                 </h1>
@@ -193,7 +201,9 @@ export function App({
                 onClose={() => setStatsOpen(false)}
               />
             )}
-            {freePlay ? (
+            {privacy ? (
+              <PrivacyNotice />
+            ) : freePlay ? (
               <FreePlayView
                 key={visit}
                 source={source}
