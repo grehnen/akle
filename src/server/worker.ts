@@ -4,11 +4,11 @@ import { readDailyPool } from "./dailyPool";
 import type { Env } from "./env";
 import type { GameData } from "./gameData";
 import { emptyAnswer, json } from "./http";
-import { calendarDay, markSeen, playerFromRequest, type Player } from "./player";
+import { calendarDay, expiryCutoff, markSeen, playerFromRequest, type Player } from "./player";
 import { PLAYER_LIMIT_PERIOD_SECONDS, withinPlayerLimit } from "./playerLimit";
 import { ITINERARY_BOARD, readItineraryLink } from "./itineraryResult";
 import { readLeaderboard } from "./leaderboard";
-import { deletePlayer, exportPlayer } from "./playerData";
+import { deletePlayer, deletePlayersLastSeenBefore, exportPlayer } from "./playerData";
 import { submitResults } from "./results";
 import { readTripLink, TRIP_BOARD } from "./tripResult";
 
@@ -121,6 +121,10 @@ export function createWorker({ clock, gameData }: WorkerOptions) {
         // The API logs nothing (ADR 0009); the app retries a 5xx later.
         return emptyAnswer(500);
       }
+    },
+    /** The daily Cron Trigger: expires every player last seen more than 12 months ago. */
+    async scheduled(controller: { scheduledTime: number }, env: Env): Promise<void> {
+      await deletePlayersLastSeenBefore(env.DB, expiryCutoff(controller.scheduledTime));
     },
   };
 }
