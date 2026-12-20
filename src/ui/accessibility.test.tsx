@@ -17,6 +17,7 @@ import { ItineraryScreen } from "./ItineraryScreen";
 import { ItinerarySummaryView } from "./ItinerarySummary";
 import { PrivacyNotice } from "./PrivacyNotice";
 import { TripSetup } from "./TripSetup";
+import { TripStepper } from "./TripStepper";
 
 const graph = buildGraphVersion({
   id: "test",
@@ -380,5 +381,18 @@ describe("automated accessibility check", () => {
     }));
     const pool = { players: 91, wins: 75, rows };
     expect(await seriousViolations(<DailyPoolView pool={pool} you="+1" />)).toEqual([]);
+  });
+
+  test("the ‹ Resa #n › stepper names its arrows and has no serious violations", async () => {
+    const stepper = <TripStepper tripNumber={55} today={56} onStep={() => {}} />;
+    expect(await seriousViolations(stepper)).toEqual([]);
+    const markup = renderToStaticMarkup(stepper);
+    expect(markup).toContain('aria-label="Föregående resa"');
+    expect(markup).toContain('aria-label="Nästa resa"');
+  });
+
+  test("the stepper on today's trip has no serious violations", async () => {
+    const stepper = <TripStepper tripNumber={56} today={56} onStep={() => {}} />;
+    expect(await seriousViolations(stepper)).toEqual([]);
   });
 });

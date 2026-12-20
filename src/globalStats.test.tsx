@@ -61,16 +61,25 @@ function serverFetch(server: ReturnType<typeof api>): ApiFetch {
     });
 }
 
-/** Another player's result for today: guesses along the path, with wasted ones first. */
-function otherPlayer(index: number, wasted = 0, hints = 0): [DailyTripItem[], string] {
+/** Another player's result for a trip: guesses along the path, with wasted ones first. */
+function otherPlayer(
+  index: number,
+  wasted = 0,
+  hints = 0,
+  trip = tripNumber,
+): [DailyTripItem[], string] {
   const guesses = [...Array.from({ length: wasted }, (_, i) => `X${i + 1}`), "B", "C", "D", "E"];
   const id = `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
-  return [[{ format: 1, kind: "daily", trip: tripNumber, guesses, hints }], id];
+  return [[{ format: 1, kind: "daily", trip, guesses, hints }], id];
 }
 
-async function seedPool(server: ReturnType<typeof api>, players: Array<[number, number?]>) {
+async function seedPool(
+  server: ReturnType<typeof api>,
+  players: Array<[number, number?]>,
+  trip = tripNumber,
+) {
   for (const [index, [wasted, hints]] of players.entries()) {
-    const response = await server.submit(...otherPlayer(index + 1, wasted, hints));
+    const response = await server.submit(...otherPlayer(index + 1, wasted, hints, trip));
     expect(response.status).toBe(200);
   }
 }
@@ -304,6 +313,96 @@ describe("Global statistik", () => {
     const tabs = [...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
     expect(tabs).toEqual(["Min rutt", "Kortaste rutt", "Statistik"]);
     expect(container.textContent).not.toContain("Gå med");
+  });
+});
+
+describe("the ‹ Resa #n › stepper", () => {
+  const PLAYER_ID = "3f2b8c1e-7a4d-4e9f-b1c2-5d6e7f8a9b0c";
+  const yesterday = tripNumber - 1;
+
+  /** A joined player who has finished today's trip, with the Global statistik tab open. */
+  async function openTab(server: ReturnType<typeof api>, storage = memoryStorage()) {
+    saveGame(storage, { trip: daily.trip, guesses: ["B", "C", "D", "E"] });
+    storage.setItem(PLAYER_KEY, JSON.stringify(PLAYER_ID));
+    const container = await mount({ storage, fetch: serverFetch(server) });
+    await click(buttonNamed(container, "Global statistik"));
+    return container;
+  }
+
+  const stepButton = (container: HTMLElement, name: string) =>
+    container.querySelector<HTMLElement>(`button[aria-label="${name}"]`) as HTMLElement;
+  const shownTrip = (container: HTMLElement) =>
+    container.querySelector(".trip-stepper-label")?.textContent;
+
+  test("starts on today's trip", async () => {
+    const container = await openTab(api());
+
+    expect(shownTrip(container)).toBe(`Resa #${tripNumber} (i dag)`);
+  });
+
+  test("stepping back to a played trip marks Du with topp X %", async () => {
+    const server = api();
+    // Yesterday: nine others on Perfekt, +1 ×6 and +2 ×2; the player's own +1 makes ten.
+    await seedPool(server, [[0], [1], [1], [1], [1], [1], [1], [2], [2]], yesterday);
+    await server.submit(otherPlayer(0, 1, 0, yesterday)[0], PLAYER_ID);
+    const storage = memoryStorage();
+    storage.setItem(
+      "akle:history",
+      JSON.stringify({
+        [yesterday]: { won: true, extra: 1, perfect: false, hintsUsed: 0, emojiLine: "🟥✅✅✅✅" },
+      }),
+    );
+    const container = await openTab(server, storage);
+
+    await click(stepButton(container, "Föregående resa"));
+
+    expect(shownTrip(container)).toBe(`Resa #${yesterday}`);
+    const panel = globalPanel(container) as HTMLElement;
+    expect(figures(panel)).toEqual({ Spelare: "10", "Vinst %": "100", Du: "topp 80 %" });
+    expect(markedRow(panel)).toBe("+170 %Du");
+    expect(panel.textContent).not.toContain("Du spelade inte");
+  });
+
+  test("stepping back to an unplayed trip shows its pool with a note and no Du", async () => {
+    const server = api();
+    await seedPool(server, [[0], [1], [1]], yesterday);
+    const container = await openTab(server);
+
+    await click(stepButton(container, "Föregående resa"));
+
+    const panel = globalPanel(container) as HTMLElement;
+    expect(figures(panel)).toEqual({ Spelare: "3", "Vinst %": "100" });
+    expect(markedRow(panel)).toBeUndefined();
+    expect(panel.textContent).toContain("Du spelade inte den här resan");
+    expect(panel.textContent).not.toContain("topp X % visas");
+  });
+
+  test("stepping forward stops at today", async () => {
+    const container = await openTab(api());
+    const next = stepButton(container, "Nästa resa");
+    expect(next.getAttribute("aria-disabled")).toBe("true");
+
+    await click(stepButton(container, "Föregående resa"));
+    await click(stepButton(container, "Föregående resa"));
+    expect(shownTrip(container)).toBe(`Resa #${tripNumber - 2}`);
+    expect(stepButton(container, "Nästa resa").getAttribute("aria-disabled")).toBe("false");
+    await click(stepButton(container, "Nästa resa"));
+    await click(stepButton(container, "Nästa resa"));
+    await click(stepButton(container, "Nästa resa"));
+
+    expect(shownTrip(container)).toBe(`Resa #${tripNumber} (i dag)`);
+    expect(stepButton(container, "Nästa resa").getAttribute("aria-disabled")).toBe("true");
+  });
+
+  test("every tab state follows the shown trip: not joined stays the Gå med card", async () => {
+    const container = await mount({ fetch: serverFetch(api()) });
+    await play(container, "B", "C", "D", "E");
+    await click(buttonNamed(container, "Global statistik"));
+
+    await click(stepButton(container, "Föregående resa"));
+
+    expect(shownTrip(container)).toBe(`Resa #${yesterday}`);
+    expect(buttonNamed(container, "Gå med")).toBeDefined();
   });
 });
 

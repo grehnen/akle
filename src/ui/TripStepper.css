@@ -1,0 +1,22 @@
+.trip-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.trip-stepper button {
+  width: 2.75rem;
+  padding: 0;
+  font-size: 1.3rem;
+}
+
+.trip-stepper button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.trip-stepper-label {
+  margin: 0;
+  font-weight: 700;
+}
