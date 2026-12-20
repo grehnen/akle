@@ -1,6 +1,6 @@
 # Development and operations
 
-Domain terms are in [GLOSSARY.md](../GLOSSARY.md), decisions in [adr/](adr/), and the committed data in [data/README.md](../data/README.md).
+Domain terms are in [GLOSSARY.md](../GLOSSARY.md), decisions in [adr/](adr/), the committed data in [data/README.md](../data/README.md), and data requests, abusive players and the preview database in the [maintainer runbook](runbook.md).
 
 ## Development
 
@@ -22,7 +22,7 @@ The dev server runs the Worker locally with a local D1 database under `.cloudfla
 
 [CI](../.github/workflows/ci.yml) runs the required checks on every PR and every push to `main`, then:
 
-- **Database migrations:** the API stores results in D1. Production has its own database, and every PR preview shares a second one; both are bound by ID from [`src/server/databases.ts`](../src/server/databases.ts). Each deploy job applies [`migrations/`](../migrations/) to its database first (`cf d1 migrations apply`), and a failed migration stops the deploy. Migrations only add, so the Worker already live keeps working: removing a column takes two deploys. If two PRs both change the schema, reset the preview database. Both deploy tokens need D1 edit permission ([ADR 0005](adr/0005-separate-preview-cloudflare-token.md)).
+- **Database migrations:** the API stores results in D1. Production has its own database, and every PR preview shares a second one; both are bound by ID from [`src/server/databases.ts`](../src/server/databases.ts). Each deploy job applies [`migrations/`](../migrations/) to its database first (`cf d1 migrations apply`), and a failed migration stops the deploy. Migrations only add, so the Worker already live keeps working: removing a column takes two deploys. If two PRs both change the schema, [reset the preview database](runbook.md#resetting-the-preview-database). Both deploy tokens need D1 edit permission ([ADR 0005](adr/0005-separate-preview-cloudflare-token.md)).
 - **Production:** a push to `main` deploys the build that passed the checks to `akle.grehn.net`. Production deploys run one at a time, in order, and are never cancelled. A deploy is skipped when `main` has already moved on, so a slow older run can't roll production back.
 - **Previews:** every PR from a branch in this repo gets a public Workers Preview named `pr-<number>` on `workers.dev`, linked from the PR as a deployment to the `preview` environment. `workers.dev` sends `X-Robots-Tag: noindex`, and `_headers` adds it too. [Preview cleanup](../.github/workflows/preview-cleanup.yml) deletes the preview when the PR closes.
 - **Schedule extension:** a [quarterly workflow](../.github/workflows/schedule-extension.yml), also runnable by hand (with a dry-run option) from the Actions tab, opens or updates the PR that extends the schedule when fewer than 2 years (730 days) of trips are left, and turns on its auto-merge under 1 year (365 days). The required runway check fails under 100 days, blocking other PRs until the extension merges. See [data/README.md](../data/README.md#runway-bun-run-runwaycheck-and-bun-run-scheduleextend).
