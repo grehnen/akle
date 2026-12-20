@@ -161,7 +161,7 @@ The random identifier a device creates when its player opts in and sends with th
 _Avoid_: User ID, account, device ID
 
 **Backfill**:
-Sending, on opt-in, every result finished on the device that hasn't yet reached its pool.
+Sending, on opt-in or on rejoining, every result finished on the device that hasn't yet reached its pool.
 _Avoid_: Import, sync, migration
 
 **Global stats** (in the UI: _Global statistik_):
