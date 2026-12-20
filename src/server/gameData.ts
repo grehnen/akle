@@ -1,0 +1,67 @@
+import type { DailyTripSource } from "../daily/loadDailyTrip";
+import { loadGraphVersion } from "../daily/loadDailyTrip";
+import type { GraphVersion } from "../graph/graphVersion";
+import { graphVersionFor } from "../graph/graphVersionFiles";
+import {
+  findScheduledTrip,
+  parseScheduleChunk,
+  scheduleChunkFor,
+  type ScheduledTrip,
+} from "../schedule/schedule";
+
+/** The committed data the server replays games against: the schedule and the graph versions. */
+export interface GameData {
+  /** The schedule's epoch, the day of trip #1, as YYYY-MM-DD. */
+  epoch(): Promise<string>;
+  /** A daily trip and the graph version it's played on, or undefined when it isn't scheduled. */
+  dailyTrip(tripNumber: number): Promise<{ trip: ScheduledTrip; graph: GraphVersion } | undefined>;
+}
+
+/**
+ * Game data read from `source` once per isolate: each schedule chunk and graph version is parsed
+ * on first use and kept, so later requests don't pay for parsing or route-search indexing.
+ */
+export function gameDataFrom(source: DailyTripSource): GameData {
+  const config = once(() => source.scheduleConfig());
+  const headers = once(() => source.graphVersions());
+  const chunks = new Map<number, Promise<ScheduledTrip[] | undefined>>();
+  const graphs = new Map<string, Promise<GraphVersion>>();
+
+  const chunk = (number: number) =>
+    kept(chunks, number, async () => {
+      const csv = await source.scheduleChunk(number);
+      return csv === undefined ? undefined : parseScheduleChunk(csv);
+    });
+
+  return {
+    epoch: async () => (await config()).epoch,
+    async dailyTrip(tripNumber) {
+      const rows = await chunk(scheduleChunkFor(tripNumber));
+      const trip = rows && findScheduledTrip(rows, tripNumber);
+      const header = graphVersionFor(await headers(), tripNumber);
+      if (!trip || !header) return undefined;
+      const graph = await kept(graphs, header.id, () => loadGraphVersion(source, header));
+      return { trip, graph };
+    },
+  };
+}
+
+function once<Value>(load: () => Promise<Value>): () => Promise<Value> {
+  const cache = new Map<"value", Promise<Value>>();
+  return () => kept(cache, "value", load);
+}
+
+/** The cached promise for `key`, loading it on first use; a failed load is forgotten. */
+function kept<Key, Value>(
+  cache: Map<Key, Promise<Value>>,
+  key: Key,
+  load: () => Promise<Value>,
+): Promise<Value> {
+  let value = cache.get(key);
+  if (!value) {
+    value = load();
+    cache.set(key, value);
+    value.catch(() => cache.delete(key));
+  }
+  return value;
+}
