@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { type Clock, systemClock } from "../engine/clock";
 import {
   beginItinerary,
@@ -11,7 +11,7 @@ import {
   startTrip,
   unstartedGame,
 } from "../freePlay/itineraryPlay";
-import { itinerarySummary } from "../freePlay/itinerarySummary";
+import { type ItinerarySummary, itinerarySummary } from "../freePlay/itinerarySummary";
 import type { LinkedTrip } from "../freePlay/linkPayload";
 import { opensAtStarta } from "../freePlay/modeRules";
 import type { GraphVersion } from "../graph/graphVersion";
@@ -49,6 +49,10 @@ type ItineraryScreenProps = {
   initialPlay?: ItineraryPlay;
   /** Told where the itinerary stands whenever that changes, from the start. */
   onPlayChange?: (play: ItineraryPlay) => void;
+  /** Told the moment the player finishes the itinerary here, with its finished play. */
+  onFinish?: (play: ItineraryPlay) => void;
+  /** The itinerary's Topplista, in a tab beside its summary once finished; none without it. */
+  leaderboard?: (summary: ItinerarySummary, play: ItineraryPlay) => ReactNode;
 };
 
 /**
@@ -67,6 +71,8 @@ export function ItineraryScreen({
   clock = systemClock,
   initialPlay = NEW_ITINERARY_PLAY,
   onPlayChange,
+  onFinish,
+  leaderboard,
 }: ItineraryScreenProps) {
   const [play, setPlay] = useState<ItineraryPlay>(initialPlay);
   const { arrivedInApp } = useNavigation();
@@ -96,7 +102,12 @@ export function ItineraryScreen({
   if (stage.kind === "finished") {
     const summary = itinerarySummary(graph, trips, play);
     return summary === undefined ? null : (
-      <ItinerarySummaryView title={title} summary={summary} link={link} />
+      <ItinerarySummaryView
+        title={title}
+        summary={summary}
+        link={link}
+        leaderboard={leaderboard?.(summary, play)}
+      />
     );
   }
 
@@ -121,7 +132,11 @@ export function ItineraryScreen({
     <button
       type="button"
       className="itinerary-next"
-      onClick={() => moveOn((current) => nextTrip(graph, trips, current, clock()))}
+      onClick={() => {
+        const next = nextTrip(graph, trips, play, clock());
+        moveOn(() => next);
+        if (itineraryStage(graph, trips, next).kind === "finished") onFinish?.(next);
+      }}
     >
       {last ? "Visa sammanfattning →" : "Nästa resa"}
     </button>

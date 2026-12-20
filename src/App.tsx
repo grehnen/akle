@@ -5,7 +5,9 @@ import { type History, readHistory } from "./progress/history";
 import { deriveStats, type TripDistances } from "./progress/stats";
 import { browserStorage, type KeyValueStorage } from "./progress/storage";
 import { ITINERARY_PATH } from "./freePlay/itineraryLink";
+import { loadPinnedVersion } from "./freePlay/currentVersion";
 import { FREE_PLAY_PATH } from "./freePlay/tripLink";
+import { flagFinishedTripSaves } from "./freePlay/tripSaves";
 import { type LoadMapLibre, loadMapLibre, MapLibreLoaderContext } from "./map/mapLibreLoader";
 import { AppLink } from "./ui/AppLink";
 import { NavigationContext } from "./ui/navigation";
@@ -91,6 +93,12 @@ export function App({
       sources: RESULT_SOURCES,
       clock,
       locks: sweepLocks,
+      // Trip saves kept before they were flagged finished are flagged first, so they're sent too.
+      beforeSweep: () =>
+        flagFinishedTripSaves(
+          progressStorage,
+          async (ordinal) => (await loadPinnedVersion(source, now(), ordinal))?.graph,
+        ),
     }),
   );
   // A joined player's unsent results go out on load and on coming back online; no timer.
@@ -262,6 +270,9 @@ export function App({
                 storage={progressStorage}
                 sessionStorage={sessionStorage}
                 clock={clock}
+                fetch={apiFetch}
+                globalStatsOpen={globalStatsOpen}
+                sender={sender}
               />
             ) : failed ? (
               <p role="alert">Kunde inte ladda dagens resa. Försök igen senare.</p>

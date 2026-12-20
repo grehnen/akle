@@ -125,9 +125,9 @@ export function ResultView({
       {tabs.map(({ id }) => (
         <div
           key={id}
-          id={panelId(id)}
+          id={resultPanelId(id)}
           role="tabpanel"
-          aria-labelledby={tabId(id)}
+          aria-labelledby={resultTabId(id)}
           className="result-panel"
           hidden={id !== tab}
         >
@@ -211,18 +211,24 @@ function readTab(storage: KeyValueStorage, tabs: ResultTabList): ResultTab {
   return tabs.find(({ id }) => id === stored)?.id ?? "mine";
 }
 
-const tabId = (tab: ResultTab) => `result-tab-${tab}`;
-const panelId = (tab: ResultTab) => `result-panel-${tab}`;
+export const resultTabId = (tab: ResultTab) => `result-tab-${tab}`;
+export const resultPanelId = (tab: ResultTab) => `result-panel-${tab}`;
 
-/** The tab row, following the WAI-ARIA tabs pattern: arrow keys, Home and End move between tabs. */
-function ResultTabs({
+/**
+ * The tab row, following the WAI-ARIA tabs pattern: arrow keys, Home and End move between tabs.
+ * Each tab controls the panel with the id `resultPanelId(tab)`.
+ */
+export function ResultTabs({
   tabs,
   selected,
   onSelect,
+  label = "Resultat",
 }: {
   tabs: ResultTabList;
   selected: ResultTab;
   onSelect: (tab: ResultTab) => void;
+  /** Names the row for screen readers. */
+  label?: string;
 }) {
   const list = useRef<HTMLDivElement>(null);
   const moveTo = (index: number) => {
@@ -230,7 +236,7 @@ function ResultTabs({
     const target = tabs[(index + count) % count];
     if (!target) return;
     onSelect(target.id);
-    list.current?.querySelector<HTMLElement>(`#${tabId(target.id)}`)?.focus();
+    list.current?.querySelector<HTMLElement>(`#${resultTabId(target.id)}`)?.focus();
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const current = tabs.findIndex(({ id }) => id === selected);
@@ -246,21 +252,15 @@ function ResultTabs({
   };
 
   return (
-    <div
-      ref={list}
-      role="tablist"
-      aria-label="Resultat"
-      className="result-tabs"
-      onKeyDown={onKeyDown}
-    >
+    <div ref={list} role="tablist" aria-label={label} className="result-tabs" onKeyDown={onKeyDown}>
       {tabs.map(({ id, name }) => (
         <button
           key={id}
           type="button"
           role="tab"
-          id={tabId(id)}
+          id={resultTabId(id)}
           aria-selected={id === selected}
-          aria-controls={panelId(id)}
+          aria-controls={resultPanelId(id)}
           tabIndex={id === selected ? 0 : -1}
           onClick={() => onSelect(id)}
         >

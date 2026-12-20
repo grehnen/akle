@@ -1,10 +1,11 @@
 import { reviewGame } from "../engine/game";
+import { type SendState, sendStateOf } from "../globalStats/sentMarker";
 import type { KeyValueStorage } from "../progress/storage";
 import { type Itinerary, itineraryLinkPath } from "./itineraryLink";
 import type { PinnedVersion } from "./currentVersion";
 import { type ItineraryPlay, itineraryStage } from "./itineraryPlay";
 import type { LinkedTrip } from "./linkPayload";
-import { markPlayed, putSave, readSaves, type SavedGameKind } from "./savedGames";
+import { markPlayed, putSave, readSaves, type SavedGameKind, updateSave } from "./savedGames";
 import {
   isCount,
   isRecord,
@@ -20,7 +21,7 @@ import {
  * What makes an itinerary the one it is, as its link holds it: the version it pins, its title and
  * its trips in order. However its link was spelled, the same parts are the same itinerary.
  */
-type ItineraryIdentity = {
+export type ItineraryIdentity = {
   versionOrdinal: number;
   title?: string;
   trips: readonly LinkedTrip[];
@@ -30,9 +31,9 @@ type ItineraryIdentity = {
  * An itinerary's save as stored: an itinerary begun, finished or not, kept apart from trips'
  * saves. `play` is where it stands, a game per trip started so far.
  */
-type StoredItinerarySave = ItineraryIdentity & {
+export type StoredItinerarySave = ItineraryIdentity & {
   play: { current: number; games: StoredGame[] };
-};
+} & SendState;
 
 /** The itineraries kept: the 50 most recently played, each its link's one save. */
 const ITINERARY_SAVES: SavedGameKind<StoredItinerarySave> = {
@@ -53,13 +54,59 @@ export type SavedItinerary = ItineraryIdentity & { play: ItineraryPlay };
 export function saveItinerary(storage: KeyValueStorage, saved: SavedItinerary): void {
   const { versionOrdinal, title, trips, play } = saved;
   if (!play.begun) return;
+  const isSave = (other: StoredItinerarySave) => isSaveOf(other, saved);
+  const storedPlay = { current: play.current, games: play.games.map(storeGame) };
+  // What the server answered belongs to this very play; any other play of the link starts unsent.
+  const previous = readSaves(storage, ITINERARY_SAVES).find(isSave);
+  const samePlay = previous && JSON.stringify(previous.play) === JSON.stringify(storedPlay);
   const stored: StoredItinerarySave = {
     versionOrdinal,
     ...(title !== undefined && { title }),
     trips: trips.map(storeTrip),
-    play: { current: play.current, games: play.games.map(storeGame) },
+    play: storedPlay,
+    ...(samePlay && sendStateOf(previous)),
   };
-  putSave(storage, ITINERARY_SAVES, stored, (other) => isSaveOf(other, saved));
+  putSave(storage, ITINERARY_SAVES, stored, isSave);
+}
+
+/**
+ * Whether a save's itinerary is finished: past its last trip, which only `Visa sammanfattning`
+ * after a trip over reaches. Unlike a trip's, this needs no graph.
+ */
+const isFinished = (save: StoredItinerarySave) => save.play.current >= save.trips.length;
+
+/** The finished itinerary saves, most recently played first. */
+export function finishedItinerarySaves(storage: KeyValueStorage): StoredItinerarySave[] {
+  return readSaves(storage, ITINERARY_SAVES).filter(isFinished);
+}
+
+/** The send state of this itinerary's save, or undefined without a save. */
+export function itinerarySendState(
+  storage: KeyValueStorage,
+  itinerary: ItineraryIdentity,
+): SendState | undefined {
+  const save = readSaves(storage, ITINERARY_SAVES).find((other) => isSaveOf(other, itinerary));
+  return save && sendStateOf(save);
+}
+
+/**
+ * Replaces the send state of this itinerary's save with `change` of the state stored now,
+ * leaving the save's place in the list and its other fields as they are.
+ */
+export function updateItinerarySendState(
+  storage: KeyValueStorage,
+  itinerary: ItineraryIdentity,
+  change: (state: SendState) => SendState,
+): void {
+  updateSave(
+    storage,
+    ITINERARY_SAVES,
+    (save) => isSaveOf(save, itinerary),
+    (save) => {
+      const { sent: _sent, failedSends: _failed, ...rest } = save;
+      return { ...rest, ...change(sendStateOf(save)) };
+    },
+  );
 }
 
 /**
@@ -155,7 +202,7 @@ export function unfinishedItinerary(
 /** An itinerary's save, when it's whole; any part out of shape makes it unreadable. */
 function readItinerarySave(stored: unknown): StoredItinerarySave | undefined {
   if (!isRecord(stored)) return undefined;
-  const { versionOrdinal, title, trips, play } = stored;
+  const { versionOrdinal, title, trips, play, sent, failedSends } = stored;
   if (!isCount(versionOrdinal)) return undefined;
   if (title !== undefined && typeof title !== "string") return undefined;
   if (!Array.isArray(trips) || !isRecord(play)) return undefined;
@@ -168,5 +215,7 @@ function readItinerarySave(stored: unknown): StoredItinerarySave | undefined {
     ...(title !== undefined && { title }),
     trips: linkedTrips,
     play: { current, games },
+    ...(sent !== undefined && { sent: sent as SendState["sent"] }),
+    ...(typeof failedSends === "number" && { failedSends }),
   };
 }

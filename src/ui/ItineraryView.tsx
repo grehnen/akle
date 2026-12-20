@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { MAX_GUESSES_PER_ITEM } from "../api/contract";
 import type { DailyTripSource } from "../daily/loadDailyTrip";
 import type { Clock } from "../engine/clock";
 import { type BuilderDraft, restoreBuilderDraft, saveBuilderDraft } from "../freePlay/builderDraft";
@@ -14,15 +15,29 @@ import {
 } from "../freePlay/itineraryLink";
 import type { ItineraryPlay } from "../freePlay/itineraryPlay";
 import {
+  itinerarySendState,
   latestItineraryVersion,
   resumeItinerary,
   saveItinerary,
   type UnfinishedItinerary,
   unfinishedItinerary,
 } from "../freePlay/itinerarySaves";
+import type { ItinerarySummary } from "../freePlay/itinerarySummary";
+import { type ApiFetch, browserFetch } from "../globalStats/apiClient";
+import {
+  itineraryGuesses,
+  itineraryLinkPayload,
+  itineraryResultKey,
+} from "../globalStats/itineraryResults";
+import { globalStatsShown } from "../globalStats/launch";
+import { joinGlobalStats, readPlayerId } from "../globalStats/playerId";
+import { createResultSender, type ResultSender } from "../globalStats/resultSender";
+import { RESULT_SOURCES } from "../globalStats/resultSources";
+import { sendStatus } from "../globalStats/sentMarker";
 import { browserSessionStorage, browserStorage, type KeyValueStorage } from "../progress/storage";
 import { FreePlayLinkError } from "./FreePlayLinkError";
 import { ItineraryBuilder } from "./ItineraryBuilder";
+import { ItineraryLeaderboardPanel } from "./ItineraryLeaderboardPanel";
 import { ItineraryScreen } from "./ItineraryScreen";
 import { ResumeLink } from "./ResumeLink";
 import { useLoaded } from "./useLoaded";
@@ -42,6 +57,12 @@ type ItineraryViewProps = {
   sessionStorage?: KeyValueStorage;
   /** What a trip's time is read from; the system clock by default. */
   clock?: Clock;
+  /** How the results API is reached; the browser's `fetch` by default. */
+  fetch?: ApiFetch;
+  /** The launch switch: whether the Topplista shows; on in development and PR previews only. */
+  globalStatsOpen?: boolean;
+  /** Sends results, shared with the app's sweeps; one of its own over `fetch` by default. */
+  sender?: ResultSender;
 };
 
 type Loaded =
@@ -60,6 +81,8 @@ type Loaded =
  * Every itinerary begun keeps a save: its exact link resumes it, finished or not, and the
  * builder links back to the most recently played while it's unfinished. The builder's draft is
  * kept on every change and reopens with it, unless made on another version or unreadable.
+ * A finished itinerary's summary gets a Topplista beside it while the launch switch is on; an
+ * itinerary finished here is sent at once to a joined player's board.
  */
 export function ItineraryView({
   source,
@@ -70,8 +93,20 @@ export function ItineraryView({
   storage,
   sessionStorage,
   clock,
+  fetch = browserFetch,
+  globalStatsOpen = globalStatsShown(),
+  sender: givenSender,
 }: ItineraryViewProps) {
   const [savesStorage] = useState(() => storage ?? browserStorage());
+  const [fallbackSender] = useState(() =>
+    createResultSender({ storage: savesStorage, fetch, sources: RESULT_SOURCES }),
+  );
+  const sender = globalStatsOpen ? (givenSender ?? fallbackSender) : undefined;
+  const [playerId, setPlayerId] = useState(() => readPlayerId(savesStorage));
+  const [sending, setSending] = useState<Promise<unknown>>();
+  // Read afresh whenever a send is answered or fails, here or in a sweep, for its sent marker.
+  const [, setAnswers] = useState(0);
+  useEffect(() => sender?.subscribe(() => setAnswers((count) => count + 1)), [sender]);
   const [fallbackSessionStorage] = useState(browserSessionStorage);
   const { loaded, failed } = useLoaded(
     useCallback(
@@ -87,6 +122,22 @@ export function ItineraryView({
     ),
   );
 
+  const identity =
+    loaded?.kind === "itinerary"
+      ? {
+          versionOrdinal: loaded.version.ordinal,
+          ...(loaded.title !== undefined && { title: loaded.title }),
+          trips: loaded.trips,
+        }
+      : undefined;
+  const ownKey = identity && itineraryResultKey(identity);
+  /** Sends the itinerary's result at once if it's finished and still unsent; true if it went out. */
+  const sendAtOnce = () => {
+    const unsent = sender?.unsent().filter((result) => result.key === ownKey) ?? [];
+    if (!sender || !readPlayerId(savesStorage) || unsent.length === 0) return false;
+    setSending(sender.sendNow(unsent));
+    return true;
+  };
   const savePlay = useCallback(
     (play: ItineraryPlay) => {
       if (loaded?.kind !== "itinerary") return;
@@ -100,6 +151,32 @@ export function ItineraryView({
     },
     [loaded, savesStorage],
   );
+
+  const leaderboard =
+    sender &&
+    identity &&
+    ((summary: ItinerarySummary, play: ItineraryPlay) => {
+      // Read again on each render, as sends are answered.
+      const sendState = itinerarySendState(savesStorage, identity);
+      return (
+        <ItineraryLeaderboardPanel
+          linkPayload={itineraryLinkPayload(identity.versionOrdinal, identity.trips)}
+          device={deviceResult(summary)}
+          status={sendState && sendStatus(sendState)}
+          overCap={itineraryGuesses(play.games) > MAX_GUESSES_PER_ITEM}
+          playerId={playerId}
+          onJoin={() => {
+            setPlayerId(joinGlobalStats(savesStorage));
+            // The result on screen goes first; once it's answered, the sweep follows it.
+            if (!sendAtOnce()) void sender.sweep("join");
+          }}
+          fetch={fetch}
+          sending={sending}
+          earlierResults={sender.unsent().filter((result) => result.key !== ownKey).length}
+          onRetry={sendAtOnce}
+        />
+      );
+    });
 
   const saveDraft = useCallback(
     (draft: BuilderDraft) => {
@@ -135,6 +212,13 @@ export function ItineraryView({
       clock={clock}
       initialPlay={loaded.resumed}
       onPlayChange={savePlay}
+      // A finish played just now goes out at once; one already finished when it opened goes
+      // with the sweeps.
+      onFinish={(play) => {
+        savePlay(play);
+        sendAtOnce();
+      }}
+      leaderboard={leaderboard || undefined}
     />
   );
 }
@@ -156,6 +240,16 @@ async function loadBuilder(
     version,
     draft: restoreBuilderDraft(storage, version),
     unfinished: pinned && unfinishedItinerary(storage, pinned),
+  };
+}
+
+/** The itinerary's Standing as its board ranks it, with no time when it has no tie-breaker trip. */
+function deviceResult({ rows, standing }: ItinerarySummary) {
+  const hasTieBreakerTrip = rows.some((row) => row.mode.kind === "tie-breaker");
+  return {
+    tripsWon: standing.tripsWon,
+    score: standing.score,
+    tieBreakerTime: hasTieBreakerTrip ? standing.tieBreakerTime : null,
   };
 }
 

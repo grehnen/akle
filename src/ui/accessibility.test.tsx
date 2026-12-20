@@ -1,4 +1,4 @@
-import type { TripLeaderboard, TripLeaderboardRow } from "../api/contract";
+import type { ItineraryLeaderboard, TripLeaderboard, TripLeaderboardRow } from "../api/contract";
 import { afterAll, describe, expect, test } from "bun:test";
 import { JSDOM } from "jsdom";
 import type { ReactElement } from "react";
@@ -13,6 +13,7 @@ import { FreePlayLinkError } from "./FreePlayLinkError";
 import { FreePlayScreen } from "./FreePlayScreen";
 import { DailyPoolView, PoolTab } from "./GlobalStatsPanel";
 import { LeaderboardTab } from "./Leaderboard";
+import { ItineraryRowCells } from "./ItineraryLeaderboardPanel";
 import { TripRowCells } from "./TripLeaderboardPanel";
 import { GuessInput } from "./GuessInput";
 import { ItineraryBuilder } from "./ItineraryBuilder";
@@ -412,6 +413,68 @@ describe("automated accessibility check", () => {
           onRetry={() => {}}
           onShowAll={() => {}}
           renderCells={(row) => <TripRowCells row={row} keepsTime />}
+        />,
+      ),
+    ).toEqual([]);
+  });
+
+  test("an itinerary's summary with its Sammanfattning / Topplista tab pair", async () => {
+    const board: ItineraryLeaderboard = {
+      players: 3,
+      rows: [
+        { rank: 1, name: null, you: false, tripsWon: 2, trips: 2, score: -2, tieBreakerTime: 95 },
+        { rank: 2, name: null, you: true, tripsWon: 1, trips: 2, score: 4, tieBreakerTime: 3095 },
+      ],
+      own: {
+        rank: 2,
+        name: null,
+        you: true,
+        tripsWon: 1,
+        trips: 2,
+        score: 4,
+        tieBreakerTime: 3095,
+      },
+    };
+    const summary = (
+      <ItinerarySummaryView
+        title="Fredagsresan"
+        summary={{
+          rows: [
+            {
+              mode: { kind: "tie-breaker" },
+              start: "Nynäshamn",
+              destination: "Trosa",
+              outcome: { kind: "perfect", extra: 0 },
+              hintsUsed: 0,
+              timeouts: 0,
+              score: -1,
+              time: 95,
+            },
+          ],
+          standing: { tripsWon: 1, score: -1, tieBreakerTime: 95 },
+        }}
+        link="/resplan?namn=Fredagsresan&r=EIYFoKAAoAUMXhQwBgdq"
+        leaderboard={
+          <LeaderboardTab
+            state={{ kind: "board", board, all: false }}
+            onJoin={() => {}}
+            onRetry={() => {}}
+            onShowAll={() => {}}
+            renderCells={(row) => <ItineraryRowCells row={row} />}
+          />
+        }
+      />
+    );
+    expect(await seriousViolations(summary)).toEqual([]);
+    expect(
+      await seriousViolations(
+        <LeaderboardTab
+          state={{ kind: "board", board, all: false }}
+          ownResult="too-many-guesses"
+          onJoin={() => {}}
+          onRetry={() => {}}
+          onShowAll={() => {}}
+          renderCells={(row) => <ItineraryRowCells row={row} />}
         />,
       ),
     ).toEqual([]);
