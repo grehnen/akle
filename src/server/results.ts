@@ -1,4 +1,5 @@
 import {
+  MAX_GUESSES_PER_ITEM,
   MAX_RESULTS_BODY_BYTES,
   MAX_RESULTS_PER_REQUEST,
   type ResultAnswer,
@@ -17,11 +18,7 @@ import { calendarDay } from "./player";
 import { decodeItem, guessCount } from "./resultFormats";
 import type { RequestContext } from "./worker";
 
-/**
- * The most guesses one item may hold, counted before it's replayed, so no item can use up the
- * Worker's CPU time. Provisional: to be set from a CPU check on a real deploy before launch.
- */
-export const MAX_GUESSES_PER_ITEM = 600;
+export { MAX_GUESSES_PER_ITEM };
 
 /** `POST /api/results`: replays each item and stores what counts, answering each in order. */
 export async function submitResults(context: RequestContext): Promise<Response> {
