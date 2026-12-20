@@ -59,3 +59,13 @@ export const sendStateOf = ({ sent, failedSends }: SendState): SendState => ({
   ...(sent !== undefined && { sent }),
   ...(failedSends !== undefined && { failedSends }),
 });
+
+/**
+ * A stored result as it was before the server counted it, for sending again under a new player
+ * ID; one it hasn't counted (unsent, rejected, given up) is kept as it is.
+ */
+export function forgetCounted<Stored extends SendState>(stored: Stored): Stored {
+  if (sendStatus(stored) !== "counted") return stored;
+  const { sent: _sent, failedSends: _failed, ...rest } = stored;
+  return rest as Stored;
+}

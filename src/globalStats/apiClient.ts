@@ -2,6 +2,7 @@ import {
   type DailyPool,
   type ItineraryLeaderboard,
   PLAYER_ID_HEADER,
+  type PlayerExport,
   type ResultAnswer,
   type ResultItem,
   type ResultsResponse,
@@ -32,6 +33,7 @@ async function call<T>(
   path: string,
   playerId: string | undefined,
   init: RequestInit = {},
+  readBody: (response: Response) => Promise<T> = (response) => response.json() as Promise<T>,
 ): Promise<ApiReply<T>> {
   const headers = new Headers(init.headers);
   if (playerId) headers.set(PLAYER_ID_HEADER, playerId);
@@ -49,7 +51,7 @@ async function call<T>(
   }
   if (!response.ok) return { kind: "refused", status: response.status };
   try {
-    return { kind: "ok", value: (await response.json()) as T };
+    return { kind: "ok", value: await readBody(response) };
   } catch {
     // A cut-off or garbled body is a transient failure, like a dropped connection.
     return { kind: "network-error" };
@@ -100,4 +102,14 @@ export async function sendResults(
     body: JSON.stringify({ items }),
   });
   return reply.kind === "ok" ? { kind: "ok", value: reply.value.answers } : reply;
+}
+
+/** `GET /api/player`: everything the server holds for the player, for _Exportera_. */
+export function loadPlayerData(fetch: ApiFetch, playerId: string): Promise<ApiReply<PlayerExport>> {
+  return call(fetch, "/api/player", playerId);
+}
+
+/** `DELETE /api/player`: erases the player's server data, for _Lämna global statistik_. */
+export function deletePlayer(fetch: ApiFetch, playerId: string): Promise<ApiReply<void>> {
+  return call(fetch, "/api/player", playerId, { method: "DELETE" }, async () => {});
 }

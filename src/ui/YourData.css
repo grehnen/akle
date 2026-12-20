@@ -1,0 +1,47 @@
+.your-data-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.your-data-id code {
+  overflow-wrap: anywhere;
+  font-size: 0.95rem;
+}
+
+.your-data-id p {
+  width: 100%;
+  margin: 0;
+}
+
+.your-data-toast:empty {
+  display: none;
+}
+
+.your-data-warning {
+  font-weight: 600;
+}
+
+.your-data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.your-data-leave {
+  background: transparent;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.your-data-error {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.leave-heading {
+  margin: 0 0 0.5rem;
+  font-size: 1.2rem;
+}

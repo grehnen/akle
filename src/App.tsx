@@ -21,6 +21,7 @@ import { ItineraryView } from "./ui/ItineraryView";
 import { PRIVACY_PATH, PrivacyNotice } from "./ui/PrivacyNotice";
 import { DEFAULT_PACING, type Pacing, PacingContext } from "./ui/pacing";
 import { RulesDialog, RulesIcon } from "./ui/RulesDialog";
+import { browserSaveFile, type SaveFile } from "./ui/saveFile";
 import { StatsDialog, StatsIcon } from "./ui/StatsDialog";
 import { useLoaded } from "./ui/useLoaded";
 
@@ -45,6 +46,8 @@ type AppProps = {
   globalStatsOpen?: boolean;
   /** Lets one tab at a time sweep unsent results; `navigator.locks` by default. */
   sweepLocks?: SweepLocks;
+  /** Hands the player a file, such as Dina data's export; a browser download by default. */
+  saveFile?: SaveFile;
 };
 
 function lostTripNumbers(history: History): number[] {
@@ -70,6 +73,7 @@ export function App({
   apiFetch = browserFetch,
   globalStatsOpen = globalStatsShown(),
   sweepLocks,
+  saveFile = browserSaveFile,
 }: AppProps) {
   const [openedAt] = useState(now);
   const [progressStorage] = useState(() => storage ?? browserStorage());
@@ -243,7 +247,9 @@ export function App({
               />
             )}
             {privacy ? (
-              <PrivacyNotice />
+              <PrivacyNotice
+                device={{ storage: progressStorage, fetch: apiFetch, sender, saveFile }}
+              />
             ) : freePlay ? (
               <FreePlayView
                 key={visit}

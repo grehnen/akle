@@ -5,6 +5,8 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DAILY_OUTCOMES } from "../api/contract";
 import { buildGraphVersion } from "../graph/graphVersion";
+import { joinGlobalStats } from "../globalStats/playerId";
+import { createResultSender } from "../globalStats/resultSender";
 import { saveGame } from "../progress/savedGame";
 import { memoryStorage } from "../progress/storage";
 import { DailyTripView } from "./DailyTripView";
@@ -370,6 +372,15 @@ describe("automated accessibility check", () => {
 
   test("the privacy notice has no serious violations", async () => {
     expect(await seriousViolations(<PrivacyNotice />)).toEqual([]);
+  });
+
+  test("Dina data for a joined player has no serious violations", async () => {
+    const storage = memoryStorage();
+    joinGlobalStats(storage);
+    const fetch = () => Promise.reject(new TypeError("offline"));
+    const sender = createResultSender({ storage, fetch, sources: [] });
+    const notice = <PrivacyNotice device={{ storage, fetch, sender, saveFile: () => {} }} />;
+    expect(await seriousViolations(notice)).toEqual([]);
   });
 
   test("the Gå med card has no serious violations", async () => {

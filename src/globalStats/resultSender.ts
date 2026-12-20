@@ -51,6 +51,12 @@ export type ResultSender = {
   unsent(): UnsentResult[];
   /** Called whenever this tab records an answer or a failure. */
   subscribe(listener: () => void): () => void;
+  /**
+   * Runs `task` while this tab sends nothing: first waits for the request in flight, if any, and
+   * starts no new one until `task` settles. Leaving global statistik erases under it, so no
+   * result arrives after the erasure.
+   */
+  whileStopped<T>(task: () => Promise<T>): Promise<T>;
 };
 
 /** Where the wait after a failed send is kept, so a reload doesn't cut it short. */
@@ -90,18 +96,22 @@ export function createResultSender({
 }): ResultSender {
   const listeners = new Set<() => void>();
   let sweepingHere = false;
+  let stops = 0;
+  let inFlight: Promise<unknown> = Promise.resolve();
   const unsent = () => sources.flatMap((source) => source(storage));
 
   /** Sends one request and records its outcome; true when the server answered. */
   async function send(results: UnsentResult[]): Promise<boolean> {
     // Read afresh for every request, so sending stops as soon as the player leaves in any tab.
     const playerId = readPlayerId(storage);
-    if (!playerId || results.length === 0) return false;
-    const reply = await sendResults(
+    if (!playerId || stops > 0 || results.length === 0) return false;
+    const sending = sendResults(
       fetch,
       playerId,
       results.map((result) => result.item),
     );
+    inFlight = sending;
+    const reply = await sending;
     record(results, reply);
     for (const listener of listeners) listener();
     return reply.kind === "ok";
@@ -184,6 +194,15 @@ export function createResultSender({
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    async whileStopped(task) {
+      stops++;
+      try {
+        await inFlight;
+        return await task();
+      } finally {
+        stops--;
+      }
     },
   };
   return sender;
