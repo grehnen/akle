@@ -3,8 +3,9 @@ import type { Stats } from "../progress/stats";
 import "./StatsPanel.css";
 
 /**
- * Spelade, Vinst %, the two streaks, and the distribution with today's row highlighted. Each
- * row's games with hints end its bar as an unfilled outline, like hint outlines on the map.
+ * Spelade, Vinst %, the two streaks, the distribution with today's row highlighted, and under a
+ * rule the smaller Perfekt %, Utan ledtråd %, Ledtrådar and Senaste 10. Each row's games with
+ * hints end its bar as an unfilled outline, like hint outlines on the map.
  * Inside the result view's Statistik tab the tab already names it, so the heading is only read out.
  */
 export function StatsPanel({
@@ -17,11 +18,17 @@ export function StatsPanel({
   const headingId = useId();
   const most = Math.max(1, ...stats.distribution.map((row) => row.games));
   const anyHints = stats.distribution.some((row) => row.withHints > 0);
-  const figures: [string, number][] = [
+  const figures: Figure[] = [
     ["Spelade", stats.played],
     ["Vinst %", stats.winPercent],
     ["Nuvarande svit", stats.currentStreak],
     ["Längsta svit", stats.longestStreak],
+  ];
+  const minorFigures: Figure[] = [
+    ["Perfekt %", stats.perfectPercent],
+    ["Utan ledtråd %", stats.hintFreeWinPercent],
+    ["Ledtrådar", stats.hints],
+    ["Senaste 10", stats.last10],
   ];
 
   return (
@@ -29,14 +36,7 @@ export function StatsPanel({
       <h3 id={headingId} className={hideHeading ? "visually-hidden" : undefined}>
         Statistik
       </h3>
-      <dl className="stats-figures">
-        {figures.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <FigureList className="stats-figures" figures={figures} />
       <ol className="stats-distribution" aria-label="Fördelning">
         {stats.distribution.map((row) => (
           <li
@@ -71,7 +71,23 @@ export function StatsPanel({
           Med ledtrådar
         </p>
       )}
+      <FigureList className="stats-figures stats-figures-minor" figures={minorFigures} />
     </section>
+  );
+}
+
+type Figure = [label: string, value: number];
+
+function FigureList({ className, figures }: { className: string; figures: Figure[] }) {
+  return (
+    <dl className={className}>
+      {figures.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -82,5 +98,5 @@ function hintShare(games: number, withHints: number): "some" | "all" | undefined
 
 function rowClass(label: string): string {
   if (label === "Perfekt") return "row-perfect";
-  return label === "Förlust" ? "row-loss" : "row-win";
+  return label.endsWith("ifrån") ? "row-loss" : "row-win";
 }

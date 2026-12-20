@@ -74,6 +74,7 @@ function renderOn(
       stats={deriveStats(
         { 20: { won: true, extra: 0, perfect: true, hintsUsed: 0, emojiLine: "✅" } },
         21,
+        {},
       )}
       sessionStorage={sessionStorage}
     />,

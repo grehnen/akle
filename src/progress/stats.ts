@@ -4,7 +4,7 @@ import { classifyOutcome } from "./outcome";
 /** The largest possible extra: a win on the last guess of the longest guess limit. */
 export const MAX_EXTRA = 8;
 
-/** One row of the distribution: Perfekt, +0 … +8 or Förlust. */
+/** One row of the distribution: Perfekt, +0 … +8, 1 ifrån, 2 ifrån or 3+ ifrån. */
 export type DistributionRow = {
   label: string;
   /** All games in the row, with and without hints. */
@@ -31,8 +31,14 @@ export type Stats = {
   distribution: DistributionRow[];
 };
 
-/** The stats, derived from the history as seen on trip number `today`. */
-export function deriveStats(history: History, today: number): Stats {
+/** Each played trip's distance by trip number, from the trip's graph version. */
+export type TripDistances = Readonly<Record<number, number>>;
+
+/**
+ * The stats, derived from the history as seen on trip number `today`. A loss is placed by its
+ * trip's distance; one whose distance isn't known (yet) counts as played but sits in no row.
+ */
+export function deriveStats(history: History, today: number, distances: TripDistances): Stats {
   const entries = Object.values(history);
   const percentOfPlayed = (count: (entry: HistoryEntry) => boolean) =>
     percent(entries.filter(count).length, entries.length);
@@ -45,7 +51,7 @@ export function deriveStats(history: History, today: number): Stats {
     last10: lastTenWinPercent(history),
     currentStreak: currentStreak(history, today),
     longestStreak: longestStreak(history),
-    distribution: distribution(entries, history[today]),
+    distribution: distribution(history, today, distances),
   };
 }
 
@@ -63,13 +69,26 @@ function lastTenWinPercent(history: History): number {
   return percent(recent.filter((tripNumber) => wonTrip(history, tripNumber)).length, recent.length);
 }
 
+/** Losses this many away or more share the last loss row. */
+const FARTHEST_AWAY_ROW = 3;
+
 const ROW_LABELS = [
   "Perfekt",
   ...Array.from({ length: MAX_EXTRA + 1 }, (_, extra) => `+${extra}`),
-  "Förlust",
+  ...Array.from({ length: FARTHEST_AWAY_ROW }, (_, index) => awayLabel(index + 1)),
 ];
 
-function rowLabel(entry: HistoryEntry): string {
+function awayLabel(away: number): string {
+  return away >= FARTHEST_AWAY_ROW ? `${FARTHEST_AWAY_ROW}+ ifrån` : `${away} ifrån`;
+}
+
+/** A loss's away: its distance less the guesses that were on a cheapest route. */
+function lossAway(emojiLine: string, distance: number): number {
+  const onRoute = Array.from(emojiLine).filter((mark) => mark === "✅" || mark === "🟩").length;
+  return Math.max(1, distance - onRoute);
+}
+
+function rowLabel(entry: HistoryEntry, distance: number | undefined): string | undefined {
   const outcome = classifyOutcome(entry);
   switch (outcome.kind) {
     case "perfect":
@@ -77,14 +96,23 @@ function rowLabel(entry: HistoryEntry): string {
     case "won":
       return `+${outcome.extra}`;
     case "lost":
-      return "Förlust";
+      return distance === undefined ? undefined : awayLabel(lossAway(entry.emojiLine, distance));
   }
 }
 
-function distribution(entries: HistoryEntry[], todayEntry: HistoryEntry | undefined) {
-  const todayLabel = todayEntry && rowLabel(todayEntry);
+function distribution(
+  history: History,
+  today: number,
+  distances: TripDistances,
+): DistributionRow[] {
+  const labelled = Object.entries(history).map(([tripNumber, entry]) => ({
+    entry,
+    label: rowLabel(entry, distances[Number(tripNumber)]),
+  }));
+  const todayEntry = history[today];
+  const todayLabel = todayEntry && rowLabel(todayEntry, distances[today]);
   return ROW_LABELS.map((label) => {
-    const games = entries.filter((entry) => rowLabel(entry) === label);
+    const games = labelled.filter((game) => game.label === label).map((game) => game.entry);
     return {
       label,
       games: games.length,
