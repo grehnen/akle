@@ -62,6 +62,23 @@ export function markPlayed<Save>(
   writeSaves(storage, kind, [saves[index], ...saves.filter((_, other) => other !== index)]);
 }
 
+/** Rewrites the save `isSame` finds with `change`, in its place in the list. */
+export function updateSave<Save>(
+  storage: KeyValueStorage,
+  kind: SavedGameKind<Save>,
+  isSame: (stored: Save) => boolean,
+  change: (save: Save) => Save,
+): void {
+  const saves = readSaves(storage, kind);
+  const index = saves.findIndex(isSame);
+  if (index < 0) return;
+  writeSaves(
+    storage,
+    kind,
+    saves.map((save, other) => (other === index ? change(save) : save)),
+  );
+}
+
 function writeSaves<Save>(storage: KeyValueStorage, kind: SavedGameKind<Save>, saves: Save[]) {
   writeJson(storage, kind.key, { format: SAVES_FORMAT, saves: saves.slice(0, kind.cap) });
 }

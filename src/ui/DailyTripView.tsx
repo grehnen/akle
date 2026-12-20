@@ -1,7 +1,7 @@
 import type { DailyTripLoad } from "../daily/loadDailyTrip";
 import { useState } from "react";
 import { type ApiFetch, browserFetch } from "../globalStats/apiClient";
-import { unsentDailyResults } from "../globalStats/dailyResults";
+import { RESULT_SOURCES } from "../globalStats/resultSources";
 import { globalStatsShown } from "../globalStats/launch";
 import { createResultSender, type ResultSender } from "../globalStats/resultSender";
 import type { TripDistances } from "../progress/stats";
@@ -39,7 +39,7 @@ export function DailyTripView({
     createResultSender({
       storage: storage ?? fallbackStorage,
       fetch,
-      sources: [unsentDailyResults],
+      sources: RESULT_SOURCES,
     }),
   );
   const [fallbackSessionStorage] = useState(browserSessionStorage);
