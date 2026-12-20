@@ -152,6 +152,17 @@ jobs:
           name: cloudflare-output
           path: .cloudflare/output/
 
+      # Migrations only add, so the Worker still live keeps working with the new schema. A failed
+      # migration fails the job here, before the deploy.
+      - name: Apply database migrations
+        if: steps.tip.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          database="$(bun --eval 'import { DATABASE_IDS } from "./src/server/databases.ts"; console.log(DATABASE_IDS.production)')"
+          bunx cf d1 migrations apply "$database" --dir ./migrations
+
       - name: Deploy
         if: steps.tip.outputs.deploy == 'true'
         env:
@@ -211,6 +222,16 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: echo "state=$(gh api "repos/$REPOSITORY/pulls/$PR_NUMBER" --jq .state)" >> "$GITHUB_OUTPUT"
+
+      # Every preview shares one database. If two PRs both change the schema, reset it by hand.
+      - name: Apply database migrations
+        if: steps.open.outputs.state == 'open'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          database="$(bun --eval 'import { DATABASE_IDS } from "./src/server/databases.ts"; console.log(DATABASE_IDS.preview)')"
+          bunx cf d1 migrations apply "$database" --dir ./migrations
 
       - name: Deploy preview
         id: preview
