@@ -3,7 +3,7 @@ import { readHistory, updateHistoryEntry } from "../progress/history";
 import { readGameSlot } from "../progress/savedGame";
 import type { KeyValueStorage } from "../progress/storage";
 import type { ResultSource, UnsentResult } from "./resultSender";
-import { awaitsSending, type SendState } from "./sentMarker";
+import { awaitsSending } from "./sentMarker";
 
 export const dailyResultKey = (tripNumber: number) => `daily:${tripNumber}`;
 
@@ -23,26 +23,33 @@ export function dailyResult(tripNumber: number, item: ResultItem): UnsentResult 
 
 /**
  * The daily trips awaiting sending, newest first. Today's trip goes out as a full game while
- * the game slot still holds it; older entries have only their emoji line, and wait for the
- * short form backfill brings (#238).
+ * the game slot still holds it; any other entry has only its emoji line, and goes out in the
+ * short form backfill sends.
  */
 export const unsentDailyResults: ResultSource = (storage: KeyValueStorage) => {
   const slot = readGameSlot(storage);
   return Object.entries(readHistory(storage))
-    .filter(([, entry]) => awaitsSending(entry as SendState))
-    .map(([tripNumber]) => Number(tripNumber))
-    .sort((a, b) => b - a)
-    .flatMap((tripNumber) =>
-      slot?.tripNumber === tripNumber
-        ? [
-            dailyResult(tripNumber, {
+    .filter(([, entry]) => awaitsSending(entry))
+    .map(([tripNumber, entry]) => ({ tripNumber: Number(tripNumber), entry }))
+    .sort((a, b) => b.tripNumber - a.tripNumber)
+    .map(({ tripNumber, entry }) =>
+      dailyResult(
+        tripNumber,
+        slot?.tripNumber === tripNumber
+          ? {
               format: RESULTS_FORMAT,
               kind: "daily",
               trip: tripNumber,
               guesses: slot.guesses,
               hints: slot.hintsTaken,
-            }),
-          ]
-        : [],
+            }
+          : {
+              format: RESULTS_FORMAT,
+              kind: "daily-backfill",
+              trip: tripNumber,
+              emojiLine: entry.emojiLine,
+              hints: entry.hintsUsed,
+            },
+      ),
     );
 };
