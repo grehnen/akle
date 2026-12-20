@@ -1,4 +1,4 @@
-import { MAX_RESULTS_PER_REQUEST, type ResultItem } from "../api/contract";
+import { MAX_GUESSES_PER_ITEM, MAX_RESULTS_PER_REQUEST, type ResultItem } from "../api/contract";
 import { type KeyValueStorage, readJson, removeKey, writeJson } from "../progress/storage";
 import { type ApiFetch, type ApiReply, sendResults } from "./apiClient";
 import { readPlayerId } from "./playerId";
@@ -12,6 +12,8 @@ export type UnsentResult = {
   /** Tells results apart across sources, such as `daily:56`. */
   key: string;
   item: ResultItem;
+  /** How many guesses the server replays for it: a request's are packed under the cap. */
+  guesses: number;
   /**
    * Replaces the result's send state (`sent`, `failedSends`) with `change` of the state stored
    * now, leaving the result's other fields as they are.
@@ -139,10 +141,9 @@ export function createResultSender({
   }
 
   async function sweepUnlocked(): Promise<boolean> {
-    const found = unsent();
     let sentAny = false;
-    for (let start = 0; start < found.length; start += MAX_RESULTS_PER_REQUEST) {
-      if (!(await send(found.slice(start, start + MAX_RESULTS_PER_REQUEST)))) return sentAny;
+    for (const request of packed(unsent())) {
+      if (!(await send(request))) return sentAny;
       sentAny = true;
     }
     return sentAny;
@@ -179,6 +180,29 @@ export function createResultSender({
     },
   };
   return sender;
+}
+
+/**
+ * Splits results into requests, keeping send order: at most 50 results each, and their guesses
+ * under the cap. A result over the cap by itself goes alone.
+ */
+function packed(results: UnsentResult[]): UnsentResult[][] {
+  const requests: UnsentResult[][] = [];
+  let request: UnsentResult[] = [];
+  let guesses = 0;
+  for (const result of results) {
+    const full =
+      request.length === MAX_RESULTS_PER_REQUEST || guesses + result.guesses > MAX_GUESSES_PER_ITEM;
+    if (request.length > 0 && full) {
+      requests.push(request);
+      request = [];
+      guesses = 0;
+    }
+    request.push(result);
+    guesses += result.guesses;
+  }
+  if (request.length > 0) requests.push(request);
+  return requests;
 }
 
 const isAnswer = (value: unknown): value is "accepted" | "duplicate" | "rejected" =>

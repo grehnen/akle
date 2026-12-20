@@ -39,6 +39,14 @@ export const RESULTS_FORMAT = 1;
 /** `POST /api/results` takes at most this many items per request; more is a 400 for the whole list. */
 export const MAX_RESULTS_PER_REQUEST = 50;
 
+/**
+ * The most guesses the server replays for one item; an item over it is rejected unreplayed, so
+ * no item can use up the Worker's CPU time. The app packs a request's items under it too, so no
+ * request costs more than one item at the cap. Provisional: to be set from a CPU check on a
+ * real deploy before launch.
+ */
+export const MAX_GUESSES_PER_ITEM = 600;
+
 /** A `POST /api/results` body larger than this is a 413, refused before it's parsed. */
 export const MAX_RESULTS_BODY_BYTES = 64 * 1024;
 
