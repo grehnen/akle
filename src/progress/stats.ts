@@ -88,7 +88,11 @@ function lossAway(emojiLine: string, distance: number): number {
   return Math.max(1, distance - onRoute);
 }
 
-function rowLabel(entry: HistoryEntry, distance: number | undefined): string | undefined {
+/**
+ * The distribution row a finished daily trip lands in, as the personal and the pool charts label
+ * it; a loss whose trip distance isn't known has none.
+ */
+export function rowLabel(entry: HistoryEntry, distance: number | undefined): string | undefined {
   const outcome = classifyOutcome(entry);
   switch (outcome.kind) {
     case "perfect":

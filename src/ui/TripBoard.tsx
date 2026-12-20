@@ -32,7 +32,7 @@ import {
   takeSessionHint,
 } from "./guessSession";
 import { guessCardText, timeoutRowTitle, timeoutsText } from "./messages";
-import { ResultStrip, type ResultScore, ResultView } from "./ResultView";
+import { type ExtraResultTab, ResultStrip, type ResultScore, ResultView } from "./ResultView";
 import { useBoardKeyboardScroll } from "./useBoardKeyboardScroll";
 
 type TripBoardProps<T extends Trip> = {
@@ -54,6 +54,8 @@ type TripBoardProps<T extends Trip> = {
   stripActions?: ReactNode;
   /** Adds the Statistik tab to the result view. */
   stats?: Stats;
+  /** Adds a last tab to the result view, such as Global statistik. */
+  extraResultTab?: ExtraResultTab;
   /** Whether the finished game's result starts collapsed, as the screen remembers it. */
   resultClosed?: boolean;
   onResultClosedChange?: (closed: boolean) => void;
@@ -102,6 +104,7 @@ export function TripBoard<T extends Trip>({
   resultScore,
   stripActions,
   stats,
+  extraResultTab,
   resultClosed: initiallyClosed = false,
   onResultClosedChange,
   footerLinks,
@@ -221,6 +224,7 @@ export function TripBoard<T extends Trip>({
           actions={resultActions}
           score={resultScore}
           stats={stats}
+          extraTab={extraResultTab}
           sessionStorage={sessionStorage}
           onClose={() => closeResult(true)}
           focusOnOpen={resultToggled || announcement !== undefined}
