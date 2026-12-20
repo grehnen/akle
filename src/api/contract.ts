@@ -32,3 +32,44 @@ export interface DailyPool {
   /** Every outcome in `DAILY_OUTCOMES` order, with how many results it holds and how many of those used hints. */
   rows: { outcome: DailyOutcome; results: number; withHints: number }[];
 }
+
+/** The submission item format the app sends today; the server keeps a decoder per released one. */
+export const RESULTS_FORMAT = 1;
+
+/** `POST /api/results` takes at most this many items per request; more is a 400 for the whole list. */
+export const MAX_RESULTS_PER_REQUEST = 50;
+
+/** A `POST /api/results` body larger than this is a 413, refused before it's parsed. */
+export const MAX_RESULTS_BODY_BYTES = 64 * 1024;
+
+/**
+ * A finished daily trip, sent live: the game as played, never its outcome. Daily trips keep no
+ * time and can't be given up, so the item carries neither.
+ */
+export interface DailyTripItem {
+  format: typeof RESULTS_FORMAT;
+  kind: "daily";
+  trip: number;
+  /** Kommun codes, in the order they were guessed. */
+  guesses: string[];
+  /** How many hints were taken, 0–3. */
+  hints: number;
+}
+
+export type ResultItem = DailyTripItem;
+
+/** `POST /api/results`. */
+export interface ResultsRequest {
+  items: ResultItem[];
+}
+
+/**
+ * What became of one item: `accepted` and counted, `duplicate` (an earlier result for the same
+ * pool counts instead) or `rejected` (it can't count, and resending won't change that).
+ */
+export type ResultAnswer = "accepted" | "duplicate" | "rejected";
+
+/** `POST /api/results`: one answer per item, in item order. */
+export interface ResultsResponse {
+  answers: ResultAnswer[];
+}

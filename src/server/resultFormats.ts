@@ -1,0 +1,46 @@
+import { RESULTS_FORMAT } from "../api/contract";
+import type { SubmittedGame } from "./replay";
+
+/** A submission item, decoded from whichever format it was sent in. */
+export type DecodedItem = { kind: "daily"; trip: number; game: SubmittedGame };
+
+type Fields = Record<string, unknown>;
+
+/**
+ * One decoder per released item format, as link payloads have (ADR 0007). A shipped decoder
+ * never changes: a new shape gets a new format number, and old clients keep being understood.
+ * A decoder answers undefined for an item it can't read, which is then rejected.
+ */
+const DECODERS: Record<number, (item: Fields) => DecodedItem | undefined> = {
+  [RESULTS_FORMAT]: (item) => {
+    if (item.kind !== "daily") return undefined;
+    if (!Number.isSafeInteger(item.trip)) return undefined;
+    const keys = Object.keys(item);
+    if (keys.some((key) => !["format", "kind", "trip", "guesses", "hints"].includes(key))) {
+      return undefined;
+    }
+    const guesses = codeList(item.guesses);
+    if (!guesses || typeof item.hints !== "number") return undefined;
+    return {
+      kind: "daily",
+      trip: item.trip as number,
+      game: { guesses, hints: item.hints, givenUp: false },
+    };
+  },
+};
+
+export function decodeItem(item: unknown): DecodedItem | undefined {
+  if (typeof item !== "object" || item === null || Array.isArray(item)) return undefined;
+  const fields = item as Fields;
+  const decode = typeof fields.format === "number" ? DECODERS[fields.format] : undefined;
+  return decode?.(fields);
+}
+
+/** How many guesses an item holds, counted before anything is decoded or replayed. */
+export function guessCount(item: unknown): number {
+  const guesses = (item as Fields | null)?.guesses;
+  return Array.isArray(guesses) ? guesses.length : 0;
+}
+
+const codeList = (value: unknown): string[] | undefined =>
+  Array.isArray(value) && value.every((code) => typeof code === "string") ? value : undefined;
