@@ -1,3 +1,4 @@
+import { type ReactNode, useState } from "react";
 import {
   type ItinerarySummary,
   type ItinerarySummaryRow,
@@ -19,6 +20,7 @@ import { ScoreLabel } from "./ScoreLabel";
 import { ScoreTooltip } from "./ScoreTooltip";
 import { ShareButton } from "./ShareButton";
 import { Tooltip } from "./Tooltip";
+import { ResultTabs, resultPanelId, resultTabId } from "./ResultView";
 import "./ItinerarySummary.css";
 
 /**
@@ -26,25 +28,76 @@ import "./ItinerarySummary.css";
  * mode, outcome label as the share text words it, a tie-breaker trip's time and its score), and
  * the list's footer with the total score in its score column, and under it the total time when
  * there is a tie-breaker trip. A lost tie-breaker trip shows the time it counts as, explained.
- * Then share, the primary, over a Vidare group: the builder, today's trip and free play.
+ * With a `leaderboard`, a Sammanfattning / Topplista tab pair holds the rows and totals or the
+ * board. Then share, the primary, over a Vidare group: the builder, today's trip and free play.
  */
 export function ItinerarySummaryView({
   title,
   summary,
   link,
+  leaderboard,
 }: {
   title?: string;
   summary: ItinerarySummary;
   /** The itinerary's link, shared with the summary: `/resplan?namn=…&r=…`. */
   link: string;
+  /** The itinerary's Topplista, in a tab beside the summary; without it there's no tab row. */
+  leaderboard?: ReactNode;
 }) {
   const { rows, standing } = summary;
-  const hasTieBreakerTrip = rows.some((row) => row.mode.kind === "tie-breaker");
+  const [tab, setTab] = useState<SummaryTab>("summary");
+  const shown = leaderboard === undefined ? "summary" : tab;
+  const totals = <SummaryTotals summary={summary} />;
   return (
     <section className="itinerary-summary" aria-labelledby="itinerary-summary-heading">
       <h2 id="itinerary-summary-heading">{title ?? "Resplan"}</h2>
-      <p className="itinerary-summary-subtitle">Sammanfattning</p>
+      {leaderboard === undefined ? (
+        <p className="itinerary-summary-subtitle">Sammanfattning</p>
+      ) : (
+        <ResultTabs
+          tabs={SUMMARY_TABS}
+          selected={tab}
+          onSelect={(id) => setTab(id as SummaryTab)}
+          label="Resplan"
+        />
+      )}
       <p className="itinerary-summary-headline">{tripsWonText(standing.tripsWon, rows.length)}</p>
+      {leaderboard === undefined
+        ? totals
+        : SUMMARY_TABS.map(({ id }) => (
+            <div
+              key={id}
+              id={resultPanelId(id)}
+              role="tabpanel"
+              aria-labelledby={resultTabId(id)}
+              className="itinerary-summary-panel"
+              hidden={id !== shown}
+            >
+              {id === shown && (id === "summary" ? totals : leaderboard)}
+            </div>
+          ))}
+      <ShareButton text={itineraryShareText({ title, summary, link })} primary />
+      <ButtonGroup as="nav" label="Vidare">
+        <AppLink href={ITINERARY_PATH}>Bygg en resplan</AppLink>
+        <AppLink href="/">Dagens resa</AppLink>
+        <AppLink href={FREE_PLAY_PATH}>Fri resa</AppLink>
+      </ButtonGroup>
+    </section>
+  );
+}
+
+const SUMMARY_TABS = [
+  { id: "summary", name: "Sammanfattning" },
+  { id: "leaderboard", name: "Topplista" },
+] as const;
+
+type SummaryTab = (typeof SUMMARY_TABS)[number]["id"];
+
+/** The trips, a row each, and the totals under them. */
+function SummaryTotals({ summary: { rows, standing } }: { summary: ItinerarySummary }) {
+  const hasTieBreakerTrip = rows.some((row) => row.mode.kind === "tie-breaker");
+  return (
+    <>
       <ol className="itinerary-summary-trips" aria-label="Resorna">
         {rows.map((row, index) => (
           // oxlint-disable-next-line react/no-array-index-key -- the order is fixed: a trip is its place.
@@ -65,13 +118,7 @@ export function ItinerarySummaryView({
           </div>
         )}
       </dl>
-      <ShareButton text={itineraryShareText({ title, summary, link })} primary />
-      <ButtonGroup as="nav" label="Vidare">
-        <AppLink href={ITINERARY_PATH}>Bygg en resplan</AppLink>
-        <AppLink href="/">Dagens resa</AppLink>
-        <AppLink href={FREE_PLAY_PATH}>Fri resa</AppLink>
-      </ButtonGroup>
-    </section>
+    </>
   );
 }
 

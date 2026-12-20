@@ -53,3 +53,9 @@ function isMarker(value: unknown): value is SentMarker {
   if (answer === "accepted" || answer === "duplicate") return true;
   return (answer === "rejected" || answer === "given-up") && typeof version === "number";
 }
+
+/** Just the send state of a stored result that carries one among its other fields. */
+export const sendStateOf = ({ sent, failedSends }: SendState): SendState => ({
+  ...(sent !== undefined && { sent }),
+  ...(failedSends !== undefined && { failedSends }),
+});

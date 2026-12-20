@@ -75,12 +75,18 @@ export function createResultSender({
   sources,
   clock = Date.now,
   locks = globalThis.navigator?.locks as SweepLocks | undefined,
+  beforeSweep,
 }: {
   storage: KeyValueStorage;
   fetch: ApiFetch;
   sources: ResultSource[];
   clock?: () => number;
   locks?: SweepLocks;
+  /**
+   * Readies stored results before a sweep looks for unsent ones, such as flagging old saves
+   * finished; a failure here doesn't stop the sweep.
+   */
+  beforeSweep?: () => Promise<void>;
 }): ResultSender {
   const listeners = new Set<() => void>();
   let sweepingHere = false;
@@ -158,6 +164,7 @@ export function createResultSender({
       sweepingHere = true;
       let sentAny = false;
       try {
+        await beforeSweep?.().catch(() => {});
         sentAny = locks
           ? await locks.request(SWEEP_LOCK, { ifAvailable: true }, (lock) =>
               lock ? sweepUnlocked() : Promise.resolve(false),

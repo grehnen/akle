@@ -1,5 +1,6 @@
 import {
   type DailyPool,
+  type ItineraryLeaderboard,
   PLAYER_ID_HEADER,
   type ResultAnswer,
   type ResultItem,
@@ -75,6 +76,16 @@ export function loadTripLeaderboard(
   { all = false } = {},
 ): Promise<ApiReply<TripLeaderboard>> {
   return call(fetch, `/api/boards/trip/${linkPayload}${all ? "/all" : ""}`, playerId);
+}
+
+/** `GET /api/boards/itinerary/<payload>`: an itinerary link's board, every row with `all`. */
+export function loadItineraryLeaderboard(
+  fetch: ApiFetch,
+  playerId: string | undefined,
+  linkPayload: string,
+  { all = false } = {},
+): Promise<ApiReply<ItineraryLeaderboard>> {
+  return call(fetch, `/api/boards/itinerary/${linkPayload}${all ? "/all" : ""}`, playerId);
 }
 
 /** `POST /api/results`: one answer per item, in item order. */

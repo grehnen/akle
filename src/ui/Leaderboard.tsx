@@ -11,8 +11,11 @@ export type LeaderboardTabState<Row extends LeaderboardRowBase> =
   | { kind: "unavailable" }
   | { kind: "board"; board: Board<Row>; all: boolean };
 
-/** Why the player's own row isn't marked: their result is still unsent, or can't count. */
-export type OwnBoardResult = "unsent" | "not-counted";
+/**
+ * Why the player's own row isn't marked: their result is still unsent, can't count, or (an
+ * itinerary) holds too many guesses for the server to rank.
+ */
+export type OwnBoardResult = "unsent" | "not-counted" | "too-many-guesses";
 
 /** A name as a board shows it: the Smeknamn, or _Anonym_ without one. */
 export const boardName = (name: string | null) => name ?? "Anonym";
@@ -125,6 +128,7 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
 const OWN_RESULT_NOTES: Record<OwnBoardResult, string> = {
   unsent: "Ditt resultat skickas när du är uppkopplad igen",
   "not-counted": "Ditt resultat kunde inte räknas",
+  "too-many-guesses": "För många gissningar för topplistan",
 };
 
 /**

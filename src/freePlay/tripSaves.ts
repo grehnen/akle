@@ -1,5 +1,6 @@
-import type { Game } from "../engine/game";
-import type { SendState } from "../globalStats/sentMarker";
+import { type Game, reviewGame } from "../engine/game";
+import type { GraphVersion } from "../graph/graphVersion";
+import { type SendState, sendStateOf } from "../globalStats/sentMarker";
 import { type KeyValueStorage, readJson, writeJson } from "../progress/storage";
 import type { PinnedVersion } from "./currentVersion";
 import type { DistanceRange } from "./draw";
@@ -30,10 +31,10 @@ export type StoredTripSave = {
   range?: DistanceRange;
   game: StoredGame;
   /**
-   * Set once the game is over, so finished saves can be told apart without the graph. Saves
-   * kept before it was added lack it until played again.
+   * Whether the game is over, so finished saves can be told apart without the graph. Saves kept
+   * before it was added lack it until {@link flagFinishedTripSaves} or playing again sets it.
    */
-  finished?: true;
+  finished?: boolean;
 } & SendState;
 
 /** The trips kept: the 100 most recently played, each its link's one save. */
@@ -77,7 +78,7 @@ export function saveTrip(storage: KeyValueStorage, saved: SavedTrip): void {
     drawn,
     ...(range && { range: storeRange(range) }),
     game: storedGame,
-    ...(finished && { finished: true }),
+    finished: finished === true,
     ...(sameGame && sendStateOf(previous)),
   };
   putSave(storage, TRIP_SAVES, stored, isSave);
@@ -86,6 +87,38 @@ export function saveTrip(storage: KeyValueStorage, saved: SavedTrip): void {
 /** The finished trip saves, most recently played first. */
 export function finishedTripSaves(storage: KeyValueStorage): StoredTripSave[] {
   return readSaves(storage, TRIP_SAVES).filter((save) => save.finished);
+}
+
+/**
+ * Sets `finished` on every save kept before saves carried it, replaying each on the graph version
+ * it's pinned to, so a finished one is sent like any other. A save whose version can't be
+ * loaded keeps waiting; one that can't be restored there counts as unfinished.
+ */
+export async function flagFinishedTripSaves(
+  storage: KeyValueStorage,
+  loadVersion: (ordinal: number) => Promise<GraphVersion | undefined>,
+): Promise<void> {
+  const unflagged = readSaves(storage, TRIP_SAVES).filter((save) => save.finished === undefined);
+  const graphs = new Map<number, Promise<GraphVersion | undefined>>();
+  for (const save of unflagged) {
+    const { versionOrdinal, trip } = save;
+    if (!graphs.has(versionOrdinal)) {
+      graphs.set(
+        versionOrdinal,
+        loadVersion(versionOrdinal).catch(() => undefined),
+      );
+    }
+    const graph = await graphs.get(versionOrdinal);
+    if (graph === undefined) continue;
+    const game = restoreStoredGame(graph, trip, trip.mode, save.game);
+    const finished = game !== undefined && reviewGame(graph, game).status !== "playing";
+    updateSave(
+      storage,
+      TRIP_SAVES,
+      (other) => isSaveOf(other, versionOrdinal, trip) && other.finished === undefined,
+      (other) => ({ ...other, finished }),
+    );
+  }
 }
 
 /** The send state of this trip's save, or undefined without a save. */
@@ -120,11 +153,6 @@ export function updateTripSendState(
     },
   );
 }
-
-const sendStateOf = ({ sent, failedSends }: SendState): SendState => ({
-  ...(sent !== undefined && { sent }),
-  ...(failedSends !== undefined && { failedSends }),
-});
 
 /**
  * The most recently played trip and the version ordinal it's pinned to; undefined with no
@@ -203,7 +231,7 @@ function readTripSave(stored: unknown): StoredTripSave | undefined {
     // Only a convenience for Slumpa ny resa, so one out of shape is dropped, not the trip.
     ...(isDistanceRange(range) && { range: storeRange(range) }),
     game: game as StoredGame,
-    ...(finished === true && { finished: true }),
+    ...(typeof finished === "boolean" && { finished }),
     ...(sent !== undefined && { sent: sent as SendState["sent"] }),
     ...(typeof failedSends === "number" && { failedSends }),
   };
