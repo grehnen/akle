@@ -1,5 +1,6 @@
 import { bindings, defineConfig } from "cf/config";
 import { DATABASE_IDS } from "./src/server/databases.ts";
+import { PLAYER_LIMIT_PERIOD_SECONDS, PLAYER_LIMIT_REQUESTS } from "./src/server/playerLimit.ts";
 import { SITE_URL } from "./src/siteUrl.ts";
 
 // One Worker: static pages and assets, plus the results API under /api/* (ADR 0009). Production
@@ -18,6 +19,12 @@ export default defineConfig({
     env: {
       // All PR previews share one database, apart from production's.
       DB: bindings.d1({ id: isPreview ? DATABASE_IDS.preview : DATABASE_IDS.production }),
+      // Per player across /api/*, keyed on the hashed ID; previews count apart from production.
+      // Drop it (no fallback) if the first deploy shows it doesn't work on the Free plan.
+      PLAYER_LIMIT: bindings.rateLimit({
+        namespace: isPreview ? "2352" : "2351",
+        simple: { limit: PLAYER_LIMIT_REQUESTS, period: PLAYER_LIMIT_PERIOD_SECONDS },
+      }),
     },
     // The API logs nothing (no IPs, no player IDs), so every log and trace sink stays off.
     observability: {

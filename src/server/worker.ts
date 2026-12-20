@@ -2,6 +2,7 @@ import type { Clock } from "../engine/clock";
 import type { D1Database } from "./d1";
 import { readDailyPool } from "./dailyPool";
 import type { Env } from "./env";
+import { PLAYER_LIMIT_PERIOD_SECONDS, withinPlayerLimit } from "./playerLimit";
 import { emptyAnswer, json } from "./http";
 import { calendarDay, markSeen, playerFromRequest, type Player } from "./player";
 
@@ -53,6 +54,9 @@ export function createWorker({ clock }: WorkerOptions) {
     if (caller.kind === "malformed") return emptyAnswer(400);
     const receivedAt = clock();
     const player = caller.kind === "player" ? caller.player : undefined;
+    if (player && !(await withinPlayerLimit(env, player))) {
+      return emptyAnswer(429, { "Retry-After": String(PLAYER_LIMIT_PERIOD_SECONDS) });
+    }
     if (player) await markSeen(env.DB, player, calendarDay(receivedAt));
     const context: RequestContext = { request, db: env.DB, receivedAt, player };
     return found.route.handle(context, found.match!.slice(1));
