@@ -7,6 +7,7 @@ import { rowLabel, type TripDistances } from "../progress/stats";
 import { DistributionChart } from "./DistributionChart";
 import { type Figure, FigureList } from "./StatsPanel";
 import { JoinCard } from "./JoinCard";
+import { TripStepper } from "./TripStepper";
 import "./GlobalStatsPanel.css";
 
 /** What the Global statistik tab shows for the trip it's on. */
@@ -17,6 +18,7 @@ export type PoolTabState =
   | { kind: "pool"; pool: DailyPool };
 
 type GlobalStatsPanelProps = {
+  /** Today's trip, where the ‹ Resa #n › stepper starts and stops. */
   tripNumber: number;
   /** The device's own history, which places _Du_; the pool never says which row is the player's. */
   history: History;
@@ -30,11 +32,12 @@ type GlobalStatsPanelProps = {
 };
 
 /**
- * The Global statistik tab: the _Gå med_ card until the player joins, then the trip's pool,
- * loaded each time the tab opens (pools are never kept for offline viewing).
+ * The Global statistik tab: a ‹ Resa #n › stepper over the _Gå med_ card until the player joins,
+ * then the shown trip's pool, loaded each time the tab opens or steps (pools are never kept for
+ * offline viewing).
  */
 export function GlobalStatsPanel({
-  tripNumber,
+  tripNumber: today,
   history,
   distances,
   playerId,
@@ -42,13 +45,18 @@ export function GlobalStatsPanel({
   fetch,
   sending,
 }: GlobalStatsPanelProps) {
+  const [tripNumber, setTripNumber] = useState(today);
   const state = useDailyPool(fetch, playerId, tripNumber, sending);
   const entry = history[tripNumber];
   const label = entry && rowLabel(entry, distances[tripNumber]);
   const you = DAILY_OUTCOMES.find((outcome) => outcome === label);
   return (
     <section className="global-stats" aria-label="Global statistik">
+      <TripStepper tripNumber={tripNumber} today={today} onStep={setTripNumber} />
       <PoolTab state={state} you={you} onJoin={onJoin} />
+      {state.kind === "pool" && entry === undefined && (
+        <p className="global-stats-note">Du spelade inte den här resan</p>
+      )}
     </section>
   );
 }
@@ -134,7 +142,7 @@ export function DailyPoolView({ pool, you }: { pool: DailyPool; you: DailyOutcom
           current: row.outcome === you,
         }))}
       />
-      {pool.players < MIN_PLAYERS_FOR_PERCENTILE && !you?.endsWith("ifrån") && (
+      {pool.players < MIN_PLAYERS_FOR_PERCENTILE && you !== undefined && !you.endsWith("ifrån") && (
         <p className="global-stats-note">
           topp X % visas när minst {MIN_PLAYERS_FOR_PERCENTILE} har spelat
         </p>
