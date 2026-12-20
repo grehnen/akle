@@ -13,6 +13,7 @@ import { GuessInput } from "./GuessInput";
 import { ItineraryBuilder } from "./ItineraryBuilder";
 import { ItineraryScreen } from "./ItineraryScreen";
 import { ItinerarySummaryView } from "./ItinerarySummary";
+import { PrivacyNotice } from "./PrivacyNotice";
 import { TripSetup } from "./TripSetup";
 
 const graph = buildGraphVersion({
@@ -358,5 +359,9 @@ describe("automated accessibility check", () => {
       />
     );
     expect(await seriousViolations(field)).toEqual([]);
+  });
+
+  test("the privacy notice has no serious violations", async () => {
+    expect(await seriousViolations(<PrivacyNotice />)).toEqual([]);
   });
 });
