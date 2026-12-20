@@ -56,7 +56,22 @@ export interface DailyTripItem {
   hints: number;
 }
 
-export type ResultItem = DailyTripItem;
+/**
+ * An older daily trip, sent in backfill: the history keeps no guesses for it, only its emoji
+ * line, so the server derives the outcome from the line and the trip's distance. It counts in
+ * the pool but is never ranked.
+ */
+export interface BackfilledDailyItem {
+  format: typeof RESULTS_FORMAT;
+  kind: "daily-backfill";
+  trip: number;
+  /** One ✅/🟩/🟧/🟥 per guess, in guess order. */
+  emojiLine: string;
+  /** How many hints were taken, 0–3. */
+  hints: number;
+}
+
+export type ResultItem = DailyTripItem | BackfilledDailyItem;
 
 /** `POST /api/results`. */
 export interface ResultsRequest {

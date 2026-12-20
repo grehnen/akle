@@ -1,5 +1,6 @@
 import { latestPlayedTripNumber } from "../daily/tripNumber";
 import { DAILY_RULES } from "../engine/game";
+import { guessLimit } from "../engine/guessLimit";
 import type { D1PreparedStatement, D1Database } from "./d1";
 import type { GameData } from "./gameData";
 import type { Player } from "./player";
@@ -16,6 +17,8 @@ export interface DailyResult {
   away?: number;
   perfect: boolean;
   hintsUsed: number;
+  /** Sent in backfill as an emoji line, not replayed: it counts in the pool but is never ranked. */
+  backfilled?: true;
 }
 
 /**
@@ -29,11 +32,7 @@ export async function replayDailyGame(
   tripNumber: number,
   game: SubmittedGame,
 ): Promise<DailyResult | undefined> {
-  if (tripNumber < 1) return undefined;
-  if (tripNumber > latestPlayedTripNumber(new Date(receivedAt), await data.epoch())) {
-    return undefined;
-  }
-  const daily = await data.dailyTrip(tripNumber);
+  const daily = await openedDailyTrip(data, receivedAt, tripNumber);
   if (!daily) return undefined;
   const review = replayGame(daily.graph, daily.trip, DAILY_RULES, game);
   if (!review) return undefined;
@@ -45,6 +44,55 @@ export async function replayDailyGame(
     perfect: review.perfect,
     hintsUsed: review.hintsUsed,
   };
+}
+
+/**
+ * Derives a backfilled daily result from its emoji line and the trip's distance: won when its
+ * ✅ + 🟩 reach the distance, extra = guesses − distance, away = distance − (✅ + 🟩), Perfekt
+ * a win with extra 0 and no hints. Undefined when the trip can't count (as for a live game) or
+ * the line is implausible: not ✅🟩🟧🟥 only, longer than the trip's guess limit, or more ✅ + 🟩
+ * than the distance.
+ */
+export async function deriveBackfilledDaily(
+  data: GameData,
+  receivedAt: number,
+  tripNumber: number,
+  emojiLine: string,
+  hintsUsed: number,
+): Promise<DailyResult | undefined> {
+  if (!Number.isInteger(hintsUsed) || hintsUsed < 0 || hintsUsed > 3) return undefined;
+  const daily = await openedDailyTrip(data, receivedAt, tripNumber);
+  if (!daily) return undefined;
+  const distance = daily.trip.n;
+  const feedback = Array.from(emojiLine);
+  if (feedback.length === 0 || feedback.length > guessLimit(distance)) return undefined;
+  if (!feedback.every((emoji) => FEEDBACK.has(emoji))) return undefined;
+  const onRoute = feedback.filter((emoji) => emoji === "✅" || emoji === "🟩").length;
+  if (onRoute > distance) return undefined;
+  const won = onRoute === distance;
+  const extra = feedback.length - distance;
+  return {
+    trip: tripNumber,
+    won,
+    ...(won ? { extra } : { away: distance - onRoute }),
+    perfect: won && extra === 0 && hintsUsed === 0,
+    hintsUsed,
+    backfilled: true,
+  };
+}
+
+const FEEDBACK = new Set(["✅", "🟩", "🟧", "🟥"]);
+
+/**
+ * A daily trip that has opened somewhere (today's number in the earliest time zone is the
+ * latest) and that the schedule has.
+ */
+async function openedDailyTrip(data: GameData, receivedAt: number, tripNumber: number) {
+  if (tripNumber < 1) return undefined;
+  if (tripNumber > latestPlayedTripNumber(new Date(receivedAt), await data.epoch())) {
+    return undefined;
+  }
+  return data.dailyTrip(tripNumber);
 }
 
 /**
@@ -62,7 +110,7 @@ export function insertDailyResult(
     .prepare(
       `INSERT INTO daily_results (trip_number, scoring_version, player_hash, won, extra, away,
          perfect, hints_used, backfilled, received_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
        ON CONFLICT DO NOTHING RETURNING trip_number`,
     )
     .bind(
@@ -74,6 +122,7 @@ export function insertDailyResult(
       result.away ?? null,
       result.perfect ? 1 : 0,
       result.hintsUsed,
+      result.backfilled ? 1 : 0,
       receivedAt,
     );
 }

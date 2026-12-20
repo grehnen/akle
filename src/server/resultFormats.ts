@@ -2,7 +2,9 @@ import { RESULTS_FORMAT } from "../api/contract";
 import type { SubmittedGame } from "./replay";
 
 /** A submission item, decoded from whichever format it was sent in. */
-export type DecodedItem = { kind: "daily"; trip: number; game: SubmittedGame };
+export type DecodedItem =
+  | { kind: "daily"; trip: number; game: SubmittedGame }
+  | { kind: "daily-backfill"; trip: number; emojiLine: string; hints: number };
 
 type Fields = Record<string, unknown>;
 
@@ -13,12 +15,19 @@ type Fields = Record<string, unknown>;
  */
 const DECODERS: Record<number, (item: Fields) => DecodedItem | undefined> = {
   [RESULTS_FORMAT]: (item) => {
-    if (item.kind !== "daily") return undefined;
     if (!Number.isSafeInteger(item.trip)) return undefined;
-    const keys = Object.keys(item);
-    if (keys.some((key) => !["format", "kind", "trip", "guesses", "hints"].includes(key))) {
-      return undefined;
+    if (item.kind === "daily-backfill") {
+      if (!onlyFields(item, ["format", "kind", "trip", "emojiLine", "hints"])) return undefined;
+      if (typeof item.emojiLine !== "string" || typeof item.hints !== "number") return undefined;
+      return {
+        kind: "daily-backfill",
+        trip: item.trip as number,
+        emojiLine: item.emojiLine,
+        hints: item.hints,
+      };
     }
+    if (item.kind !== "daily") return undefined;
+    if (!onlyFields(item, ["format", "kind", "trip", "guesses", "hints"])) return undefined;
     const guesses = codeList(item.guesses);
     if (!guesses || typeof item.hints !== "number") return undefined;
     return {
@@ -41,6 +50,9 @@ export function guessCount(item: unknown): number {
   const guesses = (item as Fields | null)?.guesses;
   return Array.isArray(guesses) ? guesses.length : 0;
 }
+
+const onlyFields = (item: Fields, allowed: string[]) =>
+  Object.keys(item).every((key) => allowed.includes(key));
 
 const codeList = (value: unknown): string[] | undefined =>
   Array.isArray(value) && value.every((code) => typeof code === "string") ? value : undefined;
