@@ -153,15 +153,15 @@ The results of every opted-in player for one daily trip, one free-play trip link
 _Avoid_: Bucket, group, room
 
 **Opt-in** (in the UI: _Gå med_):
-A player's one-time choice to send their finished results to their pools, which also lets them see global stats and leaderboards; withdrawing stops the sending.
+A player's one-time choice to send their finished results to their pools, which also lets them see global stats and leaderboards; withdrawing (in the UI: _Lämna global statistik_) deletes everything sent and the player ID.
 _Avoid_: Sign-up, registration, consent banner
 
 **Player ID**:
-The random identifier a device creates when its player opts in and sends with their results; one per device, with no account behind it, so a second device or cleared storage is a new player.
+The random identifier a device creates when its player opts in and sends with their results; one per device, with no account behind it, so a second device or cleared storage is a new player; withdrawing deletes it, and joining again makes a new one.
 _Avoid_: User ID, account, device ID
 
 **Backfill**:
-Sending, on opt-in or on rejoining, every result finished on the device that hasn't yet reached its pool.
+Sending, on opt-in, every result finished on the device that hasn't yet reached its pool.
 _Avoid_: Import, sync, migration
 
 **Global stats** (in the UI: _Global statistik_):
