@@ -207,3 +207,54 @@ export interface ItineraryLeaderboardRow extends LeaderboardRowBase {
 
 /** `GET /api/boards/itinerary/<payload>`, with `/all` for every row: an itinerary link's board. */
 export type ItineraryLeaderboard = Leaderboard<ItineraryLeaderboardRow>;
+
+/**
+ * `GET /api/player`: everything the server holds for the caller's ID hash, as stored, for the
+ * player to download (_Exportera_). An ID the server doesn't know gets `player: null` and no rows.
+ */
+export interface PlayerExport {
+  player: {
+    idHash: string;
+    /** UTC calendar dates, YYYY-MM-DD. */
+    firstSeen: string;
+    lastSeen: string;
+    nickname: string | null;
+  } | null;
+  dailyResults: {
+    trip: number;
+    scoringVersion: number;
+    won: boolean;
+    extra: number | null;
+    away: number | null;
+    perfect: boolean;
+    hintsUsed: number;
+    backfilled: boolean;
+    /** When the server received it, as an ISO 8601 time. */
+    receivedAt: string;
+  }[];
+  tripResults: {
+    /** The pool: the trip link's payload. */
+    pool: string;
+    scoringVersion: number;
+    won: boolean;
+    extra: number | null;
+    away: number | null;
+    perfect: boolean;
+    givenUp: boolean;
+    hintsUsed: number;
+    timeouts: number;
+    score: number;
+    time: number | null;
+    receivedAt: string;
+  }[];
+  itineraryResults: {
+    /** The pool: the itinerary link's trips payload, without its title. */
+    pool: string;
+    scoringVersion: number;
+    tripsWon: number;
+    trips: number;
+    score: number;
+    tieBreakerTime: number | null;
+    receivedAt: string;
+  }[];
+}
