@@ -6,7 +6,9 @@ import {
   scoreText,
   STANDING_EXPLANATION,
 } from "./messages";
+import { AppLink } from "./AppLink";
 import { Modal } from "./Modal";
+import { PRIVACY_PATH } from "./PrivacyNotice";
 import { ScoreExplanation } from "./ScoreExplanation";
 import "./RulesDialog.css";
 
@@ -99,6 +101,8 @@ export function RulesDialog({ onClose }: RulesDialogProps) {
         </RulesSection>
       </div>
       <p className="rules-source">
+        <AppLink href={PRIVACY_PATH}>Integritet och data</AppLink>
+        <span aria-hidden="true"> · </span>
         <a href={REPOSITORY_URL} target="_blank" rel="noreferrer">
           Åkle på GitHub
         </a>

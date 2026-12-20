@@ -1,0 +1,107 @@
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
+import { JSDOM } from "jsdom";
+import { act } from "react";
+import type { Root } from "react-dom/client";
+import { App } from "./App";
+import type { DailyTripSource } from "./daily/loadDailyTrip";
+import { memoryStorage } from "./progress/storage";
+
+const dom = new JSDOM('<!doctype html><html lang="sv"><body></body></html>', {
+  url: "https://akle.example/",
+});
+// jsdom has no modal dialogs: opening one only marks it open, and closing it fires close.
+Object.assign(dom.window.HTMLDialogElement.prototype, {
+  showModal(this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  },
+  close(this: HTMLDialogElement) {
+    this.removeAttribute("open");
+    this.dispatchEvent(new dom.window.Event("close"));
+  },
+});
+Object.assign(dom.window, { scrollTo() {} });
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+// Imported only now: react-dom checks for a DOM once, when it loads, to pick its event handling.
+const { createRoot } = await import("react-dom/client");
+afterAll(() => {
+  for (const name of ["window", "document", "IS_REACT_ACT_ENVIRONMENT"]) {
+    Reflect.deleteProperty(globalThis, name);
+  }
+});
+
+const neverLoads: DailyTripSource = {
+  scheduleConfig: () => new Promise(() => {}),
+  scheduleChunk: () => new Promise(() => {}),
+  graphVersions: () => new Promise(() => {}),
+  graphVersionFiles: () => new Promise(() => {}),
+};
+
+let mounted: { root: Root; container: HTMLElement } | undefined;
+
+afterEach(() => {
+  if (!mounted) return;
+  const { root, container } = mounted;
+  act(() => root.unmount());
+  container.remove();
+  mounted = undefined;
+  dom.window.history.replaceState(null, "", "/");
+});
+
+async function mountApp(path: string) {
+  dom.window.history.replaceState(null, "", path);
+  const container = dom.window.document.createElement("div");
+  dom.window.document.body.append(container);
+  const root = createRoot(container);
+  mounted = { root, container };
+  await act(async () =>
+    root.render(
+      <App
+        source={neverLoads}
+        storage={memoryStorage()}
+        sessionStorage={memoryStorage()}
+        path={path}
+      />,
+    ),
+  );
+  return container;
+}
+
+async function click(element: Element) {
+  await act(async () => {
+    element.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, button: 0 }));
+  });
+}
+
+function byLabel(container: HTMLElement, label: string): HTMLElement {
+  const element = container.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+  if (!element) throw new Error(`nothing labelled ${label}`);
+  return element;
+}
+
+function link(container: HTMLElement, text: string): HTMLAnchorElement {
+  const found = [...container.querySelectorAll("a")].find((a) => a.textContent === text);
+  if (!found) throw new Error(`no link ${text}`);
+  return found;
+}
+
+const noticeHeading = (container: HTMLElement) =>
+  [...container.querySelectorAll("h2")].find((heading) => heading.textContent === "Integritet");
+
+describe("finding the privacy notice", () => {
+  test("the bottom of Så spelar du links to it, and following the link closes the rules", async () => {
+    const container = await mountApp("/");
+    await click(byLabel(container, "Så spelar du"));
+    const rulesLink = link(container, "Integritet och data");
+    expect(rulesLink.getAttribute("href")).toBe("/integritet");
+
+    await click(rulesLink);
+
+    expect(dom.window.location.pathname).toBe("/integritet");
+    expect(noticeHeading(container)).toBeDefined();
+    expect(container.querySelector("dialog")).toBeNull();
+  });
+});
