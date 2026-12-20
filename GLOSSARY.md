@@ -149,11 +149,11 @@ What a player's own finished daily trips on this device add up to: how many were
 _Avoid_: My stats, local stats, profile stats
 
 **Pool**:
-The results of every opted-in player for one daily trip, one free-play trip link or one itinerary link; a trip played inside an itinerary counts only in that itinerary's pool.
+The results sent by opted-in players for one daily trip, one free-play trip link or one itinerary link; a trip played inside an itinerary counts only in that itinerary's pool.
 _Avoid_: Bucket, group, room
 
 **Opt-in** (in the UI: _Gå med_):
-A player's one-time choice to send their finished results to their pools, which also lets them see global stats and leaderboards; withdrawing (in the UI: _Lämna global statistik_) deletes everything sent and the player ID.
+A player's one-time choice to send their finished results to their pools, which also lets them see global stats and leaderboards; withdrawing (in the UI: _Lämna global statistik_) deletes the player ID and every result sent, though the daily trips' pools keep counting them.
 _Avoid_: Sign-up, registration, consent banner
 
 **Player ID**:

@@ -8,7 +8,8 @@ The API is an add-on. When it's down, blocked or over its daily limit, every tri
 - **One way in.** `POST /api/results` takes a list: one item for a finished game, many for a backfill, each answered as accepted, duplicate or rejected. `GET /api/daily/<number>` returns a pool's counts, from which the app works out the percentile. Each free-play link has a leaderboard route, and `/api/player` exports and deletes a player's data. The player ID travels in a header, never in a URL.
 - **Errors say whether to retry.** Any 4xx except 429 means never; 429 and 5xx mean later.
 - **One table per kind:** `daily_results`, `trip_results` and `itinerary_results`. They hold calculated values only; the submitted game is thrown away.
-- **Triggers keep the counters.** The daily distribution is pre-counted in `daily_histogram`, so reads don't grow with the pool. Triggers on `daily_results` add on insert and subtract on delete, because a D1 batch can't branch: a duplicate never counts, and erasing a player corrects the counts.
+- **Triggers keep the counters, and the counts are permanent.** The daily distribution is pre-counted in `daily_histogram`, so reads don't grow with the pool. A trigger on `daily_results` adds on insert, because a D1 batch can't branch, so a duplicate never counts. Nothing subtracts: when a player's rows are deleted, by leaving or by expiry, their daily results stay in the counts as anonymous numbers. Leaving keeps the device's daily sent markers, so a rejoin backfills only free-play and itinerary saved games and a daily result is never counted twice.
+- **Players expire after a year.** Any request carrying the player ID updates its last seen, at most once a day. A daily Cron Trigger deletes every player last seen more than 12 months ago, with all their result rows and their nickname.
 - **Databases are created by hand, in the EU jurisdiction,** which can't be changed afterwards, and bound by ID. Production has its own database; all PR previews share a second one.
 - **Migrations run in CI before the deploy, and only add.** Each must work with the Worker version already live, so removing a column takes two deploys. An emergency rollback restores an older Worker but never the database.
 
@@ -18,6 +19,7 @@ The API is an add-on. When it's down, blocked or over its daily limit, every tri
 - **A server in Rust:** measured on a 20-trip itinerary in Cloudflare's local runtime, cold. Today's engine took 13 ms for typical games, against 1.3 ms in TypeScript with a better route search and 1.1 ms in Rust with the same search. The gain is in the algorithm, and Rust would mean a second copy of the rules that must always match the app's.
 - **One Durable Object per pool:** isolates previews on its own, but a backfill becomes hundreds of object calls and queries across pools are lost.
 - **A database per PR preview:** full isolation, but CI would have to create, migrate and delete one for every PR.
+- **Lowering the counts when a player is deleted:** pools would only ever hold current players, but past pools would shift as players leave or expire, and a rejoin would count every old daily result twice unless the device kept its daily markers anyway.
 
 ## Consequences
 
