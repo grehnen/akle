@@ -1,0 +1,47 @@
+.privacy-notice {
+  width: 100%;
+  max-width: 38rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  text-align: left;
+}
+
+.privacy-notice h2 {
+  margin: 0;
+  text-align: center;
+}
+
+.privacy-changed {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.privacy-intro {
+  margin: 0;
+}
+
+.privacy-section {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.privacy-section h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.privacy-section p,
+.privacy-section ul {
+  margin: 0 0 0.5rem;
+}
+
+.privacy-section ul {
+  padding-left: 1.25rem;
+}
+
+.privacy-section li + li {
+  margin-top: 0.35rem;
+}
