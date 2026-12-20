@@ -3,6 +3,10 @@ import type { DailyTripSource } from "../daily/loadDailyTrip";
 import type { Clock } from "../engine/clock";
 import { reviewGame } from "../engine/game";
 import { loadCurrentVersion, type PinnedVersion } from "../freePlay/currentVersion";
+import { type ApiFetch, browserFetch } from "../globalStats/apiClient";
+import { globalStatsShown } from "../globalStats/launch";
+import { createResultSender, type ResultSender } from "../globalStats/resultSender";
+import { RESULT_SOURCES } from "../globalStats/resultSources";
 import { type OpenedTripLink, openTrip, openTripLink, tripLinkPath } from "../freePlay/tripLink";
 import { latestTrip, type ResumedTrip, resumeTrip } from "../freePlay/tripSaves";
 import { browserSessionStorage, browserStorage, type KeyValueStorage } from "../progress/storage";
@@ -25,6 +29,12 @@ type FreePlayViewProps = {
   sessionStorage?: KeyValueStorage;
   /** What a trip's time is read from; the system clock by default. */
   clock?: Clock;
+  /** How the results API is reached; the browser's `fetch` by default. */
+  fetch?: ApiFetch;
+  /** The launch switch: whether the Topplista shows; on in development and PR previews only. */
+  globalStatsOpen?: boolean;
+  /** Sends results, shared with the app's sweeps; one of its own over `fetch` by default. */
+  sender?: ResultSender;
 };
 
 type Loaded =
@@ -46,8 +56,14 @@ export function FreePlayView({
   storage,
   sessionStorage,
   clock,
+  fetch = browserFetch,
+  globalStatsOpen = globalStatsShown(),
+  sender,
 }: FreePlayViewProps) {
   const [savesStorage] = useState(() => storage ?? browserStorage());
+  const [fallbackSender] = useState(() =>
+    createResultSender({ storage: savesStorage, fetch, sources: RESULT_SOURCES }),
+  );
   const [fallbackSessionStorage] = useState(browserSessionStorage);
   const { loaded, failed } = useLoaded(
     useCallback((): Promise<Loaded> => {
@@ -84,6 +100,7 @@ export function FreePlayView({
       storage={savesStorage}
       sessionStorage={sessionStorage ?? fallbackSessionStorage}
       clock={clock}
+      globalStats={globalStatsOpen ? { fetch, sender: sender ?? fallbackSender } : undefined}
     />
   );
 }

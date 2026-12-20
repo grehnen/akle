@@ -10,7 +10,7 @@ import { type LoadMapLibre, loadMapLibre, MapLibreLoaderContext } from "./map/ma
 import { AppLink } from "./ui/AppLink";
 import { NavigationContext } from "./ui/navigation";
 import { type ApiFetch, browserFetch } from "./globalStats/apiClient";
-import { unsentDailyResults } from "./globalStats/dailyResults";
+import { RESULT_SOURCES } from "./globalStats/resultSources";
 import { globalStatsShown } from "./globalStats/launch";
 import { createResultSender, type SweepLocks } from "./globalStats/resultSender";
 import { DailyTripView } from "./ui/DailyTripView";
@@ -88,7 +88,7 @@ export function App({
     createResultSender({
       storage: progressStorage,
       fetch: apiFetch,
-      sources: [unsentDailyResults],
+      sources: RESULT_SOURCES,
       clock,
       locks: sweepLocks,
     }),
@@ -247,6 +247,9 @@ export function App({
                 storage={progressStorage}
                 sessionStorage={sessionStorage}
                 clock={clock}
+                fetch={apiFetch}
+                globalStatsOpen={globalStatsOpen}
+                sender={sender}
               />
             ) : itinerary ? (
               <ItineraryView

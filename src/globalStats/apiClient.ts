@@ -4,6 +4,7 @@ import {
   type ResultAnswer,
   type ResultItem,
   type ResultsResponse,
+  type TripLeaderboard,
 } from "../api/contract";
 
 /**
@@ -61,6 +62,19 @@ export function loadDailyPool(
   tripNumber: number,
 ): Promise<ApiReply<DailyPool>> {
   return call(fetch, `/api/daily/${tripNumber}`, playerId);
+}
+
+/**
+ * `GET /api/boards/trip/<payload>`: a free-play trip link's board, its top rows or with `all`
+ * every row, and the caller's own row when the player ID is given.
+ */
+export function loadTripLeaderboard(
+  fetch: ApiFetch,
+  playerId: string | undefined,
+  linkPayload: string,
+  { all = false } = {},
+): Promise<ApiReply<TripLeaderboard>> {
+  return call(fetch, `/api/boards/trip/${linkPayload}${all ? "/all" : ""}`, playerId);
 }
 
 /** `POST /api/results`: one answer per item, in item order. */

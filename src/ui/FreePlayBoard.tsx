@@ -12,7 +12,7 @@ import { gameOutcome } from "../progress/outcome";
 import type { KeyValueStorage } from "../progress/storage";
 import { freePlayHeadline, scoreText, timeText } from "./messages";
 import { reportIssueUrl } from "./reportIssue";
-import type { ResultScore } from "./ResultView";
+import type { ExtraResultTab, ResultScore } from "./ResultView";
 import { ScoreLabel } from "./ScoreLabel";
 import { ScoreTooltip } from "./ScoreTooltip";
 import { ShareButton } from "./ShareButton";
@@ -35,6 +35,8 @@ export type FreePlayBoardProps = {
   sessionStorage: KeyValueStorage;
   resultActions?: ReactNode;
   stripActions?: ReactNode;
+  /** A tab after the route tabs in the result, such as the trip link's Topplista. */
+  extraResultTab?: ExtraResultTab;
   /** Loads the board unseen behind `Starta`, as `TripBoard` does. */
   concealed?: boolean;
   onMapReady?: () => void;
@@ -59,6 +61,7 @@ export function FreePlayBoard({
   sessionStorage,
   resultActions,
   stripActions,
+  extraResultTab,
   concealed = false,
   onMapReady,
 }: FreePlayBoardProps) {
@@ -118,6 +121,7 @@ export function FreePlayBoard({
       concealed={concealed}
       onMapReady={onMapReady}
       resultScore={finishedScore}
+      extraResultTab={extraResultTab}
       resultActions={
         <>
           {resultActions}

@@ -1,9 +1,10 @@
 import type { Game } from "../engine/game";
+import type { SendState } from "../globalStats/sentMarker";
 import { type KeyValueStorage, readJson, writeJson } from "../progress/storage";
 import type { PinnedVersion } from "./currentVersion";
 import type { DistanceRange } from "./draw";
 import type { LinkedTrip } from "./linkPayload";
-import { markPlayed, putSave, readSaves, type SavedGameKind } from "./savedGames";
+import { markPlayed, putSave, readSaves, type SavedGameKind, updateSave } from "./savedGames";
 import {
   isCount,
   isDistanceRange,
@@ -22,13 +23,18 @@ import {
  * `game` holds the whole game state; a mode that keeps more (a give-up, a start time, timeouts)
  * adds its own optional fields there.
  */
-type StoredTripSave = {
+export type StoredTripSave = {
   versionOrdinal: number;
   trip: LinkedTrip;
   drawn: boolean;
   range?: DistanceRange;
   game: StoredGame;
-};
+  /**
+   * Set once the game is over, so finished saves can be told apart without the graph. Saves
+   * kept before it was added lack it until played again.
+   */
+  finished?: true;
+} & SendState;
 
 /** The trips kept: the 100 most recently played, each its link's one save. */
 const TRIP_SAVES: SavedGameKind<StoredTripSave> = {
@@ -47,6 +53,8 @@ export type SavedTrip = {
   drawn: boolean;
   /** The distance range a drawn trip was drawn from, which Slumpa ny resa draws from again. */
   range?: DistanceRange;
+  /** Whether the game is over. */
+  finished?: boolean;
 };
 
 /** A trip opened again from its save: its game and how it was set up. */
@@ -57,16 +65,66 @@ export type ResumedTrip = Pick<SavedTrip, "game" | "drawn" | "range">;
  * other trips' saves stay, but for the least recently played past the cap.
  */
 export function saveTrip(storage: KeyValueStorage, saved: SavedTrip): void {
-  const { versionOrdinal, trip, game, drawn, range } = saved;
+  const { versionOrdinal, trip, game, drawn, range, finished } = saved;
+  const isSave = (other: StoredTripSave) => isSaveOf(other, versionOrdinal, trip);
+  const storedGame = storeGame(game);
+  // What the server answered belongs to this very game; a new game of the link starts unsent.
+  const previous = readSaves(storage, TRIP_SAVES).find(isSave);
+  const sameGame = previous && JSON.stringify(previous.game) === JSON.stringify(storedGame);
   const stored: StoredTripSave = {
     versionOrdinal,
     trip: storeTrip(trip),
     drawn,
     ...(range && { range: storeRange(range) }),
-    game: storeGame(game),
+    game: storedGame,
+    ...(finished && { finished: true }),
+    ...(sameGame && sendStateOf(previous)),
   };
-  putSave(storage, TRIP_SAVES, stored, (other) => isSaveOf(other, versionOrdinal, trip));
+  putSave(storage, TRIP_SAVES, stored, isSave);
 }
+
+/** The finished trip saves, most recently played first. */
+export function finishedTripSaves(storage: KeyValueStorage): StoredTripSave[] {
+  return readSaves(storage, TRIP_SAVES).filter((save) => save.finished);
+}
+
+/** The send state of this trip's save, or undefined without a save. */
+export function tripSendState(
+  storage: KeyValueStorage,
+  versionOrdinal: number,
+  trip: LinkedTrip,
+): SendState | undefined {
+  const save = readSaves(storage, TRIP_SAVES).find((other) =>
+    isSaveOf(other, versionOrdinal, trip),
+  );
+  return save && sendStateOf(save);
+}
+
+/**
+ * Replaces the send state of this trip's save with `change` of the state stored now, leaving
+ * the save's place in the list and its other fields as they are.
+ */
+export function updateTripSendState(
+  storage: KeyValueStorage,
+  versionOrdinal: number,
+  trip: LinkedTrip,
+  change: (state: SendState) => SendState,
+): void {
+  updateSave(
+    storage,
+    TRIP_SAVES,
+    (save) => isSaveOf(save, versionOrdinal, trip),
+    (save) => {
+      const { sent: _sent, failedSends: _failed, ...rest } = save;
+      return { ...rest, ...change(sendStateOf(save)) };
+    },
+  );
+}
+
+const sendStateOf = ({ sent, failedSends }: SendState): SendState => ({
+  ...(sent !== undefined && { sent }),
+  ...(failedSends !== undefined && { failedSends }),
+});
 
 /**
  * The most recently played trip and the version ordinal it's pinned to; undefined with no
@@ -131,7 +189,7 @@ export function drawnAtStarta(
 /** A trip's save, when it's whole; any part out of shape makes it unreadable. */
 function readTripSave(stored: unknown): StoredTripSave | undefined {
   if (!isRecord(stored)) return undefined;
-  const { versionOrdinal, trip, drawn, range, game } = stored;
+  const { versionOrdinal, trip, drawn, range, game, finished, sent, failedSends } = stored;
   if (!isCount(versionOrdinal)) return undefined;
   if (typeof drawn !== "boolean" || !isRecord(game) || !Array.isArray(game.guesses)) {
     return undefined;
@@ -145,5 +203,8 @@ function readTripSave(stored: unknown): StoredTripSave | undefined {
     // Only a convenience for Slumpa ny resa, so one out of shape is dropped, not the trip.
     ...(isDistanceRange(range) && { range: storeRange(range) }),
     game: game as StoredGame,
+    ...(finished === true && { finished: true }),
+    ...(sent !== undefined && { sent: sent as SendState["sent"] }),
+    ...(typeof failedSends === "number" && { failedSends }),
   };
 }
