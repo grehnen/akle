@@ -124,6 +124,9 @@ export function App({
     setPageState(window.history.state);
     setVisit((count) => count + 1);
     setArrivedInApp(true);
+    // A link in a dialog, such as Så spelar du's, leaves the dialog behind with its page.
+    setRulesOpen(false);
+    setStatsOpen(false);
     // Like a page load, the new page opens at its top.
     if (window.scrollY > 0) window.scrollTo(0, 0);
   }, []);
