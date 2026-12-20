@@ -54,13 +54,15 @@ export function DailyPlayScreen({
   );
   const review = useMemo(() => reviewGame(graph, game), [graph, game]);
   const sender = globalStats?.sender;
-  // Bumped whenever a send is answered or fails, here or in a sweep, to read the history afresh.
-  const [sendEvents, setSendEvents] = useState(0);
-  useEffect(() => sender?.subscribe(() => setSendEvents((count) => count + 1)), [sender]);
+  // Read afresh whenever a send is answered or fails, here or in a sweep, for its sent marker.
+  const [storedHistory, setStoredHistory] = useState(() => readHistory(storage));
+  useEffect(
+    () => sender?.subscribe(() => setStoredHistory(readHistory(storage))),
+    [sender, storage],
+  );
   const history = useMemo(
-    () => withFinishedGame(readHistory(storage), graph, game),
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- sendEvents marks new sent markers
-    [storage, graph, game, sendEvents],
+    () => withFinishedGame(storedHistory, graph, game),
+    [storedHistory, graph, game],
   );
   const todayEntry = history[trip.number];
   const outcome = gameOutcome(review);
@@ -87,9 +89,11 @@ export function DailyPlayScreen({
     setSending(sender.sendNow(unsent));
     return true;
   };
+  /** Sends the result on screen once; true if it went out. */
   const sendOwnResult = () => {
-    if (!finished || ownResultSent.current) return;
+    if (!finished || ownResultSent.current) return false;
     ownResultSent.current = sendAtOnce(trip.number);
+    return ownResultSent.current;
   };
   // A finish played just now goes out at once; one already finished when the page opened goes
   // with the sweeps.
@@ -128,8 +132,8 @@ export function DailyPlayScreen({
               playerId={playerId}
               onJoin={() => {
                 setPlayerId(joinGlobalStats(storage));
-                sendOwnResult();
-                void sender?.sweep("join");
+                // The result on screen goes first; once it's answered, the sweep follows it.
+                if (!sendOwnResult()) void sender?.sweep("join");
               }}
               fetch={fetch}
               sending={sending}

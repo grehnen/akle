@@ -369,8 +369,17 @@ describe("automated accessibility check", () => {
   });
 
   test("the Gå med card has no serious violations", async () => {
-    const card = <PoolTab state={{ kind: "not-joined" }} you="+1" onJoin={() => {}} />;
+    const card = (
+      <PoolTab state={{ kind: "not-joined" }} you="+1" onJoin={() => {}} onRetry={() => {}} />
+    );
     expect(await seriousViolations(card)).toEqual([]);
+  });
+
+  test("Global statistik that can't be shown, with Försök igen, has no serious violations", async () => {
+    const unavailable = (
+      <PoolTab state={{ kind: "unavailable" }} you="+1" onJoin={() => {}} onRetry={() => {}} />
+    );
+    expect(await seriousViolations(unavailable)).toEqual([]);
   });
 
   test("a daily pool with Du and topp X % has no serious violations", async () => {
