@@ -1,17 +1,26 @@
 import type { DailyTripLoad } from "../daily/loadDailyTrip";
 import { useState } from "react";
+import type { TripDistances } from "../progress/stats";
 import { browserSessionStorage, browserStorage, type KeyValueStorage } from "../progress/storage";
 import { DailyPlayScreen } from "./DailyPlayScreen";
 
 type DailyTripViewProps = {
   daily: DailyTripLoad | undefined;
+  /** The distances of the trips lost before today, to place those losses in the stats. */
+  pastDistances?: TripDistances;
   storage?: KeyValueStorage;
   /** Where view choices that last one browser session are kept; sessionStorage by default. */
   sessionStorage?: KeyValueStorage;
   now?: Date;
 };
 
-export function DailyTripView({ daily, storage, sessionStorage, now }: DailyTripViewProps) {
+export function DailyTripView({
+  daily,
+  pastDistances = NO_DISTANCES,
+  storage,
+  sessionStorage,
+  now,
+}: DailyTripViewProps) {
   const [fallbackStorage] = useState(browserStorage);
   const [fallbackSessionStorage] = useState(browserSessionStorage);
   const [openedAt] = useState(() => now ?? new Date());
@@ -26,9 +35,12 @@ export function DailyTripView({ daily, storage, sessionStorage, now }: DailyTrip
       key={daily.trip.number}
       graph={daily.graph}
       trip={daily.trip}
+      distances={{ ...pastDistances, [daily.trip.number]: daily.trip.n }}
       storage={storage ?? fallbackStorage}
       sessionStorage={sessionStorage ?? fallbackSessionStorage}
       now={openedAt}
     />
   );
 }
+
+const NO_DISTANCES: TripDistances = {};

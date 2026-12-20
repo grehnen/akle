@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type DailyTripSource, loadDailyTrip } from "./daily/loadDailyTrip";
-import { readHistory } from "./progress/history";
-import { deriveStats } from "./progress/stats";
+import { loadTripDistances } from "./daily/tripDistances";
+import { type History, readHistory } from "./progress/history";
+import { deriveStats, type TripDistances } from "./progress/stats";
 import { browserStorage, type KeyValueStorage } from "./progress/storage";
 import { ITINERARY_PATH } from "./freePlay/itineraryLink";
 import { FREE_PLAY_PATH } from "./freePlay/tripLink";
@@ -33,6 +34,12 @@ type AppProps = {
   loadMap?: LoadMapLibre;
 };
 
+function lostTripNumbers(history: History): number[] {
+  return Object.entries(history)
+    .filter(([, entry]) => !entry.won)
+    .map(([tripNumber]) => Number(tripNumber));
+}
+
 /** Whether a path is the given page, however the server or the dev server spells it. */
 function isPagePath(path: string, page: string): boolean {
   return [page, `${page}/`, `${page}.html`].includes(path);
@@ -49,12 +56,20 @@ export function App({
   loadMap = loadMapLibre,
 }: AppProps) {
   const [openedAt] = useState(now);
-  const { loaded: daily, failed } = useLoaded(
-    useCallback(() => loadDailyTrip(source, openedAt), [source, openedAt]),
+  const [progressStorage] = useState(() => storage ?? browserStorage());
+  const { loaded, failed } = useLoaded(
+    useCallback(async () => {
+      // The losses already recorded need their trips' distances to be placed in the stats.
+      const [daily, pastDistances] = await Promise.all([
+        loadDailyTrip(source, openedAt),
+        loadTripDistances(source, lostTripNumbers(readHistory(progressStorage))),
+      ]);
+      return { daily, pastDistances };
+    }, [source, openedAt, progressStorage]),
   );
+  const daily = loaded?.daily;
   // A free-play trip's time is read from `now` as it runs, not frozen at opening like the day.
   const [clock] = useState(() => () => now().getTime());
-  const [progressStorage] = useState(() => storage ?? browserStorage());
   const [statsOpen, setStatsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [path, setPath] = useState(initialPath);
@@ -69,6 +84,13 @@ export function App({
   const itinerary = isPagePath(path, ITINERARY_PATH);
   // Without today's trip (still loading, or no trip today) there is no streak to keep alive.
   const today = daily?.kind === "trip" ? daily.trip.number : Number.POSITIVE_INFINITY;
+  const distances: TripDistances = useMemo(
+    () =>
+      daily?.kind === "trip"
+        ? { ...loaded?.pastDistances, [daily.trip.number]: daily.trip.n }
+        : (loaded?.pastDistances ?? {}),
+    [daily, loaded?.pastDistances],
+  );
 
   useEffect(() => {
     const onPopState = () => {
@@ -167,7 +189,7 @@ export function App({
             {rulesOpen && <RulesDialog onClose={() => setRulesOpen(false)} />}
             {statsOpen && (
               <StatsDialog
-                stats={deriveStats(readHistory(progressStorage), today)}
+                stats={deriveStats(readHistory(progressStorage), today, distances)}
                 onClose={() => setStatsOpen(false)}
               />
             )}
@@ -200,6 +222,7 @@ export function App({
             ) : (
               <DailyTripView
                 daily={daily}
+                pastDistances={loaded?.pastDistances}
                 storage={progressStorage}
                 sessionStorage={sessionStorage}
                 now={openedAt}

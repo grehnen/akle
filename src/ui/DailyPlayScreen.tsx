@@ -6,7 +6,7 @@ import { readHistory, recordFinishedGame, withFinishedGame } from "../progress/h
 import { gameOutcome } from "../progress/outcome";
 import { loadSavedGame, saveGame } from "../progress/savedGame";
 import { shareText } from "../progress/shareText";
-import { deriveStats } from "../progress/stats";
+import { deriveStats, type TripDistances } from "../progress/stats";
 import { type KeyValueStorage, readJson, removeKey, writeJson } from "../progress/storage";
 import { reportIssueUrl } from "./reportIssue";
 import { Countdown } from "./ResultView";
@@ -16,6 +16,8 @@ import { TripBoard } from "./TripBoard";
 type DailyPlayScreenProps = {
   graph: GraphVersion;
   trip: DailyTrip;
+  /** The distances of the trips in the history, today's included, to place losses in the stats. */
+  distances: TripDistances;
   storage: KeyValueStorage;
   sessionStorage: KeyValueStorage;
   now: Date;
@@ -28,6 +30,7 @@ type DailyPlayScreenProps = {
 export function DailyPlayScreen({
   graph,
   trip,
+  distances,
   storage,
   sessionStorage,
   now,
@@ -71,7 +74,7 @@ export function DailyPlayScreen({
         )
       }
       stripActions={share !== undefined && <ShareButton text={share} />}
-      stats={deriveStats(history, trip.number)}
+      stats={deriveStats(history, trip.number, distances)}
       resultClosed={resultClosed}
       onResultClosedChange={(closed) => {
         if (closed) writeJson(sessionStorage, CLOSED_RESULT_KEY, trip.number);

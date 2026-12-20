@@ -176,3 +176,17 @@
   background: var(--hint-fill);
   box-shadow: inset 0 0 0 1px var(--hint-outline);
 }
+
+/* The figures added to the original four: smaller, under the chart, divided from it by a rule. */
+.stats-figures-minor {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.stats-figures-minor dd {
+  font-size: 1.25rem;
+}
+
+.stats-figures-minor dt {
+  font-size: 0.75rem;
+}
