@@ -1,11 +1,18 @@
 import { reviewGame } from "../engine/game";
-import { type SendState, sendStateOf } from "../globalStats/sentMarker";
+import { forgetCounted, type SendState, sendStateOf } from "../globalStats/sentMarker";
 import type { KeyValueStorage } from "../progress/storage";
 import { type Itinerary, itineraryLinkPath } from "./itineraryLink";
 import type { PinnedVersion } from "./currentVersion";
 import { type ItineraryPlay, itineraryStage } from "./itineraryPlay";
 import type { LinkedTrip } from "./linkPayload";
-import { markPlayed, putSave, readSaves, type SavedGameKind, updateSave } from "./savedGames";
+import {
+  markPlayed,
+  putSave,
+  readSaves,
+  type SavedGameKind,
+  updateEverySave,
+  updateSave,
+} from "./savedGames";
 import {
   isCount,
   isRecord,
@@ -218,4 +225,12 @@ function readItinerarySave(stored: unknown): StoredItinerarySave | undefined {
     ...(sent !== undefined && { sent: sent as SendState["sent"] }),
     ...(typeof failedSends === "number" && { failedSends }),
   };
+}
+
+/**
+ * Makes every save the server counted unsent again, for a player who left global statistik:
+ * a later _Gå med_ sends them under the new ID. Rejected and given-up marks stay.
+ */
+export function forgetCountedItinerarySends(storage: KeyValueStorage): void {
+  updateEverySave(storage, ITINERARY_SAVES, (save) => forgetCounted(save));
 }

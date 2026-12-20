@@ -79,6 +79,16 @@ export function updateSave<Save>(
   );
 }
 
+/** Rewrites every save with `change`, each in its place in the list. */
+export function updateEverySave<Save>(
+  storage: KeyValueStorage,
+  kind: SavedGameKind<Save>,
+  change: (save: Save) => Save,
+): void {
+  const saves = readSaves(storage, kind);
+  if (saves.length > 0) writeSaves(storage, kind, saves.map(change));
+}
+
 function writeSaves<Save>(storage: KeyValueStorage, kind: SavedGameKind<Save>, saves: Save[]) {
   writeJson(storage, kind.key, { format: SAVES_FORMAT, saves: saves.slice(0, kind.cap) });
 }

@@ -1,12 +1,170 @@
+import { useState } from "react";
+import { type ApiFetch, loadPlayerData } from "../globalStats/apiClient";
+import { leaveGlobalStats } from "../globalStats/leave";
+import { readPlayerId } from "../globalStats/playerId";
+import type { ResultSender } from "../globalStats/resultSender";
+import type { KeyValueStorage } from "../progress/storage";
+import { Modal } from "./Modal";
+import type { SaveFile } from "./saveFile";
+import { useCopyToast } from "./useCopyToast";
+import "./YourData.css";
+
+/** What Dina data needs from the device: its storage, the API, the tab's sender and downloads. */
+export type YourDataDevice = {
+  storage: KeyValueStorage;
+  fetch: ApiFetch;
+  sender: ResultSender;
+  saveFile: SaveFile;
+};
+
+const EXPORT_FILE_NAME = "akle-dina-data.json";
+
 /**
  * The privacy notice's Dina data section: what Åkle's server holds for this device's player.
- * Until a device can join, it never has a player ID, so the server has nothing on it.
+ * A joined player can see their ID, export their data and leave, which erases it; without an
+ * ID on the device the server has nothing on it.
  */
-export function YourData() {
+export function YourData({ device }: { device?: YourDataDevice }) {
+  const [playerId, setPlayerId] = useState(() => device && readPlayerId(device.storage));
+
   return (
-    <section className="privacy-section" aria-labelledby="privacy-your-data">
+    <section className="privacy-section your-data" aria-labelledby="privacy-your-data">
       <h3 id="privacy-your-data">Dina data</h3>
-      <p>Du har inte gått med, så Åkles server har inga uppgifter om dig.</p>
+      {device && playerId ? (
+        <JoinedData
+          key={playerId}
+          device={device}
+          playerId={playerId}
+          onLeft={() => setPlayerId(readPlayerId(device.storage))}
+        />
+      ) : (
+        <p>Du har inte gått med, så Åkles server har inga uppgifter om dig.</p>
+      )}
     </section>
+  );
+}
+
+function JoinedData({
+  device,
+  playerId,
+  onLeft,
+}: {
+  device: YourDataDevice;
+  playerId: string;
+  onLeft: () => void;
+}) {
+  const [idShown, setIdShown] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const { toast, copy } = useCopyToast();
+
+  async function exportData() {
+    setError(undefined);
+    const reply = await loadPlayerData(device.fetch, playerId);
+    if (reply.kind !== "ok") {
+      setError("Det gick inte att exportera dina data just nu. Försök igen senare.");
+      return;
+    }
+    device.saveFile(EXPORT_FILE_NAME, JSON.stringify(reply.value, null, 2));
+  }
+
+  async function leave() {
+    setError(undefined);
+    setLeaving(true);
+    const left = await leaveGlobalStats(device);
+    setLeaving(false);
+    setConfirming(false);
+    if (left) onLeft();
+    else {
+      setError(
+        "Det gick inte att lämna global statistik just nu. Du är kvar med samma ID. Försök igen senare.",
+      );
+    }
+  }
+
+  const errorMessage = (
+    <p role="alert" className="your-data-error">
+      {error}
+    </p>
+  );
+
+  return (
+    <>
+      <p>
+        Du är med i global statistik och topplistor. Ditt spelar-ID finns bara i webbläsaren på den
+        här enheten.
+      </p>
+      {idShown ? (
+        <div className="your-data-id">
+          <code>{playerId}</code>
+          <button type="button" onClick={() => void copy(playerId)}>
+            Kopiera
+          </button>
+          <p role="status" aria-live="polite" className="your-data-toast">
+            {toast}
+          </p>
+          <p className="your-data-warning">Den som har ditt ID kan läsa och radera dina data.</p>
+        </div>
+      ) : (
+        <p className="your-data-id">
+          Ditt spelar-ID visas inte förrän du ber om det.{" "}
+          <button type="button" onClick={() => setIdShown(true)}>
+            Visa
+          </button>
+        </p>
+      )}
+      <div className="your-data-actions">
+        <button type="button" onClick={() => void exportData()}>
+          Exportera
+        </button>
+        <button type="button" className="your-data-leave" onClick={() => setConfirming(true)}>
+          Lämna global statistik
+        </button>
+      </div>
+      {/* While the dialog is open the page behind it is inert, so it says so itself. */}
+      {error !== undefined && !confirming && errorMessage}
+      {confirming && (
+        <Modal
+          label="Lämna global statistik"
+          className="leave-modal"
+          onClose={() => !leaving && setConfirming(false)}
+          footer={
+            <>
+              <button type="button" disabled={leaving} onClick={() => void exportData()}>
+                Exportera först
+              </button>
+              <button type="button" disabled={leaving} onClick={() => setConfirming(false)}>
+                Avbryt
+              </button>
+              <button
+                type="button"
+                className="your-data-leave"
+                disabled={leaving}
+                onClick={() => void leave()}
+              >
+                Radera och lämna
+              </button>
+            </>
+          }
+        >
+          <h2 className="leave-heading">Lämna global statistik?</h2>
+          <p>
+            Ditt ID, ditt smeknamn och alla dina resultat raderas från Åkles server direkt, och du
+            försvinner från topplistorna. Det går inte att ångra.
+          </p>
+          <p>
+            Dina resultat på dagliga resor finns ändå kvar i den globala statistiken som anonyma
+            siffror, som inte går att koppla till dig.
+          </p>
+          <p>
+            Ditt spel och din egen statistik på den här enheten finns kvar. Går du med igen får du
+            ett nytt ID.
+          </p>
+          {leaving && <p role="status">Raderar…</p>}
+          {error !== undefined && errorMessage}
+        </Modal>
+      )}
+    </>
   );
 }

@@ -1,0 +1,34 @@
+import { forgetCountedItinerarySends } from "../freePlay/itinerarySaves";
+import { forgetCountedTripSends } from "../freePlay/tripSaves";
+import { type KeyValueStorage, removeKey } from "../progress/storage";
+import { type ApiFetch, deletePlayer } from "./apiClient";
+import { PLAYER_KEY, readPlayerId } from "./playerId";
+import type { ResultSender } from "./resultSender";
+
+/**
+ * Leaves global statistik: stops this tab sending, waits for the request in flight, then erases
+ * the player's server data. Once erased, the player ID goes from the device, so every tab stops
+ * sending, and the free-play and itinerary results the server counted are made unsent again,
+ * for a later _Gå med_ to send under a new ID. Daily results keep their marks, so they're never
+ * counted twice. False when the erasure failed: the player stays joined with the same ID.
+ */
+export async function leaveGlobalStats({
+  storage,
+  fetch,
+  sender,
+}: {
+  storage: KeyValueStorage;
+  fetch: ApiFetch;
+  sender: ResultSender;
+}): Promise<boolean> {
+  return sender.whileStopped(async () => {
+    const playerId = readPlayerId(storage);
+    if (!playerId) return true;
+    const reply = await deletePlayer(fetch, playerId);
+    if (reply.kind !== "ok") return false;
+    removeKey(storage, PLAYER_KEY);
+    forgetCountedTripSends(storage);
+    forgetCountedItinerarySends(storage);
+    return true;
+  });
+}

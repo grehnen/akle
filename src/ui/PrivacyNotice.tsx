@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { YourData } from "./YourData";
+import { YourData, type YourDataDevice } from "./YourData";
 import "./PrivacyNotice.css";
 
 export const PRIVACY_PATH = "/integritet";
@@ -19,7 +19,7 @@ const IMY_URL = "https://www.imy.se/";
  * The privacy notice at /integritet, in Swedish: what joining global statistik and topplistor
  * sends, who sees it, how long it's kept and how to take it back, all before anyone joins.
  */
-export function PrivacyNotice() {
+export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
   const email = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
 
   return (
@@ -160,7 +160,7 @@ export function PrivacyNotice() {
         </ul>
       </PrivacySection>
 
-      <YourData />
+      <YourData device={device} />
     </article>
   );
 }

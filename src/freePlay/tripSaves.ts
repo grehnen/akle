@@ -1,11 +1,18 @@
 import { type Game, reviewGame } from "../engine/game";
 import type { GraphVersion } from "../graph/graphVersion";
-import { type SendState, sendStateOf } from "../globalStats/sentMarker";
+import { forgetCounted, type SendState, sendStateOf } from "../globalStats/sentMarker";
 import { type KeyValueStorage, readJson, writeJson } from "../progress/storage";
 import type { PinnedVersion } from "./currentVersion";
 import type { DistanceRange } from "./draw";
 import type { LinkedTrip } from "./linkPayload";
-import { markPlayed, putSave, readSaves, type SavedGameKind, updateSave } from "./savedGames";
+import {
+  markPlayed,
+  putSave,
+  readSaves,
+  type SavedGameKind,
+  updateEverySave,
+  updateSave,
+} from "./savedGames";
 import {
   isCount,
   isDistanceRange,
@@ -235,4 +242,12 @@ function readTripSave(stored: unknown): StoredTripSave | undefined {
     ...(sent !== undefined && { sent: sent as SendState["sent"] }),
     ...(typeof failedSends === "number" && { failedSends }),
   };
+}
+
+/**
+ * Makes every save the server counted unsent again, for a player who left global statistik:
+ * a later _Gå med_ sends them under the new ID. Rejected and given-up marks stay.
+ */
+export function forgetCountedTripSends(storage: KeyValueStorage): void {
+  updateEverySave(storage, TRIP_SAVES, (save) => forgetCounted(save));
 }
