@@ -6,7 +6,9 @@ import type { GameData } from "./gameData";
 import { emptyAnswer, json } from "./http";
 import { calendarDay, markSeen, playerFromRequest, type Player } from "./player";
 import { PLAYER_LIMIT_PERIOD_SECONDS, withinPlayerLimit } from "./playerLimit";
+import { readLeaderboard } from "./leaderboard";
 import { submitResults } from "./results";
+import { readTripLink, TRIP_BOARD } from "./tripResult";
 
 /** What a route handler gets: the request, the database, the time it arrived and the caller. */
 export interface RequestContext {
@@ -36,6 +38,15 @@ const ROUTES: Route[] = [
     method: "POST",
     path: /^\/api\/results$/,
     handle: submitResults,
+  },
+  {
+    method: "GET",
+    path: /^\/api\/boards\/trip\/([\w-]{1,64})(\/all)?$/,
+    handle: async ({ db, player }, [payload, all]) => {
+      const link = readTripLink(payload!);
+      if (!link) return emptyAnswer(404);
+      return json(await readLeaderboard(db, TRIP_BOARD, link.poolKey, player, { all: !!all }));
+    },
   },
 ];
 

@@ -609,7 +609,7 @@ describe("backfill", () => {
     await act(async () => window.dispatchEvent(new dom.window.Event("online")));
     await settle();
 
-    const sentTrips = stub.sends.flat().map((item) => item.trip);
+    const sentTrips = stub.sends.flat().map((item) => (item.kind === "trip" ? -1 : item.trip));
     expect(sentTrips.sort()).toEqual([tripNumber - 2, tripNumber - 1, tripNumber]);
   });
 

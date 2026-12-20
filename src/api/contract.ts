@@ -79,7 +79,28 @@ export interface BackfilledDailyItem {
   hints: number;
 }
 
-export type ResultItem = DailyTripItem | BackfilledDailyItem;
+/**
+ * A finished free-play trip, sent live or from its save: its link and the game as played, with
+ * the timestamps its mode keeps (tie-breaker: `startedAt`, and `wonAt` on a win; timed:
+ * `startedAt`, `guessedAt` and `endedAt`; standard and unlimited: none). Never its outcome.
+ */
+export interface FreePlayTripItem {
+  format: typeof RESULTS_FORMAT;
+  kind: "trip";
+  /** The trip link's payload, its `r`: start, destination, mode, thinking time and graph version. */
+  link: string;
+  /** Kommun codes, in the order they were guessed. */
+  guesses: string[];
+  /** How many hints were taken, 0–3. */
+  hints: number;
+  givenUp?: true;
+  startedAt?: number;
+  wonAt?: number;
+  guessedAt?: number[];
+  endedAt?: number;
+}
+
+export type ResultItem = DailyTripItem | BackfilledDailyItem | FreePlayTripItem;
 
 /** `POST /api/results`. */
 export interface ResultsRequest {
@@ -96,3 +117,47 @@ export type ResultAnswer = "accepted" | "duplicate" | "rejected";
 export interface ResultsResponse {
   answers: ResultAnswer[];
 }
+
+/** How many rows a leaderboard shows before _Visa alla_. */
+export const LEADERBOARD_TOP = 20;
+
+/**
+ * One ranked result on a leaderboard. Rows that tie share a rank (1, 2, 2, 4) and are listed in
+ * the order the server received them.
+ */
+export interface LeaderboardRowBase {
+  rank: number;
+  /** The player's Smeknamn; null for a player without one, shown as _Anonym_. */
+  name: string | null;
+  /** Whether this is the caller's own result. */
+  you: boolean;
+}
+
+/** A free-play trip's result as its board ranks it: wins first, then lower score, then time. */
+export interface TripLeaderboardRow extends LeaderboardRowBase {
+  won: boolean;
+  perfect: boolean;
+  /** Guesses over the distance, for a win. */
+  extra: number | null;
+  /** Kommuner still missing, for a loss. */
+  away: number | null;
+  givenUp: boolean;
+  hintsUsed: number;
+  timeouts: number;
+  score: number;
+  /** A tie-breaker win's time in tenths of a second; null for anything else. */
+  time: number | null;
+}
+
+/**
+ * A leaderboard: how many players it ranks, its top `LEADERBOARD_TOP` rows (every row when asked
+ * for all), and the caller's own row with its rank, wherever it is, or null without one.
+ */
+export interface Leaderboard<Row extends LeaderboardRowBase> {
+  players: number;
+  rows: Row[];
+  own: Row | null;
+}
+
+/** `GET /api/boards/trip/<payload>`, with `/all` for every row: a free-play trip link's board. */
+export type TripLeaderboard = Leaderboard<TripLeaderboardRow>;

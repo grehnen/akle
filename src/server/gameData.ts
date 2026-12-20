@@ -15,6 +15,11 @@ export interface GameData {
   epoch(): Promise<string>;
   /** A daily trip and the graph version it's played on, or undefined when it isn't scheduled. */
   dailyTrip(tripNumber: number): Promise<{ trip: ScheduledTrip; graph: GraphVersion } | undefined>;
+  /**
+   * The graph version a free-play link pins by its ordinal (its place among versions ordered by
+   * start trip, ADR 0007), once it has started by `latestTripNumber`; undefined otherwise.
+   */
+  pinnedVersion(ordinal: number, latestTripNumber: number): Promise<GraphVersion | undefined>;
 }
 
 /**
@@ -42,6 +47,12 @@ export function gameDataFrom(source: DailyTripSource): GameData {
       if (!trip || !header) return undefined;
       const graph = await kept(graphs, header.id, () => loadGraphVersion(source, header));
       return { trip, graph };
+    },
+    async pinnedVersion(ordinal, latestTripNumber) {
+      const byStart = [...(await headers())].sort((a, b) => a.startsAtTrip - b.startsAtTrip);
+      const header = byStart[ordinal];
+      if (!header || header.startsAtTrip > latestTripNumber) return undefined;
+      return kept(graphs, header.id, () => loadGraphVersion(source, header));
     },
   };
 }

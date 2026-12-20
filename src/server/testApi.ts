@@ -11,12 +11,34 @@ export const DEC_20 = Date.UTC(2026, 11, 20, 12, 0);
 export const SCHEDULED_TRIPS = 100;
 
 /**
- * A hand-built world for replaying daily trips: trips #1–#100 all run along the path
- * A–B–C–D–E–F (distance 4: B, C, D, E), and X1–X9 hang off A, each a wasted guess.
+ * A free-play trip on `testSource`'s graph: 0101 to 0105 along 0101–0102–0103–0104–0105
+ * (distance 3: 0102, 0103, 0104), with 0191–0199 hanging off 0101, each a wasted guess. Its
+ * kommuner have SCB-style codes, as a link payload needs.
+ */
+export const FREE_PLAY_PATH = ["0101", "0102", "0103", "0104", "0105"];
+export const FREE_PLAY_WASTED = Array.from({ length: 9 }, (_, index) => `019${index + 1}`);
+
+/** The first trip number of `testSource`'s second graph version, which isn't out on DEC_20. */
+export const NEXT_VERSION_TRIP = 58;
+
+/**
+ * A hand-built world for replaying games: daily trips #1–#100 all run along the path
+ * A–B–C–D–E–F (distance 4: B, C, D, E), and X1–X9 hang off A, each a wasted guess. Beside it
+ * lies `FREE_PLAY_PATH` for free-play trips. A second graph version, the same world, starts at
+ * `NEXT_VERSION_TRIP`.
  */
 export function testSource(): DailyTripSource {
   const wasted = Array.from({ length: 9 }, (_, index) => `X${index + 1}`);
   const path = ["A", "B", "C", "D", "E", "F"];
+  const versions = [
+    { id: "test", startsAtTrip: 1 },
+    { id: "test-next", startsAtTrip: NEXT_VERSION_TRIP },
+  ];
+  const kommuner = [...path, ...wasted, ...FREE_PLAY_PATH, ...FREE_PLAY_WASTED];
+  const links = (line: string[], hanging: string[]) => [
+    ...line.slice(1).map((code, index) => `${line[index]},${code},land`),
+    ...hanging.map((code) => `${line[0]},${code},land`),
+  ];
   let schedule = "trip,start,destination,n\n";
   for (let trip = 1; trip <= SCHEDULED_TRIPS; trip++) schedule += `${trip},A,F,4\n`;
   return {
@@ -29,16 +51,13 @@ export function testSource(): DailyTripSource {
       lanCooldownDaysByGraphVersion: {},
     }),
     scheduleChunk: async (chunk) => (chunk === 1 ? schedule : undefined),
-    graphVersions: async () => [{ id: "test", startsAtTrip: 1 }],
-    graphVersionFiles: async () => ({
-      version: { id: "test", startsAtTrip: 1 },
-      kommuner: "code,name\n" + [...path, ...wasted].map((code) => `${code},${code}`).join("\n"),
+    graphVersions: async () => versions,
+    graphVersionFiles: async (id) => ({
+      version: versions.find((version) => version.id === id) ?? versions[0],
+      kommuner: "code,name\n" + kommuner.map((code) => `${code},${code}`).join("\n"),
       neighbors:
         "a,b,link\n" +
-        [
-          ...path.slice(1).map((code, index) => `${path[index]},${code},land`),
-          ...wasted.map((code) => `A,${code},land`),
-        ].join("\n"),
+        [...links(path, wasted), ...links(FREE_PLAY_PATH, FREE_PLAY_WASTED)].join("\n"),
       shapes: { type: "FeatureCollection", features: [] },
     }),
   };

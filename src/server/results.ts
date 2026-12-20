@@ -5,20 +5,21 @@ import {
   type ResultAnswer,
   type ResultsResponse,
 } from "../api/contract";
-import type { D1PreparedStatement } from "./d1";
-import {
-  type DailyResult,
-  deriveBackfilledDaily,
-  insertDailyResult,
-  replayDailyGame,
-} from "./dailyResult";
+import type { D1Database, D1PreparedStatement } from "./d1";
+import { deriveBackfilledDaily, insertDailyResult, replayDailyGame } from "./dailyResult";
 import type { GameData } from "./gameData";
 import { emptyAnswer, json } from "./http";
-import { calendarDay } from "./player";
+import { calendarDay, type Player } from "./player";
 import { decodeItem, guessCount } from "./resultFormats";
+import { insertTripResult, replayTripGame } from "./tripResult";
 import type { RequestContext } from "./worker";
 
 export { MAX_GUESSES_PER_ITEM };
+
+/** An item that replayed and can count: the insert that stores it, unless it's a duplicate. */
+type ReplayedItem = {
+  insert(db: D1Database, player: Player, receivedAt: number): D1PreparedStatement;
+};
 
 /** `POST /api/results`: replays each item and stores what counts, answering each in order. */
 export async function submitResults(context: RequestContext): Promise<Response> {
@@ -29,7 +30,7 @@ export async function submitResults(context: RequestContext): Promise<Response> 
   const items = parseItems(body);
   if (!items || items.length > MAX_RESULTS_PER_REQUEST) return emptyAnswer(400);
 
-  const results: (DailyResult | undefined)[] = [];
+  const results: (ReplayedItem | undefined)[] = [];
   for (const item of items) results.push(await replayItem(gameData, receivedAt, item));
 
   const accepted = results.filter((result) => result !== undefined);
@@ -44,7 +45,7 @@ export async function submitResults(context: RequestContext): Promise<Response> 
            ON CONFLICT DO NOTHING`,
         )
         .bind(player.idHash, today),
-      ...accepted.map((result) => insertDailyResult(db, player, result, receivedAt)),
+      ...accepted.map((result) => result.insert(db, player, receivedAt)),
     ];
     const outcomes = await db.batch(statements);
     stored = outcomes.slice(1).map((outcome) => outcome.results.length > 0);
@@ -61,14 +62,25 @@ async function replayItem(
   data: GameData,
   receivedAt: number,
   item: unknown,
-): Promise<DailyResult | undefined> {
+): Promise<ReplayedItem | undefined> {
   if (guessCount(item) > MAX_GUESSES_PER_ITEM) return undefined;
   const decoded = decodeItem(item);
   if (!decoded) return undefined;
-  if (decoded.kind === "daily-backfill") {
-    return deriveBackfilledDaily(data, receivedAt, decoded.trip, decoded.emojiLine, decoded.hints);
+  if (decoded.kind === "trip") {
+    const result = await replayTripGame(data, receivedAt, decoded.link, decoded.game);
+    return result && { insert: (db, player, at) => insertTripResult(db, player, result, at) };
   }
-  return replayDailyGame(data, receivedAt, decoded.trip, decoded.game);
+  const result =
+    decoded.kind === "daily-backfill"
+      ? await deriveBackfilledDaily(
+          data,
+          receivedAt,
+          decoded.trip,
+          decoded.emojiLine,
+          decoded.hints,
+        )
+      : await replayDailyGame(data, receivedAt, decoded.trip, decoded.game);
+  return result && { insert: (db, player, at) => insertDailyResult(db, player, result, at) };
 }
 
 function parseItems(body: string): unknown[] | undefined {
