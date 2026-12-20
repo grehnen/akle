@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { YourData } from "./YourData";
 import "./PrivacyNotice.css";
 
+export const PRIVACY_PATH = "/integritet";
+
 /** When the notice's wording last changed: bump both with every change to the text. */
 const LAST_CHANGED = { date: "2026-12-20", text: "20 december 2026" };
 

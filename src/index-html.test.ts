@@ -5,6 +5,7 @@ const pages = [
   ["index.html", "Åkle"],
   ["fri.html", "Åkle – Fri resa"],
   ["resplan.html", "Åkle – Resplan"],
+  ["integritet.html", "Åkle – Integritet"],
 ] as const;
 
 describe.each(pages)("%s", (file, title) => {
