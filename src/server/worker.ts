@@ -8,6 +8,7 @@ import { calendarDay, markSeen, playerFromRequest, type Player } from "./player"
 import { PLAYER_LIMIT_PERIOD_SECONDS, withinPlayerLimit } from "./playerLimit";
 import { ITINERARY_BOARD, readItineraryLink } from "./itineraryResult";
 import { readLeaderboard } from "./leaderboard";
+import { deletePlayer, exportPlayer } from "./playerData";
 import { submitResults } from "./results";
 import { readTripLink, TRIP_BOARD } from "./tripResult";
 
@@ -60,6 +61,21 @@ const ROUTES: Route[] = [
         all: !!all,
       });
       return json(board);
+    },
+  },
+  {
+    method: "GET",
+    path: /^\/api\/player$/,
+    handle: async ({ db, player }) =>
+      player ? json(await exportPlayer(db, player)) : emptyAnswer(400),
+  },
+  {
+    method: "DELETE",
+    path: /^\/api\/player$/,
+    handle: async ({ db, player }) => {
+      if (!player) return emptyAnswer(400);
+      await deletePlayer(db, player);
+      return emptyAnswer(204);
     },
   },
 ];
