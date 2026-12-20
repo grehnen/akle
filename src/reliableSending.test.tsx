@@ -232,8 +232,8 @@ async function reopenAt(storage: KeyValueStorage, fetch: ApiFetch, afterMs: numb
   return mountApp(storage, fetch, { at: () => new Date(DEC_20 + afterMs) });
 }
 
-async function poolPlayers(server: Server): Promise<number> {
-  return (await (await server.get(`/api/daily/${tripNumber}`)).json()).players;
+async function poolPlayers(server: Server, trip = tripNumber): Promise<number> {
+  return (await (await server.get(`/api/daily/${trip}`)).json()).players;
 }
 
 describe("the Global statistik tab's states", () => {
@@ -285,10 +285,9 @@ describe("the ‹ Resa #n › stepper", () => {
     expect(markedRow(globalPanel(container))).toBeUndefined();
     expect(globalPanel(container).textContent).toContain("Ditt resultat kunde inte räknas");
 
+    // Unsent until today's send was answered, and backfilled right after it.
     await click(stepButtonNamed(container, "Föregående resa"));
-    expect(globalPanel(container).textContent).toContain(
-      "Ditt resultat skickas när du är uppkopplad igen",
-    );
+    expect(markedRow(globalPanel(container))).toBe("Perfekt100 %Du");
   });
 });
 
@@ -536,6 +535,117 @@ describe("two open tabs", () => {
     expect(await poolPlayers(server)).toBe(1);
   });
 });
+
+describe("backfill", () => {
+  test("joining sends the daily history too: past pools count the player, today's shows Du", async () => {
+    const server = api();
+    const stub = stubFetch(server);
+    const storage = memoryStorage();
+    playedEarlier(storage, {
+      [tripNumber - 1]: ["✅🟥✅✅✅", 0],
+      [tripNumber - 3]: ["🟥🟥🟥🟥🟥🟥🟥🟥🟥", 1],
+      [tripNumber - 10]: ["✅✅✅✅", 0],
+    });
+    const container = await mountApp(storage, stub.fetch);
+    await play(container, PERFECT);
+    const panel = await openGlobalTab(container);
+    expect(panel.textContent).toContain("Dina resultat, även dina 3 tidigare, skickas anonymt");
+
+    await click(buttonNamed(panel, "Gå med"));
+
+    expect(markedRow(globalPanel(container))).toBe("Perfekt100 %Du");
+    expect(await poolPlayers(server, tripNumber - 1)).toBe(1);
+    expect(await poolPlayers(server, tripNumber - 3)).toBe(1);
+    expect(await poolPlayers(server, tripNumber - 10)).toBe(1);
+    await click(stepButtonNamed(container, "Föregående resa"));
+    expect(markedRow(globalPanel(container))).toBe("+1100 %Du");
+  });
+
+  test("today's trip still in the game slot goes as a full game, older entries in the short form, newest first", async () => {
+    const server = api();
+    const stub = stubFetch(server);
+    const storage = joined();
+    playedEarlier(storage, {
+      [tripNumber - 2]: ["✅✅✅✅", 2],
+      [tripNumber - 1]: ["✅✅✅✅", 0],
+    });
+    finishedUnsent(storage);
+
+    await mountApp(storage, stub.fetch);
+
+    expect(stub.sends).toEqual([
+      [
+        { format: 1, kind: "daily", trip: tripNumber, guesses: PERFECT, hints: 0 },
+        {
+          format: 1,
+          kind: "daily-backfill",
+          trip: tripNumber - 1,
+          emojiLine: "✅✅✅✅",
+          hints: 0,
+        },
+        {
+          format: 1,
+          kind: "daily-backfill",
+          trip: tripNumber - 2,
+          emojiLine: "✅✅✅✅",
+          hints: 2,
+        },
+      ],
+    ]);
+  });
+
+  test("sweeping again sends nothing twice", async () => {
+    const server = api();
+    const stub = stubFetch(server);
+    const storage = joined();
+    playedEarlier(storage, {
+      [tripNumber - 2]: ["✅✅✅✅", 0],
+      [tripNumber - 1]: ["✅✅✅✅", 0],
+    });
+    finishedUnsent(storage);
+
+    await mountApp(storage, stub.fetch);
+    await reopenAt(storage, stub.fetch, 0);
+    await act(async () => window.dispatchEvent(new dom.window.Event("online")));
+    await settle();
+
+    const sentTrips = stub.sends.flat().map((item) => item.trip);
+    expect(sentTrips.sort()).toEqual([tripNumber - 2, tripNumber - 1, tripNumber]);
+  });
+
+  test("the Gå med card counts the earlier results not yet sent", async () => {
+    const server = api();
+    const storage = memoryStorage();
+    playedEarlier(storage, {
+      [tripNumber - 4]: ["✅✅✅✅", 0],
+      [tripNumber - 3]: ["✅✅✅✅", 0],
+      [tripNumber - 2]: ["✅✅✅✅", 0],
+      [tripNumber - 1]: ["✅✅✅✅", 0],
+    });
+    const history = JSON.parse(storage.getItem("akle:history") ?? "{}");
+    history[tripNumber - 4].sent = { answer: "accepted" };
+    history[tripNumber - 3].sent = { answer: "rejected", version: 1 };
+    storage.setItem("akle:history", JSON.stringify(history));
+    const container = await mountApp(storage, stubFetch(server).fetch);
+    await play(container, PERFECT);
+
+    const panel = await openGlobalTab(container);
+
+    expect(panel.textContent).toContain("Dina resultat, även dina 2 tidigare, skickas anonymt");
+  });
+});
+
+/** Daily trips finished on the device before today, by trip number: emoji line and hints. */
+function playedEarlier(storage: KeyValueStorage, entries: Record<number, [string, number]>) {
+  const history = Object.fromEntries(
+    Object.entries(entries).map(([trip, [emojiLine, hintsUsed]]) => {
+      const won = !emojiLine.startsWith("🟥🟥🟥🟥🟥🟥");
+      const extra = won ? [...emojiLine].length - 4 : null;
+      return [trip, { won, extra, perfect: extra === 0 && hintsUsed === 0, hintsUsed, emojiLine }];
+    }),
+  );
+  storage.setItem("akle:history", JSON.stringify(history));
+}
 
 /** `navigator.locks` as two tabs of one browser share it: `ifAvailable` only. */
 function fakeLocks(): SweepLocks {
