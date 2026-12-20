@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { JSDOM } from "jsdom";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { DAILY_OUTCOMES } from "../api/contract";
 import { buildGraphVersion } from "../graph/graphVersion";
 import { saveGame } from "../progress/savedGame";
 import { memoryStorage } from "../progress/storage";
@@ -9,6 +10,7 @@ import { DailyTripView } from "./DailyTripView";
 import { EndpointField } from "./EndpointField";
 import { FreePlayLinkError } from "./FreePlayLinkError";
 import { FreePlayScreen } from "./FreePlayScreen";
+import { DailyPoolView, PoolTab } from "./GlobalStatsPanel";
 import { GuessInput } from "./GuessInput";
 import { ItineraryBuilder } from "./ItineraryBuilder";
 import { ItineraryScreen } from "./ItineraryScreen";
@@ -363,5 +365,20 @@ describe("automated accessibility check", () => {
 
   test("the privacy notice has no serious violations", async () => {
     expect(await seriousViolations(<PrivacyNotice />)).toEqual([]);
+  });
+
+  test("the Gå med card has no serious violations", async () => {
+    const card = <PoolTab state={{ kind: "not-joined" }} you="+1" onJoin={() => {}} />;
+    expect(await seriousViolations(card)).toEqual([]);
+  });
+
+  test("a daily pool with Du and topp X % has no serious violations", async () => {
+    const rows = DAILY_OUTCOMES.map((outcome, index) => ({
+      outcome,
+      results: 13 - index,
+      withHints: index % 3,
+    }));
+    const pool = { players: 91, wins: 75, rows };
+    expect(await seriousViolations(<DailyPoolView pool={pool} you="+1" />)).toEqual([]);
   });
 });

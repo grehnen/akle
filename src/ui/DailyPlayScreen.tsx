@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { DailyTrip } from "../daily/dailyTrip";
 import { type Game, reviewGame } from "../engine/game";
+import { type ApiFetch, sendResults } from "../globalStats/apiClient";
+import { liveDailyItem } from "../globalStats/dailyItem";
+import { joinGlobalStats, readPlayerId } from "../globalStats/playerId";
 import type { GraphVersion } from "../graph/graphVersion";
 import { readHistory, recordFinishedGame, withFinishedGame } from "../progress/history";
 import { gameOutcome } from "../progress/outcome";
@@ -9,6 +12,7 @@ import { shareText } from "../progress/shareText";
 import { deriveStats, type TripDistances } from "../progress/stats";
 import { type KeyValueStorage, readJson, removeKey, writeJson } from "../progress/storage";
 import { reportIssueUrl } from "./reportIssue";
+import { GlobalStatsPanel } from "./GlobalStatsPanel";
 import { Countdown } from "./ResultView";
 import { ShareButton } from "./ShareButton";
 import { TripBoard } from "./TripBoard";
@@ -21,11 +25,14 @@ type DailyPlayScreenProps = {
   storage: KeyValueStorage;
   sessionStorage: KeyValueStorage;
   now: Date;
+  /** Shows global stats, reached through this `fetch`; absent while the launch switch is off. */
+  globalStats?: { fetch: ApiFetch };
 };
 
 /**
  * Today's trip on the board, with what only a daily trip has: the saved game, the history and
- * stats, the `Dagens resa #n` label, the daily share text and Rapportera fel.
+ * stats, the `Dagens resa #n` label, the daily share text and Rapportera fel, and, given
+ * `globalStats`, the Global statistik tab and sending a joined player's live finish at once.
  */
 export function DailyPlayScreen({
   graph,
@@ -34,8 +41,10 @@ export function DailyPlayScreen({
   storage,
   sessionStorage,
   now,
+  globalStats,
 }: DailyPlayScreenProps) {
   const [game, setGame] = useState<Game<DailyTrip>>(() => loadSavedGame(storage, graph, trip));
+  const [finishedOnOpen] = useState(() => reviewGame(graph, game).status !== "playing");
   const [resultClosed] = useState(
     () => readJson(sessionStorage, CLOSED_RESULT_KEY) === trip.number,
   );
@@ -56,6 +65,23 @@ export function DailyPlayScreen({
     recordFinishedGame(storage, graph, game);
   }, [storage, graph, game]);
 
+  const [playerId, setPlayerId] = useState(() => readPlayerId(storage));
+  const [sending, setSending] = useState<Promise<unknown>>();
+  const ownResultSent = useRef(false);
+  const finished = review.status !== "playing";
+  const fetch = globalStats?.fetch;
+  // Every send reads the player ID afresh, so a tab stops sending as soon as the player leaves.
+  const sendOwnResult = () => {
+    const id = readPlayerId(storage);
+    if (!fetch || !id || !finished || ownResultSent.current) return;
+    ownResultSent.current = true;
+    setSending(sendResults(fetch, id, [liveDailyItem(game)]));
+  };
+  // A finish played just now goes out at once; one already finished when the page opened doesn't.
+  useEffect(() => {
+    if (finished && !finishedOnOpen) sendOwnResult();
+  });
+
   return (
     <TripBoard
       graph={graph}
@@ -75,6 +101,26 @@ export function DailyPlayScreen({
       }
       stripActions={share !== undefined && <ShareButton text={share} />}
       stats={deriveStats(history, trip.number, distances)}
+      extraResultTab={
+        fetch && {
+          id: "global",
+          name: "Global statistik",
+          content: (
+            <GlobalStatsPanel
+              tripNumber={trip.number}
+              history={history}
+              distances={distances}
+              playerId={playerId}
+              onJoin={() => {
+                setPlayerId(joinGlobalStats(storage));
+                sendOwnResult();
+              }}
+              fetch={fetch}
+              sending={sending}
+            />
+          ),
+        }
+      }
       resultClosed={resultClosed}
       onResultClosedChange={(closed) => {
         if (closed) writeJson(sessionStorage, CLOSED_RESULT_KEY, trip.number);

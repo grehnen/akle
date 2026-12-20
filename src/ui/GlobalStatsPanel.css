@@ -1,0 +1,22 @@
+.global-stats {
+  width: 100%;
+  max-width: 26rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+/* The pool is laid out like the personal Statistik tab, whose chart and figures it shares. */
+.pool-figures {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.pool-figures div:nth-child(3) dd {
+  color: var(--start);
+}
+
+.global-stats-note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}

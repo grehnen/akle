@@ -1,0 +1,78 @@
+import {
+  type DailyPool,
+  PLAYER_ID_HEADER,
+  type ResultAnswer,
+  type ResultItem,
+  type ResultsResponse,
+} from "../api/contract";
+
+/**
+ * How the app reaches the results API: the browser's `fetch` in the app, the Worker's handler
+ * in-process in tests, or a stub that fails. Paths are relative to the app's origin.
+ */
+export type ApiFetch = (path: string, init?: RequestInit) => Promise<Response>;
+
+export const browserFetch: ApiFetch = (path, init) => fetch(path, init);
+
+/**
+ * What came of an API call. The client reads only the status and `Retry-After`, never an error
+ * body: `retry-later` (429 or 5xx) and `network-error` may be tried again, `refused` (any other
+ * 4xx) never.
+ */
+export type ApiReply<T> =
+  | { kind: "ok"; value: T }
+  | { kind: "retry-later"; status: number; retryAfterSeconds?: number }
+  | { kind: "refused"; status: number }
+  | { kind: "network-error" };
+
+async function call<T>(
+  fetch: ApiFetch,
+  path: string,
+  playerId: string | undefined,
+  init: RequestInit = {},
+): Promise<ApiReply<T>> {
+  const headers = new Headers(init.headers);
+  if (playerId) headers.set(PLAYER_ID_HEADER, playerId);
+  let response: Response;
+  try {
+    response = await fetch(path, { ...init, headers });
+  } catch {
+    return { kind: "network-error" };
+  }
+  if (response.status === 429 || response.status >= 500) {
+    const retryAfter = Number(response.headers.get("Retry-After"));
+    return Number.isFinite(retryAfter) && retryAfter > 0
+      ? { kind: "retry-later", status: response.status, retryAfterSeconds: retryAfter }
+      : { kind: "retry-later", status: response.status };
+  }
+  if (!response.ok) return { kind: "refused", status: response.status };
+  try {
+    return { kind: "ok", value: (await response.json()) as T };
+  } catch {
+    // A cut-off or garbled body is a transient failure, like a dropped connection.
+    return { kind: "network-error" };
+  }
+}
+
+/** `GET /api/daily/<number>`: a daily trip's pool. The player ID, if any, only marks them seen. */
+export function loadDailyPool(
+  fetch: ApiFetch,
+  playerId: string | undefined,
+  tripNumber: number,
+): Promise<ApiReply<DailyPool>> {
+  return call(fetch, `/api/daily/${tripNumber}`, playerId);
+}
+
+/** `POST /api/results`: one answer per item, in item order. */
+export async function sendResults(
+  fetch: ApiFetch,
+  playerId: string,
+  items: ResultItem[],
+): Promise<ApiReply<ResultAnswer[]>> {
+  const reply = await call<ResultsResponse>(fetch, "/api/results", playerId, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ items }),
+  });
+  return reply.kind === "ok" ? { kind: "ok", value: reply.value.answers } : reply;
+}

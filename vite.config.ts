@@ -4,6 +4,12 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react(), cloudflare()],
+  // `cf previews deploy` builds PR previews with this set; global stats show there before launch.
+  define: {
+    "import.meta.env.AKLE_PREVIEW_BUILD": JSON.stringify(
+      process.env.CLOUDFLARE_PREVIEW_BUILD === "true",
+    ),
+  },
   // MapLibre ships a prebuilt bundle with its own web worker; pre-bundling it breaks the worker.
   optimizeDeps: { exclude: ["maplibre-gl"] },
   // MapLibre (~1.1 MB) is code-split and loaded only when the map mounts.

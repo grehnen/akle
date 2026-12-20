@@ -9,6 +9,7 @@ import { FREE_PLAY_PATH } from "./freePlay/tripLink";
 import { type LoadMapLibre, loadMapLibre, MapLibreLoaderContext } from "./map/mapLibreLoader";
 import { AppLink } from "./ui/AppLink";
 import { NavigationContext } from "./ui/navigation";
+import type { ApiFetch } from "./globalStats/apiClient";
 import { DailyTripView } from "./ui/DailyTripView";
 import { FreePlayView } from "./ui/FreePlayView";
 import { ItineraryView } from "./ui/ItineraryView";
@@ -33,6 +34,10 @@ type AppProps = {
   pacing?: Pacing;
   /** Loads MapLibre for each map; tests stand in for it, to decide when a map is drawn. */
   loadMap?: LoadMapLibre;
+  /** How the results API is reached; the browser's `fetch` by default. */
+  apiFetch?: ApiFetch;
+  /** The launch switch for global stats; on in development and PR previews only by default. */
+  globalStatsOpen?: boolean;
 };
 
 function lostTripNumbers(history: History): number[] {
@@ -55,6 +60,8 @@ export function App({
   search: initialSearch = globalThis.location?.search ?? "",
   pacing = DEFAULT_PACING,
   loadMap = loadMapLibre,
+  apiFetch,
+  globalStatsOpen,
 }: AppProps) {
   const [openedAt] = useState(now);
   const [progressStorage] = useState(() => storage ?? browserStorage());
@@ -239,6 +246,8 @@ export function App({
                 storage={progressStorage}
                 sessionStorage={sessionStorage}
                 now={openedAt}
+                fetch={apiFetch}
+                globalStatsOpen={globalStatsOpen}
               />
             )}
             {!privacy && (

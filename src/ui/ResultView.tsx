@@ -21,6 +21,12 @@ import { resultOutcome } from "./messages";
 import { StatsPanel } from "./StatsPanel";
 import "./ResultView.css";
 
+/**
+ * A tab after the route tabs and Statistik that the screen around the board supplies, such as
+ * Global statistik or Topplista. Its content renders only while it's chosen.
+ */
+export type ExtraResultTab = { id: string; name: string; content: ReactNode };
+
 /** A finished trip's score as the result lays it out, and the detail that goes with it. */
 export type ResultScore = { score: ReactNode; detail: ReactNode };
 
@@ -39,6 +45,8 @@ type ResultViewProps = {
   score?: ResultScore;
   /** Adds the Statistik tab. */
   stats?: Stats;
+  /** Adds a last tab, such as Global statistik. */
+  extraTab?: ExtraResultTab;
   /** Where the chosen tab is kept for the rest of the browser session. */
   sessionStorage: KeyValueStorage;
   onClose?: () => void;
@@ -48,7 +56,8 @@ type ResultViewProps = {
 
 /**
  * Opens when the game ends: a header with the outcome, the emoji line and the screen's actions,
- * over the tabs Min rutt (the cheapest route), Kortaste rutt and, given stats, Statistik.
+ * over the tabs Min rutt (the cheapest route), Kortaste rutt, given stats, Statistik, and any
+ * extra tab.
  */
 export function ResultView({
   graph,
@@ -58,11 +67,15 @@ export function ResultView({
   actions,
   score,
   stats,
+  extraTab,
   sessionStorage,
   onClose,
   focusOnOpen = false,
 }: ResultViewProps) {
-  const tabs = stats ? RESULT_TABS : RESULT_TABS.filter(({ id }) => id !== "stats");
+  const tabs: ResultTabList = [
+    ...(stats ? RESULT_TABS : RESULT_TABS.filter(({ id }) => id !== "stats")),
+    ...(extraTab ? [{ id: extraTab.id, name: extraTab.name }] : []),
+  ];
   const [tab, setTab] = useState(() => readTab(sessionStorage, tabs));
   const chooseTab = (chosen: ResultTab) => {
     setTab(chosen);
@@ -144,6 +157,7 @@ export function ResultView({
             </>
           )}
           {id === tab && id === "stats" && stats && <StatsPanel stats={stats} hideHeading />}
+          {id === tab && id === extraTab?.id && extraTab.content}
         </div>
       ))}
     </section>
@@ -189,8 +203,8 @@ const RESULT_TABS = [
   { id: "stats", name: "Statistik" },
 ] as const;
 
-type ResultTab = (typeof RESULT_TABS)[number]["id"];
-type ResultTabList = readonly (typeof RESULT_TABS)[number][];
+type ResultTab = string;
+type ResultTabList = readonly { id: ResultTab; name: string }[];
 
 function readTab(storage: KeyValueStorage, tabs: ResultTabList): ResultTab {
   const stored = readJson(storage, TAB_KEY);
