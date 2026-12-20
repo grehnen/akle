@@ -346,7 +346,14 @@ describe("the ‹ Resa #n › stepper", () => {
     storage.setItem(
       "akle:history",
       JSON.stringify({
-        [yesterday]: { won: true, extra: 1, perfect: false, hintsUsed: 0, emojiLine: "🟥✅✅✅✅" },
+        [yesterday]: {
+          won: true,
+          extra: 1,
+          perfect: false,
+          hintsUsed: 0,
+          emojiLine: "🟥✅✅✅✅",
+          sent: { answer: "accepted" },
+        },
       }),
     );
     const container = await openTab(server, storage);
