@@ -1,14 +1,30 @@
-import { defineConfig } from "cf/config";
+import { bindings, defineConfig } from "cf/config";
+import { DATABASE_IDS } from "./src/server/databases.ts";
 import { SITE_URL } from "./src/siteUrl.ts";
 
-// One assets-only Worker: production on SITE_URL, one Preview per same-repo PR on workers.dev.
+// One Worker: static pages and assets, plus the results API under /api/* (ADR 0009). Production
+// runs on SITE_URL, one Preview per same-repo PR on workers.dev.
 export default defineConfig({
-  worker: {
+  worker: ({ isPreview }) => ({
     name: "akle",
     compatibilityDate: "2026-10-23",
     domains: [new URL(SITE_URL).hostname],
     // `cf` defaults Preview URLs to off, so keep both Worker URL switches declarative.
     workersDev: true,
     previewUrls: true,
-  },
+    entrypoint: "./src/server/index.ts",
+    // Only the API runs Worker code; pages and assets are served without invoking it.
+    assets: { runWorkerFirst: ["/api/*"] },
+    env: {
+      // All PR previews share one database, apart from production's.
+      DB: bindings.d1({ id: isPreview ? DATABASE_IDS.preview : DATABASE_IDS.production }),
+    },
+    // The API logs nothing (no IPs, no player IDs), so every log and trace sink stays off.
+    observability: {
+      enabled: false,
+      logs: { enabled: false, invocationLogs: false },
+      traces: { enabled: false },
+    },
+    logpush: false,
+  }),
 });
