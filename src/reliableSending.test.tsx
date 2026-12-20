@@ -252,6 +252,49 @@ describe("the Global statistik tab's states", () => {
   });
 });
 
+describe("the ‹ Resa #n › stepper", () => {
+  test("a past trip shows its own result's state, not today's", async () => {
+    const server = api();
+    const storage = joined();
+    storage.setItem(
+      "akle:history",
+      JSON.stringify({
+        [tripNumber - 1]: {
+          won: true,
+          extra: 0,
+          perfect: true,
+          hintsUsed: 0,
+          emojiLine: "✅✅✅✅",
+          sent: { answer: "rejected", version: 1 },
+        },
+        [tripNumber - 2]: {
+          won: true,
+          extra: 0,
+          perfect: true,
+          hintsUsed: 0,
+          emojiLine: "✅✅✅✅",
+        },
+      }),
+    );
+    const container = await mountDaily(storage, stubFetch(server).fetch);
+    await play(container, PERFECT);
+    await openGlobalTab(container);
+    expect(markedRow(globalPanel(container))).toBe("Perfekt100 %Du");
+
+    await click(stepButtonNamed(container, "Föregående resa"));
+    expect(markedRow(globalPanel(container))).toBeUndefined();
+    expect(globalPanel(container).textContent).toContain("Ditt resultat kunde inte räknas");
+
+    await click(stepButtonNamed(container, "Föregående resa"));
+    expect(globalPanel(container).textContent).toContain(
+      "Ditt resultat skickas när du är uppkopplad igen",
+    );
+  });
+});
+
+const stepButtonNamed = (container: HTMLElement, label: string) =>
+  container.querySelector<HTMLElement>(`[aria-label="${label}"]`) as HTMLElement;
+
 describe("sweeps", () => {
   test("a result finished before the page opened goes out on load", async () => {
     const server = api();
