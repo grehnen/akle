@@ -225,6 +225,28 @@ describe("Topplista in a free-play trip's result", () => {
     expect(panel.textContent).toContain("Topplistan räknar ditt första resultat");
   });
 
+  test("a result the server rejects shows the board without Du, saying it couldn't count", async () => {
+    const server = api();
+    await seedBoard(server, [0]);
+    const storage = memoryStorage();
+    storage.setItem(PLAYER_KEY, JSON.stringify(PLAYER_ID));
+    const reads = serverFetch(server);
+    const container = await mountFreePlay({
+      storage,
+      fetch: (path, init) =>
+        init?.method === "POST"
+          ? Promise.resolve(Response.json({ answers: ["rejected"] }))
+          : reads(path, init),
+    });
+
+    await play(container, ...ROUTE);
+    await click(buttonNamed(container, "Topplista"));
+
+    const panel = boardPanel(container)!;
+    expect(boardRows(panel)).toMatchObject([{ rank: "1", you: false }]);
+    expect(panel.textContent).toContain("Ditt resultat kunde inte räknas");
+  });
+
   test("an unreachable API shows that the board can't be shown, with Försök igen", async () => {
     const storage = memoryStorage();
     storage.setItem(PLAYER_KEY, JSON.stringify(PLAYER_ID));

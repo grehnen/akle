@@ -1,3 +1,4 @@
+import type { TripLeaderboard, TripLeaderboardRow } from "../api/contract";
 import { afterAll, describe, expect, test } from "bun:test";
 import { JSDOM } from "jsdom";
 import type { ReactElement } from "react";
@@ -11,6 +12,8 @@ import { EndpointField } from "./EndpointField";
 import { FreePlayLinkError } from "./FreePlayLinkError";
 import { FreePlayScreen } from "./FreePlayScreen";
 import { DailyPoolView, PoolTab } from "./GlobalStatsPanel";
+import { LeaderboardTab } from "./Leaderboard";
+import { TripRowCells } from "./TripLeaderboardPanel";
 import { GuessInput } from "./GuessInput";
 import { ItineraryBuilder } from "./ItineraryBuilder";
 import { ItineraryScreen } from "./ItineraryScreen";
@@ -392,6 +395,28 @@ describe("automated accessibility check", () => {
     expect(await seriousViolations(<DailyPoolView pool={pool} you="+1" />)).toEqual([]);
   });
 
+  test("a free-play trip's Topplista", async () => {
+    const board: TripLeaderboard = {
+      players: 22,
+      rows: [
+        { ...TOPPLISTA_ROW, rank: 1, perfect: true, extra: 0, score: -1, time: 95 },
+        { ...TOPPLISTA_ROW, rank: 2, name: "EnMycketLångSmeknamnSomInteFår", hintsUsed: 1 },
+      ],
+      own: { ...TOPPLISTA_ROW, rank: 22, you: true, won: false, extra: null, away: 2, score: 4 },
+    };
+    expect(
+      await seriousViolations(
+        <LeaderboardTab
+          state={{ kind: "board", board, all: false }}
+          onJoin={() => {}}
+          onRetry={() => {}}
+          onShowAll={() => {}}
+          renderCells={(row) => <TripRowCells row={row} keepsTime />}
+        />,
+      ),
+    ).toEqual([]);
+  });
+
   test("the ‹ Resa #n › stepper names its arrows and has no serious violations", async () => {
     const stepper = <TripStepper tripNumber={55} today={56} onStep={() => {}} />;
     expect(await seriousViolations(stepper)).toEqual([]);
@@ -405,3 +430,18 @@ describe("automated accessibility check", () => {
     expect(await seriousViolations(stepper)).toEqual([]);
   });
 });
+
+const TOPPLISTA_ROW: TripLeaderboardRow = {
+  rank: 1,
+  name: null,
+  you: false,
+  won: true,
+  perfect: false,
+  extra: 1,
+  away: null,
+  givenUp: false,
+  hintsUsed: 0,
+  timeouts: 0,
+  score: 1,
+  time: 120,
+};
