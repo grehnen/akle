@@ -1,7 +1,7 @@
 import type { DailyTripSource } from "../daily/loadDailyTrip";
 import { PLAYER_ID_HEADER } from "../api/contract";
 import { migratedD1 } from "../testSupport/sqliteD1";
-import { gameDataFrom } from "./gameData";
+import { type GameData, gameDataFrom } from "./gameData";
 import { createWorker } from "./worker";
 
 /** Noon UTC on 2026-12-20: trip #56 in Sweden, already #57 in the earliest time zone. */
@@ -49,13 +49,13 @@ export const PLAYER_ID = "3f2b8c1e-7a4d-4e9f-b1c2-5d6e7f8a9b0c";
 export const PLAYER_HASH = "9ef0d8ece16599940c60087dc8443fcfb973a5be652e2d680eef7c77cb7b59cb";
 
 /** The Worker over a fresh migrated database, the test world and a clock tests can move. */
-export function api(startAt = DEC_20) {
+export function api(startAt = DEC_20, gameData: GameData = gameDataFrom(testSource())) {
   const { d1, sqlite } = migratedD1();
   let now = startAt;
-  const worker = createWorker({ clock: () => now, gameData: gameDataFrom(testSource()) });
+  const worker = createWorker({ clock: () => now, gameData });
   const get = (path: string, headers: Record<string, string> = {}) =>
     worker.fetch(new Request(`https://akle.example${path}`, { headers }), { DB: d1 });
-  const post = (path: string, body: string, headers: Record<string, string> = {}) =>
+  const post = (path: string, body: BodyInit, headers: Record<string, string> = {}) =>
     worker.fetch(
       new Request(`https://akle.example${path}`, {
         method: "POST",
