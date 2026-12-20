@@ -5,7 +5,12 @@ import {
   type ResultsResponse,
 } from "../api/contract";
 import type { D1PreparedStatement } from "./d1";
-import { type DailyResult, insertDailyResult, replayDailyGame } from "./dailyResult";
+import {
+  type DailyResult,
+  deriveBackfilledDaily,
+  insertDailyResult,
+  replayDailyGame,
+} from "./dailyResult";
 import type { GameData } from "./gameData";
 import { emptyAnswer, json } from "./http";
 import { calendarDay } from "./player";
@@ -63,6 +68,9 @@ async function replayItem(
   if (guessCount(item) > MAX_GUESSES_PER_ITEM) return undefined;
   const decoded = decodeItem(item);
   if (!decoded) return undefined;
+  if (decoded.kind === "daily-backfill") {
+    return deriveBackfilledDaily(data, receivedAt, decoded.trip, decoded.emojiLine, decoded.hints);
+  }
   return replayDailyGame(data, receivedAt, decoded.trip, decoded.game);
 }
 
