@@ -190,3 +190,19 @@
 .stats-figures-minor dt {
   font-size: 0.75rem;
 }
+
+.row-bar {
+  white-space: nowrap;
+}
+
+/* Names the player's own row, such as Du on a pool's chart. */
+.row-marker {
+  position: relative;
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  border-radius: 4px;
+  background: var(--text);
+  color: var(--night);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
