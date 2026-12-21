@@ -26,8 +26,9 @@ export default defineConfig({
         simple: { limit: PLAYER_LIMIT_REQUESTS, period: PLAYER_LIMIT_PERIOD_SECONDS },
       }),
     },
-    // Daily at 03:00 UTC: expires players last seen more than 12 months ago (ADR 0009).
-    triggers: [triggers.scheduled({ schedule: "0 3 * * *" })],
+    // Daily at 03:00 UTC: expires players last seen more than 12 months ago (ADR 0009). Preview
+    // uploads reject the field outright, so previews leave it out and never run expiry.
+    ...(isPreview ? {} : { triggers: [triggers.scheduled({ schedule: "0 3 * * *" })] }),
     // The API logs nothing (no IPs, no player IDs), so every log and trace sink stays off.
     observability: {
       enabled: false,
