@@ -17,7 +17,8 @@ export type ChartRow = {
 };
 
 /**
- * Results as bars along a track, the longest row filling it. Each row's results with hints start
+ * Results as a sideways histogram: one bar per row growing right from an axis, the longest row
+ * filling it. Each row's results with hints start
  * its bar as an unfilled outline, like hint outlines on the map. `marker` labels the current row,
  * such as _Du_.
  */
