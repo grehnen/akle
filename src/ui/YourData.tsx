@@ -96,7 +96,7 @@ function JoinedData({
     if (withdrew) onWithdrawn();
     else {
       setError(
-        "Det gick inte att lämna global statistik just nu. Du är kvar med samma ID. Försök igen senare.",
+        "Det gick inte att lämna global statistik just nu, så du är kvar med samma ID. Försök igen senare.",
       );
     }
   }
@@ -109,10 +109,7 @@ function JoinedData({
 
   return (
     <>
-      <p>
-        Du är med i global statistik och topplistor. Ditt spelar-ID finns bara i webbläsaren på den
-        här enheten.
-      </p>
+      <p>Du är med i global statistik och topplistor.</p>
       {idShown ? (
         <div className="your-data-id">
           <code>{playerId}</code>
@@ -171,16 +168,16 @@ function JoinedData({
         >
           <h2 className="leave-heading">Lämna global statistik?</h2>
           <p>
-            Ditt ID, ditt smeknamn och alla dina resultat raderas från Åkles server direkt, och du
+            Ditt ID, ditt smeknamn och alla dina resultat raderas direkt från Åkles server, och du
             försvinner från topplistorna. Det går inte att ångra.
           </p>
           <p>
-            Dina resultat på dagliga resor finns ändå kvar i den globala statistiken som anonyma
-            siffror, som inte går att koppla till dig.
+            Dina resultat på dagliga resor räknas fortfarande med i den globala statistiken, som
+            anonyma siffror som inte går att koppla till dig.
           </p>
           <p>
-            Ditt spel och din egen statistik på den här enheten finns kvar. Går du med igen får du
-            ett nytt ID.
+            Ditt spel och din statistik på den här enheten finns kvar. Går du med igen får du ett
+            nytt ID.
           </p>
           {withdrawing && <p role="status">Raderar…</p>}
           {error !== undefined && errorMessage}
