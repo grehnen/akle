@@ -1,0 +1,337 @@
+/*
+ * A pool's columns stand on one baseline against a count axis. Every column has three rows: room
+ * above for the player's marker, the track its bar grows in, and its label under the X-axis.
+ */
+.pool-chart {
+  --headroom: 2.4rem;
+  --track: 8rem;
+  --label-row: 1.35rem;
+  /* How far the player's marker floats above the track, its pointer reaching down from it. */
+  --reach: 0.45rem;
+  --column-bar: #3a4d60;
+  --column-hint-fill: var(--hint-fill, color-mix(in srgb, var(--text) 14%, var(--surface)));
+  --motion: 420ms cubic-bezier(0.25, 0.8, 0.25, 1);
+
+  width: 100%;
+}
+
+.pool-chart-plot {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  transition: opacity 150ms ease;
+}
+
+/* While the next trip's pool loads the last one stays, dimmed only if the wait is noticeable. */
+.pool-chart[aria-busy="true"] .pool-chart-plot {
+  opacity: 0.5;
+  transition: opacity 200ms ease 150ms;
+}
+
+.pool-chart-y {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--headroom);
+  font-size: 0.65rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+/* Sizes the axis to its widest tick, which the ticks themselves can't, being placed absolutely. */
+.pool-chart-y-sizer {
+  height: 0;
+  padding-right: 0.55rem;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.pool-chart-y-track {
+  position: relative;
+  height: var(--track);
+  border-right: 1px solid var(--rule);
+}
+
+.pool-chart-tick {
+  position: absolute;
+  right: 0.4rem;
+  bottom: calc(var(--at) * 100%);
+  transform: translateY(50%);
+  line-height: 1;
+  white-space: nowrap;
+  transition: bottom var(--motion);
+}
+
+.pool-chart-tick::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -0.4rem;
+  width: 0.25rem;
+  height: 1px;
+  background: var(--rule);
+}
+
+.pool-chart-grid {
+  grid-area: 1 / 2;
+  padding-top: var(--headroom);
+}
+
+.pool-chart-grid-track {
+  position: relative;
+  height: var(--track);
+}
+
+.pool-chart-gridline {
+  position: absolute;
+  inset: auto 0 calc(var(--at) * 100%);
+  height: 1px;
+  background: color-mix(in srgb, var(--rule) 55%, transparent);
+  transition: bottom var(--motion);
+}
+
+.pool-chart-baseline {
+  background: color-mix(in srgb, var(--muted) 55%, var(--surface));
+}
+
+.pool-chart-columns {
+  grid-area: 1 / 2;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pool-column {
+  position: relative;
+  display: grid;
+  /* As wide as its share of the chart, even under a label wider than that (Perfekt). */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--headroom) var(--track) var(--label-row);
+}
+
+.pool-column.row-win {
+  --row-color: var(--row-win, #4ade80);
+}
+
+.pool-column.row-perfect {
+  --row-color: var(--row-perfect, var(--start));
+}
+
+.pool-column.row-loss {
+  --row-color: var(--row-loss, #f87171);
+}
+
+.pool-column[aria-current="true"] {
+  --column-bar: var(--row-color);
+}
+
+.pool-column-track {
+  grid-row: 2;
+  position: relative;
+}
+
+.pool-column-bar {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: min(1.1rem, 64%);
+  height: calc(var(--share) * 100%);
+  min-height: 2px;
+  transform: translateX(-50%);
+  overflow: hidden;
+  border-radius: 4px 4px 0 0;
+  background: var(--column-bar);
+  transition:
+    height var(--motion),
+    background-color var(--motion);
+}
+
+.pool-column[data-empty] .pool-column-bar {
+  min-height: 0;
+}
+
+/*
+ * Results with hints are the column's base, drawn like hint outlines on the map, set off from the
+ * rest by a gap in the surface colour.
+ */
+.pool-column-hinted {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--hinted) * 100%);
+  background: var(--column-hint-fill);
+  box-shadow: inset 0 0 0 1px var(--hint-outline);
+  transition: height var(--motion);
+}
+
+.pool-column[data-hints="some"] .pool-column-hinted {
+  border-top: 2px solid var(--surface);
+}
+
+.pool-column[data-hints="all"] .pool-column-hinted {
+  border-radius: inherit;
+}
+
+.pool-column[aria-current="true"] .pool-column-hinted {
+  box-shadow: inset 0 0 0 1px var(--row-color);
+}
+
+/* From the marker down to the top of the player's column, following it as it grows. */
+.pool-column-pointer {
+  position: absolute;
+  top: calc(-1 * var(--reach));
+  bottom: calc(var(--share) * 100% + 0.4rem);
+  left: 50%;
+  width: 1px;
+  background: var(--text);
+  transition: bottom var(--motion);
+}
+
+.pool-column-pointer::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 0.25rem solid transparent;
+  border-top-color: var(--text);
+  border-bottom: 0;
+}
+
+.pool-column-marker,
+.pool-column-tip {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.pool-column-marker {
+  bottom: calc(100% + var(--reach));
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--text);
+  color: var(--night);
+}
+
+.pool-column-marker strong {
+  font-weight: 700;
+}
+
+.pool-column-marker[data-edge="start"],
+.pool-column-tip[data-edge="start"] {
+  left: 0;
+  transform: none;
+}
+
+.pool-column-marker[data-edge="end"],
+.pool-column-tip[data-edge="end"] {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+/* The count and share on hover; screen readers get them, and the hint count, from the column. */
+.pool-column-tip {
+  bottom: calc(var(--share) * 100% + 0.35rem);
+  z-index: 3;
+  border: 1px solid var(--rule);
+  background: var(--night);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 100ms ease;
+}
+
+@media (hover: hover) {
+  .pool-column:hover .pool-column-tip {
+    opacity: 1;
+  }
+
+  .pool-column:hover .pool-column-bar {
+    filter: brightness(1.2);
+  }
+}
+
+.pool-column-label {
+  grid-row: 3;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 0.25rem;
+  font-size: 0.72rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* Perfekt is wider than its column: it ends under the column and reaches into the axis's room. */
+.pool-column-label[data-long] {
+  justify-content: flex-end;
+  font-size: 0.62rem;
+}
+
+.pool-column[aria-current="true"] .pool-column-label {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* One ifrån under the loss columns' 1, 2 and 3+, between two rules spanning them. */
+.pool-chart-groups {
+  grid-area: 2 / 2;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
+
+.pool-chart-groups span {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding-inline: 0.3rem;
+  font-size: 0.68rem;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.pool-chart-groups span::before,
+.pool-chart-groups span::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--rule);
+}
+
+.pool-chart-key {
+  margin: 0.5rem 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.pool-chart-key-swatch {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px 3px 0 0;
+  background: var(--column-hint-fill);
+  box-shadow: inset 0 0 0 1px var(--hint-outline);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pool-chart *,
+  .pool-chart-plot {
+    transition: none;
+  }
+}

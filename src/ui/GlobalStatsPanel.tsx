@@ -1,22 +1,17 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import type { DailyOutcome, DailyPool } from "../api/contract";
-import { isLoss } from "../api/dailyOutcome";
-import { loadDailyPool } from "../globalStats/apiClient";
 import { dailyResultKey } from "../globalStats/dailyResults";
-import { MIN_PLAYERS_FOR_PERCENTILE, poolPercentile } from "../globalStats/percentile";
+import { poolPercentile } from "../globalStats/percentile";
+import { poolCacheFor } from "../globalStats/poolCache";
 import { sendStatus } from "../globalStats/sentMarker";
 import type { History } from "../progress/history";
 import { percent, rowLabel, type TripDistances } from "../progress/stats";
-import { DistributionChart } from "./DistributionChart";
 import { type Figure, FigureList } from "./StatsPanel";
 import { JoinCard } from "./JoinCard";
-import {
-  type JoinedTabState,
-  OWN_RESULT_NOTES,
-  type OwnResultNote,
-  useJoinedLoad,
-} from "./joinedTab";
+import { OWN_RESULT_NOTES, type OwnResultNote } from "./joinedTab";
+import { PoolChart } from "./PoolChart";
 import { TripStepper } from "./TripStepper";
+import { type PoolState, useDailyPool } from "./useDailyPool";
 import type { GlobalStatsSession } from "./useGlobalStatsSession";
 import "./GlobalStatsPanel.css";
 
@@ -31,8 +26,9 @@ type GlobalStatsPanelProps = {
 
 /**
  * The Global statistik tab: a ‹ Resa #n › stepper over the _Gå med_ card until the player joins,
- * then the shown trip's pool, loaded each time the tab opens or steps (pools are never kept for
- * offline viewing).
+ * then the shown trip's pool. Pools are kept in memory for the page session only, never for
+ * offline viewing: a pool loaded in the last minute shows without asking again, and stepping
+ * keeps the last pool on screen until the next one is in.
  */
 export function GlobalStatsPanel({
   tripNumber: today,
@@ -42,23 +38,29 @@ export function GlobalStatsPanel({
 }: GlobalStatsPanelProps) {
   const { playerId, fetch, sending, earlierResults, onJoin, onRetry } = session;
   const [tripNumber, setTripNumber] = useState(today);
-  const entry = history[tripNumber];
-  const status = entry && sendStatus(entry);
+  const status = history[tripNumber] && sendStatus(history[tripNumber]);
   const [attempt, setAttempt] = useState(0);
   // The pool loads again once the trip's own result is answered, here or by a sweep.
-  const load = useCallback(
-    () => loadDailyPool(fetch, playerId, tripNumber),
-    [fetch, playerId, tripNumber],
-  );
-  const state = useJoinedLoad(load, { playerId, sending, reload: `${status}:${attempt}` });
-  const you = entry && rowLabel(entry, distances[tripNumber]);
+  const state = useDailyPool({
+    cache: poolCacheFor(fetch),
+    tripNumber,
+    today,
+    playerId,
+    sending,
+    reload: `${status}:${attempt}`,
+  });
+  // While the next trip loads the last trip's pool stays, with the last trip's _Du_.
+  const poolTrip = state.kind === "loaded" ? state.tripNumber : tripNumber;
+  const entry = history[poolTrip];
+  const poolStatus = entry && sendStatus(entry);
+  const you = entry && rowLabel(entry, distances[poolTrip]);
   return (
     <section className="global-stats" aria-label="Global statistik">
       <TripStepper tripNumber={tripNumber} today={today} onStep={setTripNumber} />
       <PoolTab
         state={state}
         you={you}
-        ownResult={status === "counted" ? undefined : status}
+        ownResult={poolStatus === "counted" ? undefined : poolStatus}
         earlierResults={earlierResults}
         onJoin={onJoin}
         onRetry={() => {
@@ -83,7 +85,7 @@ export function PoolTab({
   onRetry,
 }: {
   /** What the tab shows for the trip it's on. */
-  state: JoinedTabState<DailyPool>;
+  state: PoolState;
   /** The player's own row, from the device's history; none if they didn't play the trip. */
   you: DailyOutcome | undefined;
   /** Set when the player's own result isn't counted (yet): the pool shows without _Du_. */
@@ -109,7 +111,11 @@ export function PoolTab({
     case "loaded":
       return (
         <>
-          <DailyPoolView pool={state.loaded} you={ownResult ? undefined : you} />
+          <DailyPoolView
+            pool={state.pool}
+            you={ownResult ? undefined : you}
+            updating={state.updating}
+          />
           {ownResult && <p className="global-stats-note">{OWN_RESULT_NOTES[ownResult]}</p>}
         </>
       );
@@ -117,35 +123,35 @@ export function PoolTab({
 }
 
 /**
- * Spelare, Vinst % and topp X %, over the pool's distribution with _Du_ on the player's row. In a
- * pool too small to rank, a note says when topp X % will show; a loss never gets one.
+ * Spelare and Vinst % over the pool's columns, _Du_ pointing at the player's own column with
+ * their topp X % once the pool is big enough to rank; a loss never gets one.
  */
-export function DailyPoolView({ pool, you }: { pool: DailyPool; you: DailyOutcome | undefined }) {
+export function DailyPoolView({
+  pool,
+  you,
+  updating = false,
+}: {
+  pool: DailyPool;
+  you: DailyOutcome | undefined;
+  /** The next trip's pool is loading: this one stays, dimmed, so the columns can move to it. */
+  updating?: boolean;
+}) {
   const percentile = you && poolPercentile(pool, you);
   const figures: Figure[] = [
     ["Spelare", pool.players.toLocaleString("sv-SE")],
     ["Vinst %", percent(pool.wins, pool.players)],
   ];
-  if (percentile !== undefined) figures.push(["Du", `topp ${percentile} %`]);
   return (
     <div className="stats">
       <FigureList className="stats-figures pool-figures" figures={figures} />
-      <DistributionChart
+      <PoolChart
+        pool={pool}
+        current={you}
         label="Alla spelares fördelning"
         marker="Du"
-        rows={pool.rows.map((row) => ({
-          label: row.outcome,
-          count: row.results,
-          withHints: row.withHints,
-          value: `${percent(row.results, pool.players)} %`,
-          current: row.outcome === you,
-        }))}
+        markerNote={percentile === undefined ? undefined : `topp ${percentile} %`}
+        updating={updating}
       />
-      {pool.players < MIN_PLAYERS_FOR_PERCENTILE && you !== undefined && !isLoss(you) && (
-        <p className="global-stats-note">
-          topp X % visas när minst {MIN_PLAYERS_FOR_PERCENTILE} har spelat
-        </p>
-      )}
     </div>
   );
 }

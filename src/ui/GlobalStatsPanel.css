@@ -6,13 +6,9 @@
   gap: 0.9rem;
 }
 
-/* The pool is laid out like the personal Statistik tab, whose chart and figures it shares. */
+/* The pool's figures are set like Min statistik's, over a column chart of its own. */
 .pool-figures {
   grid-template-columns: repeat(3, 1fr);
-}
-
-.pool-figures div:nth-child(3) dd {
-  color: var(--start);
 }
 
 .global-stats-note {

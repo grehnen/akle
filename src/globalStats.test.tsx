@@ -3,7 +3,7 @@ import { JSDOM } from "jsdom";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { App } from "./App";
-import type { DailyTripItem } from "./api/contract";
+import { type DailyPool, type DailyTripItem, PLAYER_ID_HEADER } from "./api/contract";
 import { type DailyTripLoad, loadDailyTrip } from "./daily/loadDailyTrip";
 import type { ApiFetch } from "./globalStats/apiClient";
 import { globalStatsOver } from "./globalStats/globalStats";
@@ -11,6 +11,7 @@ import { saveGame } from "./progress/savedGame";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
 import { api, DEC_20, testSource } from "./server/testApi";
 import { DailyTripView } from "./ui/DailyTripView";
+import { DailyPoolView } from "./ui/GlobalStatsPanel";
 import { PacingContext } from "./ui/pacing";
 
 const dom = new JSDOM('<!doctype html><html lang="sv"><body></body></html>', {
@@ -164,9 +165,17 @@ const figures = (panel: HTMLElement) =>
     ]),
   );
 
-const markedRow = (panel: HTMLElement) =>
-  panel.querySelector('[aria-label="Alla spelares fördelning"] li[aria-current="true"]')
-    ?.textContent;
+/** What a screen reader hears for the column marked as the player's own. */
+const markedColumn = (panel: HTMLElement) =>
+  panel.querySelector(
+    '[aria-label="Alla spelares fördelning"] li[aria-current="true"] .visually-hidden',
+  )?.textContent;
+
+/** What a screen reader hears for each of the chart's columns. */
+const spokenColumns = (panel: HTMLElement) =>
+  [...panel.querySelectorAll('[aria-label="Alla spelares fördelning"] li .visually-hidden')].map(
+    (column) => column.textContent,
+  );
 
 /** Records every write to a storage, to tell that nothing was written. */
 function recordingStorage(): { storage: KeyValueStorage; writes: string[] } {
@@ -209,7 +218,7 @@ describe("Global statistik", () => {
     const container = await mount({ storage, fetch: serverFetch(server) });
     await play(container, "B", "C", "D", "E");
     const tabs = [...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
-    expect(tabs).toEqual(["Min rutt", "Kortaste rutt", "Statistik", "Global statistik"]);
+    expect(tabs).toEqual(["Global statistik", "Min rutt", "Kortaste rutt", "Min statistik"]);
 
     await click(buttonNamed(container, "Global statistik"));
     expect(storage.getItem(PLAYER_KEY)).toBeNull();
@@ -217,8 +226,8 @@ describe("Global statistik", () => {
 
     expect(JSON.parse(storage.getItem(PLAYER_KEY) ?? "null")).toMatch(UUID);
     const panel = globalPanel(container) as HTMLElement;
-    expect(figures(panel)).toEqual({ Spelare: "10", "Vinst %": "90", Du: "topp 30 %" });
-    expect(markedRow(panel)).toBe("Perfekt30 %Du");
+    expect(figures(panel)).toEqual({ Spelare: "10", "Vinst %": "90" });
+    expect(markedColumn(panel)).toBe("Perfekt: 3 spelare, 30 %, Du, topp 30 %");
   });
 
   test("a joined player's live finish is sent at once, without opening the tab", async () => {
@@ -289,7 +298,7 @@ describe("Global statistik", () => {
     );
   });
 
-  test("under 10 players: the pool with Du but a note in place of topp X %", async () => {
+  test("under 10 players: the pool with Du but no topp X %, and no note about it", async () => {
     const server = api();
     await seedPool(server, [[0], [1]]);
     const container = await mount({ fetch: serverFetch(server) });
@@ -299,8 +308,8 @@ describe("Global statistik", () => {
 
     const panel = globalPanel(container) as HTMLElement;
     expect(figures(panel)).toEqual({ Spelare: "3", "Vinst %": "100" });
-    expect(markedRow(panel)).toBe("+167 %Du");
-    expect(panel.textContent).toContain("topp X % visas när minst 10 har spelat");
+    expect(markedColumn(panel)).toBe("+1: 2 spelare, 67 %, Du");
+    expect(panel.textContent).not.toContain("topp");
   });
 
   test("a loss has no topp X %", async () => {
@@ -315,7 +324,7 @@ describe("Global statistik", () => {
 
     const panel = globalPanel(container) as HTMLElement;
     expect(figures(panel)).toEqual({ Spelare: "10", "Vinst %": "90" });
-    expect(markedRow(panel)).toBe("3+ ifrån10 %Du");
+    expect(markedColumn(panel)).toBe("3+ ifrån: 1 spelare, 10 %, Du");
     expect(panel.textContent).not.toContain("topp");
   });
 
@@ -324,7 +333,7 @@ describe("Global statistik", () => {
     await play(container, "B", "C", "D", "E");
 
     const tabs = [...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
-    expect(tabs).toEqual(["Min rutt", "Kortaste rutt", "Statistik"]);
+    expect(tabs).toEqual(["Min rutt", "Kortaste rutt", "Min statistik"]);
     expect(container.textContent).not.toContain("Gå med");
   });
 });
@@ -334,10 +343,14 @@ describe("the ‹ Resa #n › stepper", () => {
   const yesterday = tripNumber - 1;
 
   /** A joined player who has finished today's trip, with the Global statistik tab open. */
-  async function openTab(server: ReturnType<typeof api>, storage = memoryStorage()) {
+  async function openTab(
+    server: ReturnType<typeof api>,
+    storage = memoryStorage(),
+    wrapFetch: (fetch: ApiFetch) => ApiFetch = (fetch) => fetch,
+  ) {
     saveGame(storage, { trip: daily.trip, guesses: ["B", "C", "D", "E"] });
     storage.setItem(PLAYER_KEY, JSON.stringify(PLAYER_ID));
-    const container = await mount({ storage, fetch: serverFetch(server) });
+    const container = await mount({ storage, fetch: wrapFetch(serverFetch(server)) });
     await click(buttonNamed(container, "Global statistik"));
     return container;
   }
@@ -378,8 +391,8 @@ describe("the ‹ Resa #n › stepper", () => {
 
     expect(shownTrip(container)).toBe(`Resa #${yesterday}`);
     const panel = globalPanel(container) as HTMLElement;
-    expect(figures(panel)).toEqual({ Spelare: "10", "Vinst %": "100", Du: "topp 80 %" });
-    expect(markedRow(panel)).toBe("+170 %Du");
+    expect(figures(panel)).toEqual({ Spelare: "10", "Vinst %": "100" });
+    expect(markedColumn(panel)).toBe("+1: 7 spelare, 70 %, Du, topp 80 %");
     expect(panel.textContent).not.toContain("Du spelade inte");
   });
 
@@ -392,7 +405,7 @@ describe("the ‹ Resa #n › stepper", () => {
 
     const panel = globalPanel(container) as HTMLElement;
     expect(figures(panel)).toEqual({ Spelare: "3", "Vinst %": "100" });
-    expect(markedRow(panel)).toBeUndefined();
+    expect(markedColumn(panel)).toBeUndefined();
     expect(panel.textContent).toContain("Du spelade inte den här resan");
     expect(panel.textContent).not.toContain("topp X % visas");
   });
@@ -423,6 +436,160 @@ describe("the ‹ Resa #n › stepper", () => {
 
     expect(shownTrip(container)).toBe(`Resa #${yesterday}`);
     expect(buttonNamed(container, "Gå med")).toBeDefined();
+  });
+
+  /** Every pool request, by trip, and whether it carried the player ID. */
+  function recordingPools(requests: Array<{ trip: number; withPlayerId: boolean }>) {
+    return (fetch: ApiFetch): ApiFetch =>
+      (path, init) => {
+        const trip = /^\/api\/daily\/(\d+)$/.exec(path)?.[1];
+        if (trip) {
+          const withPlayerId = new Headers(init?.headers).has(PLAYER_ID_HEADER);
+          requests.push({ trip: Number(trip), withPlayerId });
+        }
+        return fetch(path, init);
+      };
+  }
+
+  test("the shown pool loads the trip before it and five back without the player ID", async () => {
+    const requests: Array<{ trip: number; withPlayerId: boolean }> = [];
+    await openTab(api(), memoryStorage(), recordingPools(requests));
+
+    expect(requests).toEqual([
+      { trip: tripNumber, withPlayerId: true },
+      ...[1, 2, 3, 4, 5].map((back) => ({ trip: tripNumber - back, withPlayerId: false })),
+    ]);
+  });
+
+  test("stepping back and forth shows loaded pools without asking again", async () => {
+    const server = api();
+    await seedPool(server, [[0], [1], [1]], yesterday);
+    const requests: Array<{ trip: number; withPlayerId: boolean }> = [];
+    const container = await openTab(server, memoryStorage(), recordingPools(requests));
+    const loadedOnOpen = requests.length;
+
+    await act(async () => stepButton(container, "Föregående resa").click());
+
+    // Shown at once, before any request could be answered.
+    expect(container.textContent).not.toContain("Laddar global statistik");
+    expect(figures(globalPanel(container) as HTMLElement)).toEqual({
+      Spelare: "3",
+      "Vinst %": "100",
+    });
+    await settle();
+    await click(stepButton(container, "Nästa resa"));
+    // Only the trip six back was new: the one after yesterday is today, already loaded.
+    expect(requests.slice(loadedOnOpen)).toEqual([{ trip: tripNumber - 6, withPlayerId: false }]);
+  });
+
+  test("while the next pool loads, the last one stays on screen and the chart stays mounted", async () => {
+    const server = api();
+    await seedPool(server, [[0], [1]]);
+    await seedPool(server, [[0], [1], [1], [1]], yesterday);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Yesterday's pool, loaded ahead as soon as today's shows, is answered only on release.
+    const holdingYesterday =
+      (fetch: ApiFetch): ApiFetch =>
+      async (path, init) => {
+        if (path === `/api/daily/${yesterday}`) await held;
+        return fetch(path, init);
+      };
+    const container = await openTab(server, memoryStorage(), holdingYesterday);
+    const chart = container.querySelector('[aria-label="Alla spelares fördelning"]');
+
+    await click(stepButton(container, "Föregående resa"));
+
+    const panel = globalPanel(container) as HTMLElement;
+    expect(shownTrip(container)).toBe(`Resa #${yesterday}`);
+    expect(panel.textContent).not.toContain("Laddar global statistik");
+    expect(panel.querySelector(".pool-chart")?.getAttribute("aria-busy")).toBe("true");
+    expect(figures(panel)).toEqual({ Spelare: "2", "Vinst %": "100" });
+    // Today's pool keeps today's own-result note, never yesterday's.
+    expect(panel.textContent).toContain("Ditt resultat skickas när du är uppkopplad igen");
+    expect(panel.textContent).not.toContain("Du spelade inte den här resan");
+
+    release();
+    await settle();
+
+    expect(figures(panel)).toEqual({ Spelare: "4", "Vinst %": "100" });
+    expect(panel.querySelector(".pool-chart")?.hasAttribute("aria-busy")).toBe(false);
+    expect(panel.textContent).toContain("Du spelade inte den här resan");
+    expect(panel.querySelector('[aria-label="Alla spelares fördelning"]')).toBe(chart);
+  });
+});
+
+describe("the pool's chart", () => {
+  const pool: DailyPool = {
+    players: 20,
+    wins: 17,
+    rows: [
+      { outcome: "Perfekt", results: 2, withHints: 0 },
+      { outcome: "+0", results: 5, withHints: 1 },
+      { outcome: "+1", results: 7, withHints: 7 },
+      { outcome: "+2", results: 3, withHints: 0 },
+      ...(["+3", "+4", "+5", "+6", "+7", "+8"] as const).map((outcome) => ({
+        outcome,
+        results: 0,
+        withHints: 0,
+      })),
+      { outcome: "1 ifrån", results: 2, withHints: 0 },
+      { outcome: "2 ifrån", results: 0, withHints: 0 },
+      { outcome: "3+ ifrån", results: 1, withHints: 1 },
+    ],
+  };
+
+  async function render(you: DailyPool["rows"][number]["outcome"] | undefined) {
+    const container = document.createElement("div");
+    document.body.append(container);
+    mounted = createRoot(container);
+    await act(async () => mounted?.render(<DailyPoolView pool={pool} you={you} />));
+    return container;
+  }
+
+  test("reads out every outcome's players, share and hinted results, and marks Du", async () => {
+    const container = await render("+0");
+
+    expect(spokenColumns(container)).toEqual([
+      "Perfekt: 2 spelare, 10 %",
+      "+0: 5 spelare, 25 %, varav 1 med ledtrådar, Du, topp 35 %",
+      "+1: 7 spelare, 35 %, varav 7 med ledtrådar",
+      "+2: 3 spelare, 15 %",
+      "+3: 0 spelare, 0 %",
+      "+4: 0 spelare, 0 %",
+      "+5: 0 spelare, 0 %",
+      "+6: 0 spelare, 0 %",
+      "+7: 0 spelare, 0 %",
+      "+8: 0 spelare, 0 %",
+      "1 ifrån: 2 spelare, 10 %",
+      "2 ifrån: 0 spelare, 0 %",
+      "3+ ifrån: 1 spelare, 5 %, varav 1 med ledtrådar",
+    ]);
+    expect(markedColumn(container)).toBe(spokenColumns(container)[1]);
+  });
+
+  test("labels the columns Perfekt, +0 … +8 and 1, 2, 3+ under one ifrån", async () => {
+    const container = await render(undefined);
+
+    const labels = [...container.querySelectorAll(".pool-column-label")].map(
+      (label) => label.textContent,
+    );
+    expect(labels).toEqual([
+      "Perfekt",
+      ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((extra) => `+${extra}`),
+      "1",
+      "2",
+      "3+",
+    ]);
+    expect(container.querySelector(".pool-chart-groups")?.textContent).toBe("ifrån");
+    const ticks = [...container.querySelectorAll(".pool-chart-tick")].map(
+      (tick) => tick.textContent,
+    );
+    expect(ticks).toEqual(["0", "5", "10"]);
+    expect(container.textContent).toContain("Med ledtrådar");
+    expect(markedColumn(container)).toBeUndefined();
   });
 });
 

@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import type { ApiReply } from "../globalStats/apiClient";
 
 /**
- * What a global stats tab (Global statistik, a Topplista) shows: the _Gå med_ card until the
- * player joins, then what it loads, or that it can't be shown.
+ * What a Topplista tab shows: the _Gå med_ card until the player joins, then what it loads, or
+ * that it can't be shown. Global statistik keeps a pool on screen between trips: see `PoolState`.
  */
 export type JoinedTabState<Loaded> =
   | { kind: "not-joined" }

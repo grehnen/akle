@@ -204,9 +204,11 @@ function globalPanel(container: HTMLElement): HTMLElement {
   return panel;
 }
 
+/** What a screen reader hears for the pool's column marked as the player's own. */
 const markedRow = (panel: HTMLElement) =>
-  panel.querySelector('[aria-label="Alla spelares fördelning"] li[aria-current="true"]')
-    ?.textContent;
+  panel.querySelector(
+    '[aria-label="Alla spelares fördelning"] li[aria-current="true"] .visually-hidden',
+  )?.textContent;
 
 const poolShown = (panel: HTMLElement) =>
   panel.querySelector('[aria-label="Alla spelares fördelning"]') !== null;
@@ -279,7 +281,7 @@ describe("the ‹ Resa #n › stepper", () => {
     const container = await mountDaily(storage, stubFetch(server).fetch);
     await play(container, PERFECT);
     await openGlobalTab(container);
-    expect(markedRow(globalPanel(container))).toBe("Perfekt100 %Du");
+    expect(markedRow(globalPanel(container))).toBe("Perfekt: 1 spelare, 100 %, Du");
 
     await click(stepButtonNamed(container, "Föregående resa"));
     expect(markedRow(globalPanel(container))).toBeUndefined();
@@ -287,7 +289,7 @@ describe("the ‹ Resa #n › stepper", () => {
 
     // Unsent until today's send was answered, and backfilled right after it.
     await click(stepButtonNamed(container, "Föregående resa"));
-    expect(markedRow(globalPanel(container))).toBe("Perfekt100 %Du");
+    expect(markedRow(globalPanel(container))).toBe("Perfekt: 1 spelare, 100 %, Du");
   });
 });
 
@@ -318,7 +320,7 @@ describe("sweeps", () => {
     await act(async () => window.dispatchEvent(new dom.window.Event("online")));
     await settle();
 
-    expect(markedRow(globalPanel(container))).toBe("Perfekt100 %Du");
+    expect(markedRow(globalPanel(container))).toBe("Perfekt: 1 spelare, 100 %, Du");
     expect(globalPanel(container).textContent).not.toContain("Ditt resultat skickas");
   });
 });
@@ -447,7 +449,7 @@ describe("live finish and Försök igen", () => {
     await click(buttonNamed(panel, "Försök igen"));
 
     expect(stub.sends.length).toBe(2);
-    expect(markedRow(globalPanel(container))).toBe("Perfekt100 %Du");
+    expect(markedRow(globalPanel(container))).toBe("Perfekt: 1 spelare, 100 %, Du");
   });
 
   test("Försök igen waits out an unexpired Retry-After", async () => {
@@ -554,7 +556,7 @@ describe("two open tabs", () => {
     );
     await settle();
 
-    expect(markedRow(globalPanel(first))).toBe("Perfekt100 %Du");
+    expect(markedRow(globalPanel(first))).toBe("Perfekt: 1 spelare, 100 %, Du");
   });
 });
 
@@ -575,12 +577,12 @@ describe("backfill", () => {
 
     await click(buttonNamed(panel, "Gå med"));
 
-    expect(markedRow(globalPanel(container))).toBe("Perfekt100 %Du");
+    expect(markedRow(globalPanel(container))).toBe("Perfekt: 1 spelare, 100 %, Du");
     expect(await poolPlayers(server, tripNumber - 1)).toBe(1);
     expect(await poolPlayers(server, tripNumber - 3)).toBe(1);
     expect(await poolPlayers(server, tripNumber - 10)).toBe(1);
     await click(stepButtonNamed(container, "Föregående resa"));
-    expect(markedRow(globalPanel(container))).toBe("+1100 %Du");
+    expect(markedRow(globalPanel(container))).toBe("+1: 1 spelare, 100 %, Du");
   });
 
   test("today's trip still in the game slot goes as a full game, older entries in the short form, newest first", async () => {
