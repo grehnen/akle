@@ -36,7 +36,7 @@ export function GlobalStatsPanel({
   distances,
   session,
 }: GlobalStatsPanelProps) {
-  const { playerId, fetch, sending, earlierResults, onJoin, onRetry } = session;
+  const { playerId, fetch, sending, onJoin, onRetry } = session;
   const [tripNumber, setTripNumber] = useState(today);
   const status = history[tripNumber] && sendStatus(history[tripNumber]);
   const [attempt, setAttempt] = useState(0);
@@ -61,7 +61,6 @@ export function GlobalStatsPanel({
         state={state}
         you={you}
         ownResult={poolStatus === "counted" ? undefined : poolStatus}
-        earlierResults={earlierResults}
         onJoin={onJoin}
         onRetry={() => {
           onRetry(dailyResultKey(tripNumber));
@@ -80,7 +79,6 @@ export function PoolTab({
   state,
   you,
   ownResult,
-  earlierResults,
   onJoin,
   onRetry,
 }: {
@@ -90,13 +88,12 @@ export function PoolTab({
   you: DailyOutcome | undefined;
   /** Set when the player's own result isn't counted (yet): the pool shows without _Du_. */
   ownResult?: OwnResultNote;
-  earlierResults?: number;
   onJoin: () => void;
   onRetry: () => void;
 }) {
   switch (state.kind) {
     case "not-joined":
-      return <JoinCard shows="Global statistik" earlierResults={earlierResults} onJoin={onJoin} />;
+      return <JoinCard shows="Global statistik" onJoin={onJoin} />;
     case "loading":
       return <p className="global-stats-note">Laddar global statistik…</p>;
     case "unavailable":

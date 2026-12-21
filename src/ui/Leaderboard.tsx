@@ -62,7 +62,7 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
   isDeviceResult,
   renderCells,
 }: LeaderboardPanelProps<Row>) {
-  const { fetch, playerId, sending, earlierResults, onJoin, onRetry } = session;
+  const { fetch, playerId, sending, onJoin, onRetry } = session;
   const [attempt, setAttempt] = useState(0);
   const [all, setAll] = useState(false);
   const [nicknameChanges, setNicknameChanges] = useState(0);
@@ -84,7 +84,6 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
         state={state}
         ownResult={ownResultNote(status, overCap)}
         firstResultCounted={own !== null && !isDeviceResult(own)}
-        earlierResults={earlierResults}
         onJoin={onJoin}
         onRetry={() => {
           onRetry();
@@ -121,7 +120,6 @@ type LeaderboardTabProps<Row extends LeaderboardRowBase> = {
   ownResult?: OwnResultNote;
   /** Set when the counted result isn't the one on the device: a note says the first counts. */
   firstResultCounted?: boolean;
-  earlierResults?: number;
   onJoin: () => void;
   onRetry: () => void;
   onShowAll: () => void;
@@ -140,7 +138,6 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
   state,
   ownResult,
   firstResultCounted = false,
-  earlierResults,
   onJoin,
   onRetry,
   onShowAll,
@@ -149,7 +146,7 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
 }: LeaderboardTabProps<Row>) {
   switch (state.kind) {
     case "not-joined":
-      return <JoinCard shows="Topplistan" earlierResults={earlierResults} onJoin={onJoin} />;
+      return <JoinCard shows="Topplistan" onJoin={onJoin} />;
     case "loading":
       return <p className="leaderboard-note">Laddar topplistan…</p>;
     case "unavailable":

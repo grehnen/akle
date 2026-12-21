@@ -11,13 +11,10 @@ import "./JoinCard.css";
  */
 export function JoinCard({
   shows,
-  earlierResults = 0,
   onJoin,
 }: {
   /** What joining shows, as the folded card names it: "Global statistik", "Topplistan". */
   shows: string;
-  /** Finished results on the device that joining sends too. */
-  earlierResults?: number;
   onJoin: () => void;
 }) {
   const [later, setLater] = useState(false);
@@ -36,10 +33,8 @@ export function JoinCard({
     <section className="join-card" aria-labelledby={headingId}>
       <h3 id={headingId}>Jämför dig med alla</h3>
       <p>
-        Gå med i Åkles globala statistik för att se hur andra spelade.{" "}
-        {earlierResults > 0
-          ? `Dina resultat, även dina ${earlierResults} tidigare, skickas pseudonymiserade till Åkles server.`
-          : "Dina resultat skickas pseudonymiserade till Åkles server."}{" "}
+        Gå med i Åkles globala statistik för att se hur andra spelade. Dina resultat skickas
+        pseudonymiserade till Åkles server.{" "}
         <AppLink href={PRIVACY_PATH}>Så hanteras din data</AppLink>
       </p>
       <div className="join-actions">

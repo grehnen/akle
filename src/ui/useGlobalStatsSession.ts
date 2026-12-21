@@ -11,8 +11,6 @@ export type GlobalStatsSession = {
   fetch: ApiFetch;
   /** The player's own result on its way to the server; the tab loads once it's answered. */
   sending: Promise<unknown> | undefined;
-  /** Unsent finished results besides the one on screen, which joining sends too. */
-  earlierResults: number;
   /** _Gå med_: joins, sends the result on screen first, and the sweep follows once it's answered. */
   onJoin: () => void;
   /** _Försök igen_: sends a result (the one on screen unless keyed) at once if it's still unsent. */
@@ -62,10 +60,6 @@ export function useGlobalStatsSession({
     playerId,
     fetch: globalStats.fetch,
     sending,
-    // Read only when a tab shows it, as finding unsent results reads the device's storage.
-    get earlierResults() {
-      return globalStats.sender.unsent().filter((result) => result.key !== ownKey).length;
-    },
     onJoin: () => {
       setPlayerId(joinGlobalStats(storage));
       const sentOwn = sendOwnOnJoin ? sendOwnOnJoin() : sendAtOnce();

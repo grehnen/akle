@@ -50,7 +50,9 @@ export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
       <PrivacySection title="Vad sparas och varför?">
         <p>
           När du går med skapar appen ett slumpmässigt spelar-ID på din enhet och skickar med det i
-          allt den hämtar från eller skickar till servern. Servern sparar:
+          allt den hämtar från eller skickar till servern. Den skickar då också resultaten av allt
+          du redan har spelat klart på enheten: dagliga resor och sparade fria resor och resplaner.
+          Servern sparar:
         </p>
         <ul>
           <li>en hash av ditt spelar-ID, aldrig själva ID:t</li>
@@ -71,8 +73,8 @@ export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
         <p>
           Uppgifterna används bara till global statistik och topplistor, och bara med ditt samtycke
           (artikel 6.1 a i dataskyddsförordningen). När du väljer <em>Gå med</em> samtycker du till
-          att dina resultat skickas, även de du redan har spelat. Sparar du ett smeknamn samtycker
-          du dessutom till att visas med det på topplistorna.
+          att dina resultat skickas. Sparar du ett smeknamn samtycker du dessutom till att visas med
+          det på topplistorna.
         </p>
       </PrivacySection>
 
