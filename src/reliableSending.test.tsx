@@ -534,6 +534,28 @@ describe("two open tabs", () => {
     expect(stub.sends.length).toBe(1);
     expect(await poolPlayers(server)).toBe(1);
   });
+
+  test("a tab reloads by itself once another tab's sweep gets its result answered", async () => {
+    const server = api();
+    const stub = stubFetch(server, "network-error");
+    const storage = joined();
+    const locks = fakeLocks();
+    const first = await mountApp(storage, stub.fetch, { locks });
+    await play(first, PERFECT);
+    await openGlobalTab(first);
+    expect(globalPanel(first).textContent).toContain("Ditt resultat skickas");
+
+    stub.sending = "server";
+    await mountApp(storage, stub.fetch, { locks, at: () => new Date(DEC_20 + 2 * MINUTE) });
+    expect(await poolPlayers(server)).toBe(1);
+    // The browser tells every other tab of the same origin what changed in its storage.
+    await act(async () =>
+      window.dispatchEvent(new dom.window.StorageEvent("storage", { key: "akle:history" })),
+    );
+    await settle();
+
+    expect(markedRow(globalPanel(first))).toBe("Perfekt100 %Du");
+  });
 });
 
 describe("backfill", () => {

@@ -27,11 +27,14 @@ export type ResultSource = (storage: KeyValueStorage) => UnsentResult[];
 /** What starts a sweep; only `online` may cut short a wait after a network error. */
 export type SweepTrigger = "load" | "online" | "join" | "after-send";
 
-/** `navigator.locks`, or a stand-in: lets one tab at a time sweep. */
+/**
+ * `navigator.locks`, or a stand-in: lets one tab at a time sweep. A sweep asks `ifAvailable`
+ * (and gets `null` while another tab holds it); erasure waits its turn.
+ */
 export type SweepLocks = {
   request<T>(
     name: string,
-    options: { ifAvailable: true },
+    options: { ifAvailable?: boolean },
     callback: (lock: unknown) => Promise<T>,
   ): Promise<T>;
 };
@@ -49,12 +52,15 @@ export type ResultSender = {
   sendNow(results: UnsentResult[]): Promise<void>;
   /** The unsent results on the device, in send order. */
   unsent(): UnsentResult[];
-  /** Called whenever this tab records an answer or a failure. */
+  /**
+   * Called whenever this tab records an answer or a failure, and whenever another tab changes
+   * the device's storage (its answers, joining, leaving), so open views read it afresh.
+   */
   subscribe(listener: () => void): () => void;
   /**
-   * Runs `task` while this tab sends nothing: first waits for the request in flight, if any, and
-   * starts no new one until `task` settles. Leaving global statistik erases under it, so no
-   * result arrives after the erasure.
+   * Runs `task` while no tab sweeps and this tab sends nothing: waits for this tab's request in
+   * flight and for the sweep lock, and starts no new request until `task` settles. Leaving global
+   * statistik erases under it, so no swept result arrives after the erasure.
    */
   whileStopped<T>(task: () => Promise<T>): Promise<T>;
 };
@@ -82,6 +88,7 @@ export function createResultSender({
   clock = Date.now,
   locks = globalThis.navigator?.locks as SweepLocks | undefined,
   beforeSweep,
+  otherTabs = globalThis.window,
 }: {
   storage: KeyValueStorage;
   fetch: ApiFetch;
@@ -93,6 +100,8 @@ export function createResultSender({
    * finished; a failure here doesn't stop the sweep.
    */
   beforeSweep?: () => Promise<void>;
+  /** Where the browser tells of other tabs' storage changes: the window's `storage` events. */
+  otherTabs?: Pick<Window, "addEventListener" | "removeEventListener">;
 }): ResultSender {
   const listeners = new Set<() => void>();
   let sweepingHere = false;
@@ -193,13 +202,20 @@ export function createResultSender({
     unsent,
     subscribe(listener) {
       listeners.add(listener);
-      return () => listeners.delete(listener);
+      const onStorage = () => listener();
+      otherTabs?.addEventListener("storage", onStorage);
+      return () => {
+        listeners.delete(listener);
+        otherTabs?.removeEventListener("storage", onStorage);
+      };
     },
     async whileStopped(task) {
       stops++;
       try {
         await inFlight;
-        return await task();
+        // Another tab's live send (_Försök igen_, a finish) runs without the lock and can still
+        // land after `task`; its next request reads the player ID afresh and finds it gone.
+        return await (locks ? locks.request(SWEEP_LOCK, {}, task) : task());
       } finally {
         stops--;
       }

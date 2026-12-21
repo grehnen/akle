@@ -10,6 +10,7 @@ import { freePlayRules } from "./freePlay/modeRules";
 import { saveItinerary, updateItinerarySendState } from "./freePlay/itinerarySaves";
 import { saveTrip, updateTripSendState } from "./freePlay/tripSaves";
 import type { ApiFetch } from "./globalStats/apiClient";
+import type { SweepLocks } from "./globalStats/resultSender";
 import { joinGlobalStats } from "./globalStats/playerId";
 import { answered, type SendState } from "./globalStats/sentMarker";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
@@ -104,7 +105,11 @@ type Saved = { name: string; contents: string };
 async function mountApp(
   storage: KeyValueStorage,
   fetch: ApiFetch,
-  { path = "/integritet", saved = [] as Saved[] } = {},
+  {
+    path = "/integritet",
+    saved = [] as Saved[],
+    locks,
+  }: { path?: string; saved?: Saved[]; locks?: SweepLocks } = {},
 ) {
   const container = document.createElement("div");
   document.body.append(container);
@@ -122,6 +127,7 @@ async function mountApp(
         apiFetch={fetch}
         globalStatsOpen
         saveFile={(name, contents) => saved.push({ name, contents })}
+        sweepLocks={locks}
         pacing={{ winLingerMs: 0, lossLingerMs: 0, tickMs: 5 }}
       />,
     ),
@@ -380,6 +386,48 @@ describe("Lämna global statistik", () => {
     expect(stub.sends).toEqual([]);
   });
 
+  test("waits for another tab's sweep in flight before deleting", async () => {
+    const server = api();
+    const stub = serverFetch(server);
+    let release = () => {};
+    stub.gate = new Promise((resolve) => (release = resolve));
+    const storage = joined();
+    savedTrip(storage, THERE);
+    const locks = fakeLocks();
+    await mountApp(storage, stub.fetch, { path: "/", locks });
+    const privacyTab = await mountApp(storage, stub.fetch, { locks });
+    expect(stub.sends).toHaveLength(1);
+
+    await leave(privacyTab);
+    expect(stub.calls).not.toContain("DELETE /api/player");
+
+    release();
+    await settle();
+
+    const order = stub.calls.filter((call) => !call.startsWith("GET"));
+    expect(order).toEqual([
+      "POST /api/results",
+      "answered POST /api/results",
+      "DELETE /api/player",
+      "answered DELETE /api/player",
+    ]);
+    expect((await exported(server)).tripResults).toEqual([]);
+  });
+
+  test("another tab on the notice shows the player gone once they leave", async () => {
+    const server = api();
+    const stub = serverFetch(server);
+    const storage = joined();
+    const otherTab = await mountApp(storage, stub.fetch);
+    await leave(await mountApp(storage, stub.fetch));
+    // The browser tells every other tab of the same origin what changed in its storage.
+    await act(async () =>
+      window.dispatchEvent(new dom.window.StorageEvent("storage", { key: PLAYER_KEY })),
+    );
+
+    expect(yourData(otherTab).textContent).toContain("Du har inte gått med");
+  });
+
   test.each([500, "network-error"] as const)(
     "a failed erasure (%p) keeps the player joined with the same ID and says so",
     async (failure) => {
@@ -405,3 +453,21 @@ describe("Lämna global statistik", () => {
 
 /** Whether the section still shows a joined player's actions. */
 const storageHasPlayer = (container: HTMLElement) => hasButton(yourData(container), "Visa");
+
+/** `navigator.locks` as the tabs of one browser share it: queued, or `ifAvailable`. */
+function fakeLocks(): SweepLocks {
+  const queues = new Map<string, Promise<unknown>>();
+  return {
+    async request(name, options, callback) {
+      const held = queues.get(name);
+      if (held && options.ifAvailable) return callback(null);
+      const run = (held ?? Promise.resolve()).catch(() => {}).then(() => callback({ name }));
+      queues.set(name, run);
+      try {
+        return await run;
+      } finally {
+        if (queues.get(name) === run) queues.delete(name);
+      }
+    },
+  };
+}
