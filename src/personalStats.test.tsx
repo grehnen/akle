@@ -73,7 +73,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-async function openHeaderStats(history: object): Promise<HTMLElement> {
+async function mountApp(history: object, appSource = source): Promise<HTMLElement> {
   const storage = memoryStorage();
   storage.setItem("akle:history", JSON.stringify(history));
   const container = document.createElement("div");
@@ -82,7 +82,7 @@ async function openHeaderStats(history: object): Promise<HTMLElement> {
   await act(async () =>
     mounted?.render(
       <App
-        source={source}
+        source={appSource}
         now={() => new Date(2026, 10, 3, 12, 0)}
         storage={storage}
         sessionStorage={memoryStorage()}
@@ -92,6 +92,11 @@ async function openHeaderStats(history: object): Promise<HTMLElement> {
     ),
   );
   await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  return container;
+}
+
+async function openHeaderStats(history: object, appSource = source): Promise<HTMLElement> {
+  const container = await mountApp(history, appSource);
   const open = container.querySelector<HTMLButtonElement>('[aria-label="Visa statistik"]');
   await act(async () => open?.click());
   const dialog = container.querySelector<HTMLElement>("dialog[open]");
@@ -105,6 +110,28 @@ const rowText = (dialog: HTMLElement, label: string) =>
     .find((text) => text.startsWith(label));
 
 describe("the header's Statistik modal", () => {
+  test("a schedule chunk that fails for past losses leaves today's trip playable", async () => {
+    // A loss recorded for trip 1001, whose chunk can't be read; today's chunk reads fine.
+    const flaky: DailyTripSource = {
+      ...source,
+      scheduleChunk: (chunk) =>
+        chunk === 2
+          ? Promise.reject(new TypeError("Failed to fetch"))
+          : source.scheduleChunk(chunk),
+    };
+    const lost = {
+      won: false,
+      extra: null,
+      perfect: false,
+      hintsUsed: 0,
+      emojiLine: "🟥🟥🟥🟥🟥🟥",
+    };
+    const container = await mountApp({ 1001: lost }, flaky);
+
+    expect(container.textContent).not.toContain("Kunde inte ladda dagens resa");
+    expect(container.querySelector("#trip-heading")?.textContent).toContain("Haninge");
+  });
+
   test("places a past loss by its trip's distance in the schedule", async () => {
     // Trip 1 is 2 long; one ✅ leaves it 1 ifrån. Trip 2 is a win.
     const dialog = await openHeaderStats({
