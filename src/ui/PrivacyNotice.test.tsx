@@ -64,4 +64,12 @@ describe("the privacy notice", () => {
     expect(notice).toContain("IMY");
     expect(notice).toContain("13 år");
   });
+
+  test("shows Visa e-postadress in place of the contact address, which isn't in the markup", () => {
+    const markup = renderToStaticMarkup(<PrivacyNotice />);
+
+    expect(markup).toMatch(/<button[^>]*>Visa e-postadress<\/button>/);
+    expect(markup).not.toContain("mailto:");
+    expect(markup).not.toMatch(/[\w.-]+@[\w-]+\.\w+/);
+  });
 });

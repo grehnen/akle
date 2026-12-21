@@ -45,3 +45,12 @@
 .privacy-section li + li {
   margin-top: 0.35rem;
 }
+
+.privacy-reveal-email {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+}

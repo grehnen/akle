@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { YourData, type YourDataDevice } from "./YourData";
 import "./PrivacyNotice.css";
 
@@ -10,18 +10,23 @@ const LAST_CHANGED = { date: "2026-12-21", text: "21 december 2026" };
 /** Who answers for the data: a placeholder until launch, like the address below. */
 const CONTROLLER = "[namn fylls i före lansering]";
 
-/** A placeholder until Åkle has its own address, which must be in place before launch. */
-const CONTACT_EMAIL = "integritet@akle.invalid";
+/**
+ * The contact address's mailbox: a placeholder until Åkle has its own address, which must be in
+ * place before launch. It's kept apart from the domain and only put together once the player asks
+ * for it, so the address appears nowhere as one string for scrapers to find.
+ */
+const CONTACT_MAILBOX = "integritet";
 
 const IMY_URL = "https://www.imy.se/";
+
+/** The contact address's domain, label by label; see {@link CONTACT_MAILBOX}. */
+const CONTACT_DOMAIN_LABELS = ["akle", "invalid"];
 
 /**
  * The privacy notice at /integritet, in Swedish: what joining global statistik and topplistor
  * sends, who sees it, how long it's kept and how to take it back, all before anyone joins.
  */
 export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
-  const email = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
-
   return (
     <article className="privacy-notice" aria-labelledby="privacy-heading">
       <h2 id="privacy-heading">Integritet</h2>
@@ -38,7 +43,7 @@ export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
       <PrivacySection title="Vem ansvarar?">
         <p>
           Åkle är ett hobbyprojekt, och personuppgiftsansvarig är {CONTROLLER}. Frågor och
-          begäranden om dina uppgifter mejlar du till {email}.
+          begäranden om dina uppgifter mejlar du till <ContactEmail />.
         </p>
       </PrivacySection>
 
@@ -161,6 +166,36 @@ export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
       <YourData device={device} />
     </article>
   );
+}
+
+/** The contact address behind _Visa e-postadress_, which gives way to it as a mailto link. */
+function ContactEmail() {
+  const [address, setAddress] = useState<string>();
+  const link = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (address) link.current?.focus();
+  }, [address]);
+
+  if (!address) {
+    return (
+      <button
+        type="button"
+        className="privacy-reveal-email"
+        onClick={() => setAddress(contactAddress())}
+      >
+        Visa e-postadress
+      </button>
+    );
+  }
+  return (
+    <a ref={link} href={`mailto:${address}`}>
+      {address}
+    </a>
+  );
+}
+
+function contactAddress() {
+  return [CONTACT_MAILBOX, CONTACT_DOMAIN_LABELS.join(".")].join("@");
 }
 
 function PrivacySection({ title, children }: { title: string; children: ReactNode }) {
