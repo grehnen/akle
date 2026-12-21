@@ -180,9 +180,9 @@
   align-items: center;
   justify-content: center;
   min-height: 2.75rem;
-  padding: 0.55rem 0.75rem;
+  padding: calc(0.55rem - 1px) calc(0.75rem - 1px);
+  border: 1px solid var(--rule);
   border-radius: 8px;
-  box-shadow: inset 0 0 0 1px var(--rule);
   font-weight: 700;
   text-decoration: none;
 }

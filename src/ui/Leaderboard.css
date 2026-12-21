@@ -109,7 +109,8 @@
   align-self: flex-start;
   background: transparent;
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--rule);
+  border: 1px solid var(--rule);
+  padding: calc(0.55rem - 1px) calc(1rem - 1px);
 }
 
 /* Du syns som …: a long Smeknamn wraps onto its own line rather than widening the tab. */
@@ -162,7 +163,8 @@
 .leaderboard-nickname-secondary {
   background: transparent;
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--rule);
+  border: 1px solid var(--rule);
+  padding: calc(0.55rem - 1px) calc(1rem - 1px);
 }
 
 .leaderboard-nickname-error {

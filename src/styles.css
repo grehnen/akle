@@ -569,15 +569,15 @@ input::placeholder {
 }
 
 .give-up-button {
-  padding-inline: 1.25rem;
+  padding: calc(0.55rem - 1px) calc(1.25rem - 1px);
+  border: 1px solid var(--rule);
   background: transparent;
-  box-shadow: inset 0 0 0 1px var(--rule);
   color: var(--muted);
   font-weight: 400;
 }
 
 .give-up-button:hover {
-  box-shadow: inset 0 0 0 1px var(--muted);
+  border-color: var(--muted);
   color: var(--text);
 }
 
