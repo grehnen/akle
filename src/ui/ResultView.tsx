@@ -118,6 +118,9 @@ export function ResultView({
     () => [...new Set([...(cheapestRoute ?? []), ...(shortestRoute ?? [])])],
     [cheapestRoute, shortestRoute],
   );
+  const shownRoute = tab === "shortest" ? "shortest" : "mine";
+  const hiddenRoute = shownRoute === "mine" ? "shortest" : "mine";
+  const route = shownRoute === "mine" ? cheapestRoute : shortestRoute;
 
   return (
     <section className="result-view" aria-labelledby="result-heading">
@@ -148,44 +151,40 @@ export function ResultView({
       </header>
 
       <ResultTabs tabs={tabs} selected={tab} onSelect={chooseTab} />
-      {tabs.map(({ id }) => (
-        <div
-          key={id}
-          id={resultPanelId(id)}
-          role="tabpanel"
-          aria-labelledby={resultTabId(id)}
-          className="result-panel"
-          hidden={id !== tab}
-        >
-          {id === tab && id === "mine" && cheapestRoute && (
-            <RoutePanel
-              graph={graph}
-              game={game}
-              review={review}
-              route={cheapestRoute}
-              label="Bästa vägen med dina gissningar"
-              frame={frame}
-            />
-          )}
-          {id === tab && id === "shortest" && shortestRoute && (
-            <>
-              {cheapestRoute?.length === shortestRoute.length && (
-                <p className="result-note">Din rutt var en av de kortaste!</p>
-              )}
+      {tabs.map(({ id: slot }) => {
+        // Min rutt and Kortaste rutt share one panel element, which stays in Min rutt's place and
+        // takes the id of whichever of them is shown, so switching between them redraws the route
+        // on the same map instead of loading a new one. The other gets the empty panel after it.
+        const id = slot === "mine" ? shownRoute : slot === "shortest" ? hiddenRoute : slot;
+        return (
+          <div
+            key={slot}
+            id={resultPanelId(id)}
+            role="tabpanel"
+            aria-labelledby={resultTabId(id)}
+            className="result-panel"
+            hidden={id !== tab}
+          >
+            {id === tab && slot === "mine" && route && (
               <RoutePanel
                 graph={graph}
                 game={game}
                 review={review}
-                route={shortestRoute}
-                label="Kortaste rutten"
+                route={route}
+                label={id === "mine" ? "Bästa vägen med dina gissningar" : "Kortaste rutten"}
                 frame={frame}
+                note={
+                  id === "shortest" && cheapestRoute?.length === route.length
+                    ? "Din rutt var en av de kortaste!"
+                    : undefined
+                }
               />
-            </>
-          )}
-          {id === tab && id === "stats" && stats && <StatsPanel stats={stats} hideHeading />}
-          {id === tab && id === extraTab?.id && extraTab.content}
-        </div>
-      ))}
+            )}
+            {id === tab && id === "stats" && stats && <StatsPanel stats={stats} hideHeading />}
+            {id === tab && id === extraTab?.id && extraTab.content}
+          </div>
+        );
+      })}
     </section>
   );
 }
@@ -328,14 +327,17 @@ type RoutePanelProps = {
   /** Names the map and the list of stops for screen readers. */
   label: string;
   frame: readonly KommunCode[];
+  /** Heads the panel, above the map. */
+  note?: string;
 };
 
 /** A route tab: the route on the map and as a line of stops, guessed or missed. */
-function RoutePanel({ graph, game, review, route, label, frame }: RoutePanelProps) {
+function RoutePanel({ graph, game, review, route, label, frame, note }: RoutePanelProps) {
   const guessed = useMemo(() => new Set(game.guesses), [game.guesses]);
   const mapRoute = useMemo(() => ({ kommuner: route, label, frame }), [route, label, frame]);
   return (
     <>
+      {note && <p className="result-note">{note}</p>}
       <SatelliteMap
         graph={graph}
         trip={game.trip}
