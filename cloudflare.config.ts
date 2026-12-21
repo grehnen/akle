@@ -10,8 +10,11 @@ export default defineConfig({
     name: "akle",
     compatibilityDate: "2026-10-23",
     domains: [new URL(SITE_URL).hostname],
-    // `cf` defaults Preview URLs to off, so keep both Worker URL switches declarative.
-    workersDev: true,
+    // `cf` defaults Preview URLs to off, so keep both Worker URL switches declarative. No
+    // workers.dev URL for production: the zone's WAF rate limit doesn't reach it, so /api/* would
+    // go unlimited there. Off on every deploy alike, since it's one setting for the whole Worker;
+    // previews run on their Preview URLs, which are switched apart.
+    workersDev: false,
     previewUrls: true,
     entrypoint: "./src/server/index.ts",
     // Only the API runs Worker code; pages and assets are served without invoking it.
