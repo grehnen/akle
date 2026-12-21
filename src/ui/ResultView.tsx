@@ -327,7 +327,7 @@ type RoutePanelProps = {
   /** Names the map and the list of stops for screen readers. */
   label: string;
   frame: readonly KommunCode[];
-  /** Heads the panel, above the map. */
+  /** Floats over the map's top-left corner, so showing it moves nothing. */
   note?: string;
 };
 
@@ -337,14 +337,16 @@ function RoutePanel({ graph, game, review, route, label, frame, note }: RoutePan
   const mapRoute = useMemo(() => ({ kommuner: route, label, frame }), [route, label, frame]);
   return (
     <>
-      {note && <p className="result-note">{note}</p>}
-      <SatelliteMap
-        graph={graph}
-        trip={game.trip}
-        cards={review.cards}
-        route={mapRoute}
-        allOutlines
-      />
+      <div className="map-frame">
+        <SatelliteMap
+          graph={graph}
+          trip={game.trip}
+          cards={review.cards}
+          route={mapRoute}
+          allOutlines
+        />
+        {note && <p className="map-corner result-note">{note}</p>}
+      </div>
       <RouteLine
         stops={routeStops(game.trip, route, guessed)}
         label={label}

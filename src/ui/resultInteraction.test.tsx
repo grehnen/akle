@@ -210,6 +210,19 @@ describe("the finished game's result", () => {
     expect(container.querySelector("#result-panel-mine")?.contains(map!)).toBe(true);
   });
 
+  test("Din rutt var en av de kortaste! sits over the map's corner, moving nothing", async () => {
+    const container = await openFinishedGame(memoryStorage());
+    const frame = container.querySelector(".map-frame");
+    expect(frame).not.toBeNull();
+    expect(container.textContent).not.toContain("Din rutt var en av de kortaste!");
+    await act(async () => buttonNamed(container, "Kortaste rutt").click());
+
+    expect(container.querySelector(".map-frame")).toBe(frame);
+    expect(frame?.querySelector(".map-corner")?.textContent).toBe(
+      "Din rutt var en av de kortaste!",
+    );
+  });
+
   test("every tab controls a panel that exists", async () => {
     const container = await openFinishedGame(memoryStorage());
     for (const name of ["Min rutt", "Kortaste rutt", "Min statistik"]) {
