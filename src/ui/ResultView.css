@@ -386,8 +386,13 @@
   display: none;
 }
 
+/* A pill over the route map's corner, like the trip clock over the board's map. */
 .result-note {
   margin: 0;
+  padding: 0.2rem 0.75rem;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--night) 85%, transparent);
+  box-shadow: 0 0 0 1px var(--rule);
   color: var(--text);
   font-weight: 700;
 }
