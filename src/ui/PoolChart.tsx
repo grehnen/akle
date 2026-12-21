@@ -61,8 +61,7 @@ function tickPosition(tick: number, top: number): CSSProperties {
  * axis with a few round ticks. Each column's results with hints are its base, drawn like hint
  * outlines on the map. The player's column is drawn in its row colour, with `marker` (such as
  * _Du_) and `markerNote` (such as _topp 30 %_) pointing down at it. Heights move smoothly as the
- * pool changes, so stepping between trips animates rather than redraws; `updating` dims the
- * chart while the next pool loads.
+ * pool changes, so stepping between trips animates rather than redraws.
  */
 export function PoolChart({
   pool,
@@ -70,7 +69,6 @@ export function PoolChart({
   label,
   marker,
   markerNote,
-  updating = false,
 }: {
   pool: DailyPool;
   /** The player's own outcome; none if they didn't play or their result isn't counted. */
@@ -78,7 +76,6 @@ export function PoolChart({
   label: string;
   marker?: string;
   markerNote?: string;
-  updating?: boolean;
 }) {
   const most = Math.max(0, ...pool.rows.map((row) => row.results));
   const ticks = countTicks(most);
@@ -89,7 +86,7 @@ export function PoolChart({
   const anyHints = pool.rows.some((row) => row.withHints > 0);
   const lossColumns = pool.rows.filter((row) => isLoss(row.outcome)).length;
   return (
-    <div className="pool-chart" aria-busy={updating || undefined}>
+    <div className="pool-chart">
       <div className="pool-chart-plot">
         <div className="pool-chart-y" aria-hidden="true">
           <span className="pool-chart-y-sizer">{widestTick}</span>

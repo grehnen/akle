@@ -112,6 +112,7 @@ export function PoolTab({
       return (
         <>
           <DailyPoolView
+            tripNumber={state.tripNumber}
             pool={state.pool}
             you={ownResult ? undefined : you}
             updating={state.updating}
@@ -127,13 +128,16 @@ export function PoolTab({
  * their topp X % once the pool is big enough to rank; a loss never gets one.
  */
 export function DailyPoolView({
+  tripNumber,
   pool,
   you,
   updating = false,
 }: {
+  /** The trip the pool is of, which the chart is named for; the stepper may be on the next. */
+  tripNumber: number;
   pool: DailyPool;
   you: DailyOutcome | undefined;
-  /** The next trip's pool is loading: this one stays, dimmed, so the columns can move to it. */
+  /** The next pool is loading: this one stays, figures and chart dimmed, so the columns can move. */
   updating?: boolean;
 }) {
   const percentile = you && poolPercentile(pool, you);
@@ -142,15 +146,14 @@ export function DailyPoolView({
     ["Vinst %", percent(pool.wins, pool.players)],
   ];
   return (
-    <div className="stats">
+    <div className="stats global-pool" aria-busy={updating || undefined}>
       <FigureList className="stats-figures pool-figures" figures={figures} />
       <PoolChart
         pool={pool}
         current={you}
-        label="Alla spelares fördelning"
+        label={`Alla spelares fördelning, resa #${tripNumber}`}
         marker="Du"
         markerNote={percentile === undefined ? undefined : `topp ${percentile} %`}
-        updating={updating}
       />
     </div>
   );

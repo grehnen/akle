@@ -405,7 +405,9 @@ describe("automated accessibility check", () => {
       withHints: index % 3,
     }));
     const pool = { players: 91, wins: 75, rows };
-    expect(await seriousViolations(<DailyPoolView pool={pool} you="+1" />)).toEqual([]);
+    expect(await seriousViolations(<DailyPoolView tripNumber={56} pool={pool} you="+1" />)).toEqual(
+      [],
+    );
   });
 
   test("a free-play trip's Topplista", async () => {
