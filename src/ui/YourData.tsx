@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { type ApiFetch, loadPlayerData } from "../globalStats/apiClient";
 import { leaveGlobalStats } from "../globalStats/leave";
 import { readPlayerId } from "../globalStats/playerId";
@@ -26,6 +26,13 @@ const EXPORT_FILE_NAME = "akle-dina-data.json";
  */
 export function YourData({ device }: { device?: YourDataDevice }) {
   const [playerId, setPlayerId] = useState(() => device && readPlayerId(device.storage));
+  // Another tab may join or leave meanwhile.
+  const sender = device?.sender;
+  const storage = device?.storage;
+  useEffect(
+    () => storage && sender?.subscribe(() => setPlayerId(readPlayerId(storage))),
+    [sender, storage],
+  );
 
   return (
     <section className="privacy-section your-data" aria-labelledby="privacy-your-data">
