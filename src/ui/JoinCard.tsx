@@ -2,6 +2,8 @@ import { useId, useState } from "react";
 import { AppLink } from "./AppLink";
 import { PRIVACY_PATH } from "./PrivacyNotice";
 import "./JoinCard.css";
+// PROTOTYPE (join card layout): `?variant=A|B|C` swaps the card in the real result view.
+import { prototypeVariant, VARIANTS } from "./prototype/joinCardLayout/variants";
 
 /**
  * The _Gå med_ card, standing in for what a joined player sees (Global statistik, a Topplista)
@@ -22,6 +24,11 @@ export function JoinCard({
 }) {
   const [later, setLater] = useState(false);
   const headingId = useId();
+  const variant = prototypeVariant();
+  if (variant) {
+    const Variant = VARIANTS[variant];
+    return <Variant shows={shows} earlierResults={earlierResults} onJoin={onJoin} />;
+  }
   if (later) {
     return (
       <p className="join-later">
