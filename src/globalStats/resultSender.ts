@@ -54,12 +54,12 @@ export type ResultSender = {
   unsent(): UnsentResult[];
   /**
    * Called whenever this tab records an answer or a failure, and whenever another tab changes
-   * the device's storage (its answers, joining, leaving), so open views read it afresh.
+   * the device's storage (its answers, joining, withdrawing), so open views read it afresh.
    */
   subscribe(listener: () => void): () => void;
   /**
    * Runs `task` while no tab sweeps and this tab sends nothing: waits for this tab's request in
-   * flight and for the sweep lock, and starts no new request until `task` settles. Leaving global
+   * flight and for the sweep lock, and starts no new request until `task` settles. Withdrawing from global
    * statistik erases under it, so no swept result arrives after the erasure.
    */
   whileStopped<T>(task: () => Promise<T>): Promise<T>;
@@ -111,7 +111,7 @@ export function createResultSender({
 
   /** Sends one request and records its outcome; true when the server answered. */
   async function send(results: UnsentResult[]): Promise<boolean> {
-    // Read afresh for every request, so sending stops as soon as the player leaves in any tab.
+    // Read afresh for every request, so sending stops as soon as the player withdraws in any tab.
     const playerId = readPlayerId(storage);
     if (!playerId || stops > 0 || results.length === 0) return false;
     const sending = sendResults(

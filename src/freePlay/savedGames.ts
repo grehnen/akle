@@ -130,7 +130,7 @@ export function updateSaveSendState<Save extends SendState>(
 }
 
 /**
- * Makes every save the server counted unsent again, for a player who left global statistik:
+ * Makes every save the server counted unsent again, for a player who withdrew from global statistik:
  * a later _Gå med_ sends them under the new ID. Rejected and given-up marks stay.
  */
 export function forgetCountedSends<Save extends SendState>(

@@ -3,7 +3,7 @@ import { type KeyValueStorage, readJson, writeJson } from "../progress/storage";
 /** Where the player ID is kept once the player has joined (_Gå med_); absent until then. */
 export const PLAYER_KEY = "akle:player";
 
-/** The player ID, read fresh each time so a tab notices at once that the player left. */
+/** The player ID, read fresh each time so a tab notices at once that the player withdrew. */
 export function readPlayerId(storage: KeyValueStorage): string | undefined {
   const stored = readJson(storage, PLAYER_KEY);
   return typeof stored === "string" && stored !== "" ? stored : undefined;
