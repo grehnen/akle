@@ -29,8 +29,9 @@ import "./ItinerarySummary.css";
  * mode, outcome label as the share text words it, a tie-breaker trip's time and its score), and
  * the list's footer with the total score in its score column, and under it the total time when
  * there is a tie-breaker trip. A lost tie-breaker trip shows the time it counts as, explained.
- * With a `leaderboard`, a Sammanfattning / Topplista tab pair holds the rows and totals or the
- * board. Then share, the primary, over a Vidare group: the builder, today's trip and free play.
+ * With a `leaderboard`, a Topplista / Sammanfattning tab pair, opening on Topplista, holds the
+ * board or the rows and totals. Then share, the primary, over a Vidare group: the builder,
+ * today's trip and free play.
  */
 export function ItinerarySummaryView({
   title,
@@ -46,7 +47,7 @@ export function ItinerarySummaryView({
   leaderboard?: ReactNode;
 }) {
   const { rows, standing } = summary;
-  const [tab, setTab] = useState<SummaryTab>("summary");
+  const [tab, setTab] = useState<SummaryTab>("leaderboard");
   const shown = leaderboard === undefined ? "summary" : tab;
   const totals = <SummaryTotals summary={summary} />;
   return (
@@ -88,8 +89,8 @@ export function ItinerarySummaryView({
 }
 
 const SUMMARY_TABS = [
-  { id: "summary", name: "Sammanfattning" },
   { id: "leaderboard", name: "Topplista" },
+  { id: "summary", name: "Sammanfattning" },
 ] as const;
 
 type SummaryTab = (typeof SUMMARY_TABS)[number]["id"];

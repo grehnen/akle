@@ -171,8 +171,7 @@ describe("Topplista in a free-play trip's result", () => {
     const container = await mountFreePlay({ storage, fetch: serverFetch(server) });
 
     await play(container, "0102", "0191", "0103", "0104");
-    expect(tabNames(container)).toEqual(["Min rutt", "Kortaste rutt", "Topplista"]);
-    await click(buttonNamed(container, "Topplista"));
+    expect(tabNames(container)).toEqual(["Topplista", "Min rutt", "Kortaste rutt"]);
     expect(boardPanel(container)?.textContent).toContain("Jämför dig med alla");
     await click(buttonNamed(container, "Gå med"));
 
