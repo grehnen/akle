@@ -11,8 +11,9 @@ import type { GameData } from "./gameData";
 import { emptyAnswer, json } from "./http";
 import { calendarDay, type Player } from "./player";
 import { decodeItem, guessCount } from "./resultFormats";
-import { insertItineraryResult, replayItinerary } from "./itineraryResult";
-import { insertTripResult, replayTripGame } from "./tripResult";
+import { ITINERARY_BOARD, replayItinerary } from "./itineraryResult";
+import { insertResult } from "./leaderboard";
+import { replayTripGame, TRIP_BOARD } from "./tripResult";
 import type { RequestContext } from "./requestContext";
 
 /** An item that replayed and can count: the insert that stores it, unless it's a duplicate. */
@@ -67,11 +68,17 @@ async function replayItem(
   if (!decoded) return undefined;
   if (decoded.kind === "itinerary") {
     const result = await replayItinerary(data, receivedAt, decoded.link, decoded.games);
-    return result && { insert: (db, player, at) => insertItineraryResult(db, player, result, at) };
+    return (
+      result && {
+        insert: (db, player, at) => insertResult(db, ITINERARY_BOARD, player, result, at),
+      }
+    );
   }
   if (decoded.kind === "trip") {
     const result = await replayTripGame(data, receivedAt, decoded.link, decoded.game);
-    return result && { insert: (db, player, at) => insertTripResult(db, player, result, at) };
+    return (
+      result && { insert: (db, player, at) => insertResult(db, TRIP_BOARD, player, result, at) }
+    );
   }
   const result =
     decoded.kind === "daily-backfill"

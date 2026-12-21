@@ -6,7 +6,7 @@ import { emptyAnswer, json } from "./http";
 import { calendarDay, expiryCutoff, markSeen, playerFromRequest } from "./player";
 import { PLAYER_LIMIT_PERIOD_SECONDS, withinPlayerLimit } from "./playerLimit";
 import { ITINERARY_BOARD, readItineraryLink } from "./itineraryResult";
-import { readLeaderboard } from "./leaderboard";
+import { type BoardTable, readLeaderboard } from "./leaderboard";
 import { deletePlayer, deletePlayersLastSeenBefore, exportPlayer } from "./playerData";
 import type { RequestContext } from "./requestContext";
 import { submitResults } from "./results";
@@ -30,28 +30,9 @@ const ROUTES: Route[] = [
     path: /^\/api\/results$/,
     handle: submitResults,
   },
-  {
-    method: "GET",
-    path: /^\/api\/boards\/trip\/([\w-]{1,64})(\/all)?$/,
-    handle: async ({ db, player }, [payload, all]) => {
-      const link = readTripLink(payload!);
-      if (!link) return emptyAnswer(404);
-      return json(await readLeaderboard(db, TRIP_BOARD, link.poolKey, player, { all: !!all }));
-    },
-  },
-  {
-    method: "GET",
-    // At most 20 trips of up to 36 bits each, with the header and check: 124 characters.
-    path: /^\/api\/boards\/itinerary\/([\w-]{1,128})(\/all)?$/,
-    handle: async ({ db, player }, [payload, all]) => {
-      const link = readItineraryLink(payload!);
-      if (!link) return emptyAnswer(404);
-      const board = await readLeaderboard(db, ITINERARY_BOARD, link.poolKey, player, {
-        all: !!all,
-      });
-      return json(board);
-    },
-  },
+  boardRoute("trip", 64, readTripLink, TRIP_BOARD),
+  // At most 20 trips of up to 36 bits each, with the header and check: 124 characters.
+  boardRoute("itinerary", 128, readItineraryLink, ITINERARY_BOARD),
   {
     method: "GET",
     path: /^\/api\/player$/,
@@ -68,6 +49,27 @@ const ROUTES: Route[] = [
     },
   },
 ];
+
+/**
+ * `GET /api/boards/<kind>/<payload>`, with `/all` for every row: a link's board, read by its
+ * pool key; a 404 for a payload that isn't such a link.
+ */
+function boardRoute<Fields>(
+  kind: string,
+  longestPayload: number,
+  readLink: (payload: string) => { poolKey: string } | undefined,
+  board: BoardTable<Fields>,
+): Route {
+  return {
+    method: "GET",
+    path: new RegExp(`^/api/boards/${kind}/([\\w-]{1,${longestPayload}})(/all)?$`),
+    handle: async ({ db, player }, [payload, all]) => {
+      const link = readLink(payload!);
+      if (!link) return emptyAnswer(404);
+      return json(await readLeaderboard(db, board, link.poolKey, player, { all: !!all }));
+    },
+  };
+}
 
 export interface WorkerOptions {
   clock: Clock;
