@@ -52,9 +52,9 @@ type TripBoardProps<T extends Trip> = {
   resultScore?: ResultScore;
   /** Added to the collapsed result strip, such as sharing. */
   stripActions?: ReactNode;
-  /** Adds the Statistik tab to the result view. */
+  /** Adds the Min statistik tab to the result view. */
   stats?: Stats;
-  /** Adds a last tab to the result view, such as Global statistik. */
+  /** Adds a tab to the result view, last or, if `leading`, first, such as Global statistik. */
   extraResultTab?: ExtraResultTab;
   /** Whether the finished game's result starts collapsed, as the screen remembers it. */
   resultClosed?: boolean;
@@ -228,6 +228,7 @@ export function TripBoard<T extends Trip>({
           sessionStorage={sessionStorage}
           onClose={() => closeResult(true)}
           focusOnOpen={resultToggled || announcement !== undefined}
+          openedOnFinish={finishedHere && !resultToggled}
         />
       )}
 

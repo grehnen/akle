@@ -509,7 +509,7 @@ describe("answers", () => {
     const container = await mountApp(joined(), stub.fetch);
     await play(container, PERFECT);
 
-    await click(buttonNamed(container, "Statistik"));
+    await click(buttonNamed(container, "Min statistik"));
     expect(container.querySelector("#result-panel-stats")?.textContent).toContain("Perfekt");
   });
 });

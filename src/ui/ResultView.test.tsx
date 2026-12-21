@@ -4,7 +4,7 @@ import { type Game, newGame, reviewGame } from "../engine/game";
 import { buildGraphVersion, type GraphVersion } from "../graph/graphVersion";
 import { deriveStats } from "../progress/stats";
 import { type KeyValueStorage, memoryStorage } from "../progress/storage";
-import { ResultView } from "./ResultView";
+import { type ExtraResultTab, ResultView } from "./ResultView";
 
 // Nynäshamn ── Södertälje ── Trosa, or Nynäshamn ── Haninge ── Salem ── Trosa; the rest far away.
 const graph = buildGraphVersion({
@@ -64,6 +64,7 @@ function renderOn(
   onTrip: Game["trip"],
   guesses: string[],
   sessionStorage: KeyValueStorage = memoryStorage(),
+  extra: { extraTab?: ExtraResultTab; openedOnFinish?: boolean } = {},
 ) {
   const game: Game = { ...newGame(onTrip), guesses };
   return renderToStaticMarkup(
@@ -77,8 +78,30 @@ function renderOn(
         {},
       )}
       sessionStorage={sessionStorage}
+      {...extra}
     />,
   );
+}
+
+const globalTab = (leading: boolean) => ({
+  id: "global",
+  name: "Global statistik",
+  content: <p>Poolen</p>,
+  leading,
+});
+
+/** Renders with an extra Global statistik tab, as if the player last picked `stored`, if any. */
+function renderWithGlobal(
+  { leading, openedOnFinish = false }: { leading: boolean; openedOnFinish?: boolean },
+  stored?: string,
+) {
+  const sessionStorage = memoryStorage();
+  if (stored) sessionStorage.setItem("akle:result-tab", JSON.stringify(stored));
+  const markup = renderOn(graph, trip, ["0181"], sessionStorage, {
+    extraTab: globalTab(leading),
+    openedOnFinish,
+  });
+  return tabs(markup);
 }
 
 describe("the result view", () => {
@@ -103,11 +126,11 @@ describe("the result view", () => {
       expect(routeItems(markup)).toEqual(["Nynäshamn", "Södertälje (gissad)", "Trosa"]);
     });
 
-    test("has the tabs Min rutt, Kortaste rutt and Statistik, opening on Min rutt", () => {
+    test("has the tabs Min rutt, Kortaste rutt and Min statistik, opening on Min rutt", () => {
       expect(tabs(markup)).toEqual([
         { name: "Min rutt", selected: true },
         { name: "Kortaste rutt", selected: false },
-        { name: "Statistik", selected: false },
+        { name: "Min statistik", selected: false },
       ]);
     });
 
@@ -205,14 +228,46 @@ describe("the result view", () => {
     });
   });
 
-  test("the Statistik tab shows the stats and no route", () => {
+  test("the Min statistik tab shows the stats and no route", () => {
     const markup = renderOnTab("stats", "0181");
-    expect(tabs(markup).find((tab) => tab.selected)?.name).toBe("Statistik");
+    expect(tabs(markup).find((tab) => tab.selected)?.name).toBe("Min statistik");
     expect(markup).toContain("<dt>Spelade</dt><dd>1</dd>");
     expect(markup).not.toContain("satellite-map");
   });
 
   test("ignores a stored tab it doesn't know, opening on Min rutt", () => {
     expect(tabs(renderOnTab("karta", "0181")).find((tab) => tab.selected)?.name).toBe("Min rutt");
+  });
+
+  describe("an extra tab", () => {
+    test("goes last and opens only when chosen", () => {
+      expect(renderWithGlobal({ leading: false, openedOnFinish: true })).toEqual([
+        { name: "Min rutt", selected: true },
+        { name: "Kortaste rutt", selected: false },
+        { name: "Min statistik", selected: false },
+        { name: "Global statistik", selected: false },
+      ]);
+    });
+
+    test("that leads goes first and opens while the session remembers no tab", () => {
+      expect(renderWithGlobal({ leading: true })).toEqual([
+        { name: "Global statistik", selected: true },
+        { name: "Min rutt", selected: false },
+        { name: "Kortaste rutt", selected: false },
+        { name: "Min statistik", selected: false },
+      ]);
+    });
+
+    test("that leads gives way to the tab last chosen this session when the view reopens", () => {
+      const selected = renderWithGlobal({ leading: true }, "stats").find((tab) => tab.selected);
+      expect(selected?.name).toBe("Min statistik");
+    });
+
+    test("that leads opens on a game finished just now, whatever tab the session remembers", () => {
+      const selected = renderWithGlobal({ leading: true, openedOnFinish: true }, "stats").find(
+        (tab) => tab.selected,
+      );
+      expect(selected?.name).toBe("Global statistik");
+    });
   });
 });
