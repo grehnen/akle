@@ -12,8 +12,6 @@ export function dailyResult(tripNumber: number, item: ResultItem): UnsentResult 
   return {
     key: dailyResultKey(tripNumber),
     item,
-    // The short form isn't replayed.
-    guesses: item.kind === "daily" ? item.guesses.length : 0,
     record(storage, change) {
       updateHistoryEntry(storage, tripNumber, ({ sent, failedSends, ...entry }) => ({
         ...entry,

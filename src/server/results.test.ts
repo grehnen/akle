@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Database } from "bun:sqlite";
-import { gameDataFrom } from "./gameData";
-import { MAX_GUESSES_PER_ITEM } from "../api/contract";
-import { api, DEC_20, PLAYER_HASH, PLAYER_ID, testSource } from "./testApi";
+import { MAX_RESULTS_BODY_BYTES } from "../api/contract";
+import { api, PLAYER_HASH, PLAYER_ID } from "./testApi";
 
 const OTHER_PLAYER_ID = "0b9a8f7e-6d5c-4b2a-9e4f-d7a1e8c2b3f4";
 const WASTED = ["X1", "X2", "X3", "X4", "X5", "X6", "X7", "X8", "X9"];
@@ -146,28 +145,6 @@ describe("a daily item that can't count", () => {
     expect(await response.json()).toEqual({ answers: ["accepted", "accepted"] });
   });
 
-  test("is rejected unreplayed when it holds more guesses than the cap", async () => {
-    const world = gameDataFrom(testSource());
-    const replayedTrips: number[] = [];
-    const { submit, sqlite } = api(DEC_20, {
-      ...world,
-      dailyTrip: (trip) => {
-        replayedTrips.push(trip);
-        return world.dailyTrip(trip);
-      },
-    });
-    const tooMany = Array.from({ length: MAX_GUESSES_PER_ITEM + 1 }, (_, index) => `G${index}`);
-
-    const response = await submit([
-      daily(tooMany, { trip: 40 }),
-      daily(["B", "C", "D", "E"], { trip: 41 }),
-    ]);
-
-    expect(await response.json()).toEqual({ answers: ["rejected", "accepted"] });
-    expect(replayedTrips).toEqual([41]);
-    expect(storedResults(sqlite)).toHaveLength(1);
-  });
-
   test("doesn't stop the other items from counting", async () => {
     const { submit } = api();
 
@@ -229,11 +206,11 @@ describe("a second result for the same trip", () => {
 });
 
 describe("the whole request", () => {
-  test("over 64 KB is refused before it's read", async () => {
+  test("over the size limit is refused before it's read", async () => {
     const { post, sqlite } = api();
     const body = JSON.stringify({
       items: [daily(["B", "C", "D", "E"])],
-      padding: "x".repeat(65536),
+      padding: "x".repeat(MAX_RESULTS_BODY_BYTES),
     });
 
     const response = await post("/api/results", body, { "Akle-Player-Id": PLAYER_ID });
@@ -242,7 +219,7 @@ describe("the whole request", () => {
     expect(storedResults(sqlite)).toEqual([]);
   });
 
-  test("declared over 64 KB is refused without reading it", async () => {
+  test("declared over the size limit is refused without reading it", async () => {
     const { post } = api();
     let read = false;
     const body = new ReadableStream(
@@ -257,54 +234,22 @@ describe("the whole request", () => {
 
     const response = await post("/api/results", body, {
       "Akle-Player-Id": PLAYER_ID,
-      "Content-Length": String(64 * 1024 + 1),
+      "Content-Length": String(MAX_RESULTS_BODY_BYTES + 1),
     });
 
     expect(response.status).toBe(413);
     expect(read).toBe(false);
   });
 
-  test("of exactly 64 KB is read", async () => {
+  test("of exactly the size limit is read", async () => {
     const { post } = api();
     const items = JSON.stringify([daily(["B", "C", "D", "E"])]);
-    const padding = 64 * 1024 - `{"items":${items},"padding":""}`.length;
+    const padding = MAX_RESULTS_BODY_BYTES - `{"items":${items},"padding":""}`.length;
     const body = `{"items":${items},"padding":"${"x".repeat(padding)}"}`;
 
     const response = await post("/api/results", body, { "Akle-Player-Id": PLAYER_ID });
 
     expect(response.status).toBe(200);
-  });
-
-  test("whose items together hold more guesses than the cap is refused whole, unreplayed", async () => {
-    const world = gameDataFrom(testSource());
-    const replayedTrips: number[] = [];
-    const { submit, sqlite } = api(DEC_20, {
-      ...world,
-      dailyTrip: (trip) => {
-        replayedTrips.push(trip);
-        return world.dailyTrip(trip);
-      },
-    });
-    const overHalf = (trip: number) =>
-      daily(
-        Array.from({ length: MAX_GUESSES_PER_ITEM / 2 + 1 }, (_, index) => `G${index}`),
-        { trip },
-      );
-
-    const response = await submit([overHalf(40), overHalf(41), daily(["B", "C", "D", "E"])]);
-
-    expect(response.status).toBe(400);
-    expect(replayedTrips).toEqual([]);
-    expect(storedResults(sqlite)).toEqual([]);
-  });
-
-  test("whose items together hold exactly the cap is answered item by item", async () => {
-    const { submit } = api();
-    const rest = Array.from({ length: MAX_GUESSES_PER_ITEM - 4 }, (_, index) => `G${index}`);
-
-    const response = await submit([daily(["B", "C", "D", "E"], { trip: 40 }), daily(rest)]);
-
-    expect(await response.json()).toEqual({ answers: ["accepted", "rejected"] });
   });
 
   test("with more than 50 items is refused whole", async () => {

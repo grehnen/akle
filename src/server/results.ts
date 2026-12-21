@@ -1,5 +1,4 @@
 import {
-  MAX_GUESSES_PER_ITEM,
   MAX_RESULTS_BODY_BYTES,
   MAX_RESULTS_PER_REQUEST,
   type ResultAnswer,
@@ -10,7 +9,7 @@ import { deriveBackfilledDaily, insertDailyResult, replayDailyGame } from "./dai
 import type { GameData } from "./gameData";
 import { emptyAnswer, json, parseJsonBody, readBody } from "./http";
 import { calendarDay, insertPlayer, type Player } from "./player";
-import { decodeItem, guessCount } from "./resultFormats";
+import { decodeItem } from "./resultFormats";
 import { ITINERARY_BOARD, replayItinerary } from "./itineraryResult";
 import { insertResult } from "./leaderboard";
 import { replayTripGame, TRIP_BOARD } from "./tripResult";
@@ -29,7 +28,6 @@ export async function submitResults(context: RequestContext): Promise<Response> 
   if (body === undefined) return emptyAnswer(413);
   const items = parseItems(body);
   if (!items || items.length > MAX_RESULTS_PER_REQUEST) return emptyAnswer(400);
-  if (replayedGuesses(items) > MAX_GUESSES_PER_ITEM) return emptyAnswer(400);
 
   const results: (ReplayedItem | undefined)[] = [];
   for (const item of items) results.push(await replayItem(gameData, receivedAt, item));
@@ -58,7 +56,6 @@ async function replayItem(
   receivedAt: number,
   item: unknown,
 ): Promise<ReplayedItem | undefined> {
-  if (guessCount(item) > MAX_GUESSES_PER_ITEM) return undefined;
   const decoded = decodeItem(item);
   if (!decoded) return undefined;
   if (decoded.kind === "itinerary") {
@@ -86,17 +83,6 @@ async function replayItem(
         )
       : await replayDailyGame(data, receivedAt, decoded.trip, decoded.game);
   return result && { insert: (db, player, at) => insertDailyResult(db, player, result, at) };
-}
-
-/**
- * The guesses a request would replay: every item's but those over the cap, which are rejected
- * unreplayed. Kept under the cap too, so no request costs more than one item at it.
- */
-function replayedGuesses(items: unknown[]): number {
-  return items
-    .map(guessCount)
-    .filter((count) => count <= MAX_GUESSES_PER_ITEM)
-    .reduce((total, count) => total + count, 0);
 }
 
 function parseItems(body: string): unknown[] | undefined {

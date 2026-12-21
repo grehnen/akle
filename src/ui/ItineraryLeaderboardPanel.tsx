@@ -16,7 +16,6 @@ export function ItineraryLeaderboardPanel({
   linkPayload,
   device,
   status,
-  overCap,
   session,
 }: {
   /** The itinerary link's payload without its title, which its board is kept by. */
@@ -24,8 +23,6 @@ export function ItineraryLeaderboardPanel({
   device: DeviceItineraryResult;
   /** Where the itinerary's own result stands with the server; none while it has no save. */
   status: SendStatus | undefined;
-  /** Whether the itinerary holds more guesses than the server ranks, so it can never count. */
-  overCap: boolean;
   session: GlobalStatsSession;
 }) {
   return (
@@ -35,7 +32,6 @@ export function ItineraryLeaderboardPanel({
       linkPayload={linkPayload}
       session={session}
       status={status}
-      overCap={overCap}
       isDeviceResult={(own) => sameResult(own, device)}
       renderCells={(row) => <ItineraryRowCells row={row} />}
     />

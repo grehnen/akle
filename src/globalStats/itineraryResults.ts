@@ -50,16 +50,11 @@ function tripGame(game: StoredGame): ItineraryTripGame {
   };
 }
 
-/** How many guesses an itinerary's games hold together, as the server counts them. */
-export const itineraryGuesses = (games: readonly { guesses: readonly unknown[] }[]) =>
-  games.reduce((total, game) => total + game.guesses.length, 0);
-
 /** A finished itinerary's result, kept on its save, which its marker goes with. */
 function itineraryResult(itinerary: ItineraryIdentity, games: readonly StoredGame[]): UnsentResult {
   return {
     key: itineraryResultKey(itinerary),
     item: itineraryItem(itinerary.versionOrdinal, itinerary.trips, games),
-    guesses: itineraryGuesses(games),
     record(storage, change) {
       updateItinerarySendState(storage, itinerary, change);
     },

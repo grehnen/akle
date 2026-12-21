@@ -1,9 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { PLAYER_ID_HEADER } from "../api/contract";
 import { encodeLinkPayload, type LinkedTrip, type ModeSetting } from "../freePlay/linkPayload";
-import { gameDataFrom } from "./gameData";
-import { MAX_GUESSES_PER_ITEM } from "../api/contract";
-import { api, DEC_20, FREE_PLAY_WASTED as WASTED, PLAYER_ID, testSource } from "./testApi";
+import { api, DEC_20, FREE_PLAY_WASTED as WASTED, PLAYER_ID } from "./testApi";
 
 const T0 = DEC_20 - 600_000;
 
@@ -115,33 +113,6 @@ describe("a replayed itinerary", () => {
 
     // Unfinished, a trip short, and a trip without the start every itinerary trip keeps.
     expect(await response.json()).toEqual({ answers: ["rejected", "rejected", "rejected"] });
-  });
-
-  test("is rejected unreplayed when its trips hold more guesses than the cap together", async () => {
-    const world = gameDataFrom(testSource());
-    const replayedVersions: number[] = [];
-    const { submit } = api(DEC_20, {
-      ...world,
-      pinnedVersion: (ordinal, latest) => {
-        replayedVersions.push(ordinal);
-        return world.pinnedVersion(ordinal, latest);
-      },
-    });
-    const trips = tripsIn(...Array<ModeSetting>(3).fill({ kind: "unlimited" }));
-    // Over the cap only together: each trip holds a third of it, plus one.
-    const third = MAX_GUESSES_PER_ITEM / 3 + 1;
-    const tooMany = (start: number) =>
-      Array.from({ length: third }, (_, index) => `G${start + index}`);
-
-    const response = await submit([
-      itineraryItem(
-        trips,
-        [0, 1, 2].map((trip) => ({ guesses: tooMany(trip * third), startedAt: T0 })),
-      ),
-    ]);
-
-    expect(await response.json()).toEqual({ answers: ["rejected"] });
-    expect(replayedVersions).toEqual([]);
   });
 
   test("counts only the first result per link and player", async () => {

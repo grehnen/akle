@@ -1,4 +1,4 @@
-import { MAX_GUESSES_PER_ITEM, MAX_RESULTS_PER_REQUEST, type ResultItem } from "../api/contract";
+import { MAX_RESULTS_BODY_BYTES, MAX_RESULTS_PER_REQUEST, type ResultItem } from "../api/contract";
 import { type KeyValueStorage, readJson, removeKey, writeJson } from "../progress/storage";
 import { type ApiFetch, type ApiReply, sendResults } from "./apiClient";
 import { readPlayerId } from "./playerId";
@@ -12,8 +12,6 @@ export type UnsentResult = {
   /** Tells results apart across sources, such as `daily:56`. */
   key: string;
   item: ResultItem;
-  /** How many guesses the server replays for it: a request's are packed under the cap. */
-  guesses: number;
   /**
    * Replaces the result's send state (`sent`, `failedSends`) with `change` of the state stored
    * now, leaving the result's other fields as they are.
@@ -224,24 +222,31 @@ export function createResultSender({
   return sender;
 }
 
+const utf8Bytes = (text: string) => new TextEncoder().encode(text).byteLength;
+/** A request body's bytes besides its items, as `sendResults` writes it, and between two items. */
+const EMPTY_BODY_BYTES = utf8Bytes(JSON.stringify({ items: [] }));
+const SEPARATOR_BYTES = 1;
+
 /**
- * Splits results into requests, keeping send order: at most 50 results each, and their guesses
- * under the cap. A result over the cap by itself goes alone.
+ * Splits results into requests, keeping send order: at most 50 results each, and each body no
+ * larger than the server reads. A result too large by itself goes alone.
  */
 function packed(results: UnsentResult[]): UnsentResult[][] {
   const requests: UnsentResult[][] = [];
   let request: UnsentResult[] = [];
-  let guesses = 0;
+  let bytes = EMPTY_BODY_BYTES;
   for (const result of results) {
+    const itemBytes = utf8Bytes(JSON.stringify(result.item));
     const full =
-      request.length === MAX_RESULTS_PER_REQUEST || guesses + result.guesses > MAX_GUESSES_PER_ITEM;
+      request.length === MAX_RESULTS_PER_REQUEST ||
+      bytes + SEPARATOR_BYTES + itemBytes > MAX_RESULTS_BODY_BYTES;
     if (request.length > 0 && full) {
       requests.push(request);
       request = [];
-      guesses = 0;
+      bytes = EMPTY_BODY_BYTES;
     }
+    bytes += (request.length > 0 ? SEPARATOR_BYTES : 0) + itemBytes;
     request.push(result);
-    guesses += result.guesses;
   }
   if (request.length > 0) requests.push(request);
   return requests;

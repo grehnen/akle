@@ -14,6 +14,7 @@ import type { ApiFetch } from "./globalStats/apiClient";
 import { globalStatsOver } from "./globalStats/globalStats";
 import { saveGame } from "./progress/savedGame";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
+import { gameDataFrom } from "./server/gameData";
 import {
   api,
   DEC_20,
@@ -274,11 +275,11 @@ function roomyWorld(): DailyTripSource {
   };
 }
 
-describe("an itinerary over the guess cap", () => {
-  test("shows the board with För många gissningar för topplistan, not its own row", async () => {
-    const server = api();
+describe("a long itinerary", () => {
+  test("of 645 guesses counts and shows as its own row", async () => {
+    const server = api(DEC_20, gameDataFrom(roomyWorld()));
     const unlimited = (trip: LinkedTrip): LinkedTrip => ({ ...trip, mode: { kind: "unlimited" } });
-    // 15 trips of 43 guesses: 645, over the cap of 600.
+    // 15 trips of 43 guesses: 645, over the 600 the Free plan's CPU limit once capped it at.
     const trips = Array.from({ length: 15 }, (_, index) => unlimited(TRIPS[index % 2]!));
     const games = trips.map((trip, index) => ({
       ...newGame(trip, freePlayRules(trip.mode)),
@@ -293,6 +294,8 @@ describe("an itinerary over the guess cap", () => {
       trips,
       play: { begun: true, current: trips.length, games },
     });
+    // The app's sweep on load sends the saved itinerary, as one request.
+    await globalStatsOver(storage, serverFetch(server)).sender.sweep("load");
     const link = encodeLinkPayload({ versionOrdinal: 0, trips });
     const container = await mountItinerary({
       storage,
@@ -304,8 +307,7 @@ describe("an itinerary over the guess cap", () => {
     await click(buttonNamed(container, "Topplista"));
 
     const panel = boardPanel(container)!;
-    expect(panel.textContent).toContain("0 spelare");
-    expect(panel.textContent).toContain("För många gissningar för topplistan");
+    expect(boardRows(panel)).toMatchObject([{ rank: "1", you: true }]);
     expect(panel.textContent).not.toContain("Ditt resultat");
   });
 });
