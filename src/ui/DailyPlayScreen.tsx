@@ -35,7 +35,7 @@ type DailyPlayScreenProps = {
 /**
  * Today's trip on the board, with what only a daily trip has: the saved game, the history and
  * stats, the `Dagens resa #n` label, the daily share text and Rapportera fel, and, given
- * `globalStats`, the Global statistik tab and sending a joined player's live finish at once.
+ * `globalStats`, the Global statistik tab, first in the result and opened on a finish, and sending a joined player's live finish at once.
  */
 export function DailyPlayScreen({
   graph,
@@ -113,6 +113,7 @@ export function DailyPlayScreen({
         session && {
           id: "global",
           name: "Global statistik",
+          leading: true,
           content: (
             <GlobalStatsPanel
               tripNumber={trip.number}

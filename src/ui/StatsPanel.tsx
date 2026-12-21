@@ -7,7 +7,8 @@ import "./StatsPanel.css";
  * Spelade, Vinst %, the two streaks, the distribution with today's row highlighted, and under a
  * rule the smaller Perfekt %, Utan ledtråd %, Ledtrådar and Senaste 10. Each row's games with
  * hints end its bar as an unfilled outline, like hint outlines on the map.
- * Inside the result view's Statistik tab the tab already names it, so the heading is only read out.
+ * Inside the result view's Min statistik tab the tab already names it, so the heading is only
+ * read out.
  */
 export function StatsPanel({
   stats,

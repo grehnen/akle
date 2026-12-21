@@ -22,10 +22,20 @@ import { StatsPanel } from "./StatsPanel";
 import "./ResultView.css";
 
 /**
- * A tab after the route tabs and Statistik that the screen around the board supplies, such as
- * Global statistik or Topplista. Its content renders only while it's chosen.
+ * A tab that the screen around the board supplies, such as Global statistik or Topplista. It goes
+ * after the route tabs and Min statistik, unless `leading`. Its content renders only while it's
+ * chosen.
  */
-export type ExtraResultTab = { id: string; name: string; content: ReactNode };
+export type ExtraResultTab = {
+  id: string;
+  name: string;
+  content: ReactNode;
+  /**
+   * Goes first, before Min rutt, and is the tab a game finished just now opens on, as the daily
+   * trip's Global statistik is. It's also the default while the session remembers no tab.
+   */
+  leading?: boolean;
+};
 
 /** A finished trip's score as the result lays it out, and the detail that goes with it. */
 export type ResultScore = { score: ReactNode; detail: ReactNode };
@@ -43,21 +53,26 @@ type ResultViewProps = {
    * and the score on one side, the actions on the other. On a phone the actions are a button grid.
    */
   score?: ResultScore;
-  /** Adds the Statistik tab. */
+  /** Adds the Min statistik tab. */
   stats?: Stats;
-  /** Adds a last tab, such as Global statistik. */
+  /** Adds a tab, last or, if `leading`, first, such as Global statistik. */
   extraTab?: ExtraResultTab;
   /** Where the chosen tab is kept for the rest of the browser session. */
   sessionStorage: KeyValueStorage;
   onClose?: () => void;
   /** Moves focus to the heading when the view opens, for keyboard and screen reader users. */
   focusOnOpen?: boolean;
+  /**
+   * The view opens on a game finished just now on this page, not one reopened or reloaded: it
+   * opens on a leading extra tab whatever tab the session remembers.
+   */
+  openedOnFinish?: boolean;
 };
 
 /**
  * Opens when the game ends: a header with the outcome, the emoji line and the screen's actions,
- * over the tabs Min rutt (the cheapest route), Kortaste rutt, given stats, Statistik, and any
- * extra tab.
+ * over the tabs Min rutt (the cheapest route), Kortaste rutt, given stats, Min statistik, and any
+ * extra tab, last or, if leading, first.
  */
 export function ResultView({
   graph,
@@ -71,16 +86,26 @@ export function ResultView({
   sessionStorage,
   onClose,
   focusOnOpen = false,
+  openedOnFinish = false,
 }: ResultViewProps) {
-  const tabs: ResultTabList = [
-    ...(stats ? RESULT_TABS : RESULT_TABS.filter(({ id }) => id !== "stats")),
-    ...(extraTab ? [{ id: extraTab.id, name: extraTab.name }] : []),
-  ];
-  const [tab, setTab] = useState(() => readTab(sessionStorage, tabs));
+  const ownTabs = stats ? RESULT_TABS : RESULT_TABS.filter(({ id }) => id !== "stats");
+  const extra = extraTab && [{ id: extraTab.id, name: extraTab.name }];
+  const leadingTab = extraTab?.leading ? extraTab.id : undefined;
+  const tabs: ResultTabList = leadingTab
+    ? [...(extra ?? []), ...ownTabs]
+    : [...ownTabs, ...(extra ?? [])];
+  const [finishTab] = useState(openedOnFinish ? leadingTab : undefined);
+  const [tab, setTab] = useState(
+    () => finishTab ?? readTab(sessionStorage, tabs, leadingTab ?? "mine"),
+  );
   const chooseTab = (chosen: ResultTab) => {
     setTab(chosen);
     writeJson(sessionStorage, TAB_KEY, chosen);
   };
+  // The tab a finish opens on is remembered as if chosen, so reopening the result keeps it.
+  useEffect(() => {
+    if (finishTab) writeJson(sessionStorage, TAB_KEY, finishTab);
+  }, [finishTab, sessionStorage]);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focusOnOpen) heading.current?.focus();
@@ -200,15 +225,16 @@ const TAB_KEY = "akle:result-tab";
 const RESULT_TABS = [
   { id: "mine", name: "Min rutt" },
   { id: "shortest", name: "Kortaste rutt" },
-  { id: "stats", name: "Statistik" },
+  { id: "stats", name: "Min statistik" },
 ] as const;
 
 type ResultTab = string;
 type ResultTabList = readonly { id: ResultTab; name: string }[];
 
-function readTab(storage: KeyValueStorage, tabs: ResultTabList): ResultTab {
+/** The tab last chosen this session if this view has it, else `fallback`. */
+function readTab(storage: KeyValueStorage, tabs: ResultTabList, fallback: ResultTab): ResultTab {
   const stored = readJson(storage, TAB_KEY);
-  return tabs.find(({ id }) => id === stored)?.id ?? "mine";
+  return tabs.find(({ id }) => id === stored)?.id ?? fallback;
 }
 
 export const resultTabId = (tab: ResultTab) => `result-tab-${tab}`;
