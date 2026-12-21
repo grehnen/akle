@@ -4,9 +4,11 @@
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  padding: 1rem;
+  padding: 0.5rem 1rem 1rem;
+  overflow: hidden;
   border: 1px solid var(--rule);
   border-radius: 10px;
+  text-align: start;
 }
 
 .join-card h3 {
@@ -17,6 +19,7 @@
 .join-card p {
   margin: 0;
   line-height: 1.45;
+  color: var(--text);
 }
 
 .join-card a {
@@ -24,9 +27,53 @@
 }
 
 .join-actions {
+  margin-top: 0.2rem;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+/*
+ * The teaser: a picture of what joining shows, grey, soft and faded out downwards so it never reads
+ * as data, with a small Exempel label in its corner, kept sharp, saying it's only a sample.
+ */
+.join-teaser {
+  position: relative;
+  margin: 0 -0.25rem -0.4rem;
+  pointer-events: none;
+  user-select: none;
+}
+
+.join-teaser-art {
+  filter: grayscale(1) blur(1px);
+  opacity: 0.55;
+  mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+}
+
+.join-teaser-label {
+  position: absolute;
+  top: 0.15rem;
+  right: 0.25rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.5;
+}
+
+.join-teaser .pool-chart {
+  --headroom: 0.6rem;
+  --track: 5.5rem;
+}
+
+.join-teaser .pool-chart-key,
+.join-teaser .pool-chart-y {
+  display: none;
+}
+
+.join-teaser .leaderboard-rows {
+  padding-top: 1.4rem;
 }
 
 /* The way in, in the yellow of the app's main actions. */
@@ -37,11 +84,14 @@
 .join-not-now {
   background: transparent;
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--rule);
+  border: 1px solid var(--rule);
+  padding: calc(0.55rem - 1px) calc(1rem - 1px);
 }
 
 .join-later {
+  align-self: stretch;
   margin: 0;
+  text-align: start;
   color: var(--muted);
 }
 
