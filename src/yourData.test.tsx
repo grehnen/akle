@@ -14,7 +14,7 @@ import type { SweepLocks } from "./globalStats/resultSender";
 import { joinGlobalStats } from "./globalStats/playerId";
 import { answered, type SendState } from "./globalStats/sentMarker";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
-import { api, DEC_20, PLAYER_ID, testSource } from "./server/testApi";
+import { api, DEC_20, PLAYER_ID, testEnv, testSource } from "./server/testApi";
 
 const dom = new JSDOM('<!doctype html><html lang="sv"><body></body></html>', {
   url: "https://akle.example/integritet",
@@ -80,7 +80,7 @@ function serverFetch(server: Server) {
       }
       const response = await server.worker.fetch(
         new Request(new URL(path, "https://akle.example"), init),
-        { DB: server.d1 },
+        testEnv(server.d1),
       );
       stub.calls.push(`answered ${method} ${path}`);
       return response;

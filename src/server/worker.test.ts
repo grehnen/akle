@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 import { PLAYER_ID_HEADER } from "../api/contract";
 import { migratedD1, rowsWritten } from "../testSupport/sqliteD1";
 import { gameDataFrom } from "./gameData";
-import { testSource } from "./testApi";
+import { NO_LIMIT, testEnv, testSource } from "./testApi";
 import { createWorker } from "./worker";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -14,7 +14,7 @@ function api(startAt = DEC_20) {
   let now = startAt;
   const worker = createWorker({ clock: () => now, gameData: gameDataFrom(testSource()) });
   const get = (path: string, headers: Record<string, string> = {}) =>
-    worker.fetch(new Request(`https://akle.example${path}`, { headers }), { DB: d1 });
+    worker.fetch(new Request(`https://akle.example${path}`, { headers }), testEnv(d1));
   const passTime = (ms: number) => {
     now += ms;
   };
@@ -237,7 +237,7 @@ describe("routing", () => {
 
     const response = await worker.fetch(
       new Request("https://akle.example/api/daily/12", { method: "POST", body: "[]" }),
-      { DB: d1 },
+      testEnv(d1),
     );
 
     expect(response.status).toBe(405);
@@ -255,6 +255,7 @@ describe("routing", () => {
 
     const response = await worker.fetch(new Request("https://akle.example/api/daily/12"), {
       DB: failing,
+      PLAYER_LIMIT: NO_LIMIT,
     });
 
     expect(response.status).toBe(500);
@@ -272,7 +273,7 @@ describe("routing", () => {
 
     const response = await worker.fetch(
       new Request("https://akle.example/api/daily/12", { headers: { [PLAYER_ID_HEADER]: "x" } }),
-      { DB: unreachable },
+      { DB: unreachable, PLAYER_LIMIT: NO_LIMIT },
     );
 
     expect(response.status).toBe(400);

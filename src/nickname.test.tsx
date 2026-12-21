@@ -6,7 +6,7 @@ import { encodeLinkPayload, type LinkedTrip } from "./freePlay/linkPayload";
 import type { ApiFetch } from "./globalStats/apiClient";
 import { globalStatsOver } from "./globalStats/globalStats";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
-import { api, DEC_20, testSource } from "./server/testApi";
+import { api, DEC_20, testEnv, testSource } from "./server/testApi";
 import { FreePlayView } from "./ui/FreePlayView";
 import { ItineraryView } from "./ui/ItineraryView";
 import { PacingContext } from "./ui/pacing";
@@ -53,9 +53,10 @@ function recordingFetch(server: ReturnType<typeof api>) {
   const requests: string[] = [];
   const fetch: ApiFetch = (path, init) => {
     requests.push(`${init?.method ?? "GET"} ${path}`);
-    return server.worker.fetch(new Request(new URL(path, "https://akle.example"), init), {
-      DB: server.d1,
-    });
+    return server.worker.fetch(
+      new Request(new URL(path, "https://akle.example"), init),
+      testEnv(server.d1),
+    );
   };
   return { fetch, requests };
 }

@@ -11,7 +11,7 @@ import type { SweepLocks } from "./globalStats/resultSender";
 import { recordFinishedGame } from "./progress/history";
 import { loadSavedGame, saveGame } from "./progress/savedGame";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
-import { api, DEC_20, PLAYER_ID, testSource } from "./server/testApi";
+import { api, DEC_20, PLAYER_ID, testEnv, testSource } from "./server/testApi";
 import { DailyTripView } from "./ui/DailyTripView";
 import { PacingContext } from "./ui/pacing";
 
@@ -52,9 +52,10 @@ type Server = ReturnType<typeof api>;
 /** The Worker's real handler in-process, as the app's `fetch`. */
 function serverFetch(server: Server): ApiFetch {
   return (path, init) =>
-    server.worker.fetch(new Request(new URL(path, "https://akle.example"), init), {
-      DB: server.d1,
-    });
+    server.worker.fetch(
+      new Request(new URL(path, "https://akle.example"), init),
+      testEnv(server.d1),
+    );
 }
 
 /** How the stub answers one `POST /api/results`: pass it to the server, reject it, or fail. */

@@ -23,7 +23,6 @@ export default defineConfig({
       // All PR previews share one database, apart from production's.
       DB: bindings.d1({ id: isPreview ? DATABASE_IDS.preview : DATABASE_IDS.production }),
       // Per player across /api/*, keyed on the hashed ID; previews count apart from production.
-      // Drop it (no fallback) if the first deploy shows it doesn't work on the Free plan.
       PLAYER_LIMIT: bindings.rateLimit({
         namespace: isPreview ? "2352" : "2351",
         simple: { limit: PLAYER_LIMIT_REQUESTS, period: PLAYER_LIMIT_PERIOD_SECONDS },

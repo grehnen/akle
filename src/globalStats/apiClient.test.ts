@@ -1,14 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { api, PLAYER_ID } from "../server/testApi";
+import { api, PLAYER_ID, testEnv } from "../server/testApi";
 import { type ApiFetch, clearNickname, loadPlayerData, saveNickname } from "./apiClient";
 
 /** The app's client talking to the Worker in-process. */
 function serverFetch(): ApiFetch {
   const server = api();
   return (path, init) =>
-    server.worker.fetch(new Request(new URL(path, "https://akle.example"), init), {
-      DB: server.d1,
-    });
+    server.worker.fetch(
+      new Request(new URL(path, "https://akle.example"), init),
+      testEnv(server.d1),
+    );
 }
 
 const savedNickname = async (fetch: ApiFetch) => {
