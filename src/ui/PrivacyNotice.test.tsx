@@ -9,10 +9,10 @@ const text = (markup: string) =>
     .trim();
 
 describe("the privacy notice", () => {
-  test("is titled Integritet and says when it last changed", () => {
+  test("is titled Integritetspolicy and says when it last changed", () => {
     const markup = renderToStaticMarkup(<PrivacyNotice />);
 
-    expect(markup).toMatch(/<h2[^>]*>Integritet<\/h2>/);
+    expect(markup).toMatch(/<h2[^>]*>Integritetspolicy<\/h2>/);
     expect(markup).toMatch(/Senast ändrad <time dateTime="\d{4}-\d{2}-\d{2}">/i);
   });
 
