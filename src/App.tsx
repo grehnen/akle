@@ -21,6 +21,7 @@ import { ItineraryView } from "./ui/ItineraryView";
 import { PRIVACY_PATH, PrivacyNotice } from "./ui/PrivacyNotice";
 import { DEFAULT_PACING, type Pacing, PacingContext } from "./ui/pacing";
 import { RulesDialog, RulesIcon } from "./ui/RulesDialog";
+import { PrivacyLink, SiteFooterContext } from "./ui/siteFooter";
 import { browserSaveFile, type SaveFile } from "./ui/saveFile";
 import { StatsDialog, StatsIcon } from "./ui/StatsDialog";
 import { useLoaded } from "./ui/useLoaded";
@@ -69,7 +70,7 @@ const PAGE_TITLES: Record<Page, string> = {
   daily: "Åkle",
   "free-play": "Åkle – Fri resa",
   itinerary: "Åkle – Resplan",
-  privacy: "Åkle – Integritet",
+  privacy: "Åkle – Integritetspolicy",
 };
 
 /** The page at a path, however the server or the dev server spells it; today's trip otherwise. */
@@ -135,6 +136,13 @@ export function App({
     return () => window.removeEventListener("online", onOnline);
   }, [sender, globalStatsOpen]);
   const [statsOpen, setStatsOpen] = useState(false);
+  // How many screens' own footers carry the privacy link, such as a trip board's next to
+  // Rapportera fel; while any do, the page's footer line is left out.
+  const [footerTakenOver, setFooterTakenOver] = useState(0);
+  const takeOverFooter = useCallback(() => {
+    setFooterTakenOver((count) => count + 1);
+    return () => setFooterTakenOver((count) => count - 1);
+  }, []);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [path, setPath] = useState(initialPath);
   const [search, setSearch] = useState(initialSearch);
@@ -203,7 +211,14 @@ export function App({
     switch (page) {
       case "privacy":
         return (
-          <PrivacyNotice device={{ storage: progressStorage, fetch: apiFetch, sender, saveFile }} />
+          <PrivacyNotice
+            device={{
+              storage: progressStorage,
+              fetch: apiFetch,
+              sender,
+              saveFile,
+            }}
+          />
         );
       case "free-play":
         return (
@@ -255,69 +270,71 @@ export function App({
     <PacingContext value={pacing}>
       <MapLibreLoaderContext value={loadMap}>
         <NavigationContext value={navigation}>
-          <main>
-            <header className="site-header">
-              {/* In the order they appear, left to right, so Tab follows what the eye sees. */}
-              <button
-                type="button"
-                className="header-button rules-open"
-                aria-label="Så spelar du"
-                title="Så spelar du"
-                onClick={() => setRulesOpen(true)}
-              >
-                <RulesIcon />
-              </button>
-              <button
-                type="button"
-                className="header-button stats-open"
-                aria-label="Visa statistik"
-                title="Visa statistik"
-                onClick={() => setStatsOpen(true)}
-              >
-                <StatsIcon />
-              </button>
-              {page === "daily" ? (
-                <h1>Åkle</h1>
-              ) : (
-                <h1>
-                  <AppLink href="/">Åkle</AppLink>
-                </h1>
+          <SiteFooterContext value={takeOverFooter}>
+            <main>
+              <header className="site-header">
+                {/* In the order they appear, left to right, so Tab follows what the eye sees. */}
+                <button
+                  type="button"
+                  className="header-button rules-open"
+                  aria-label="Så spelar du"
+                  title="Så spelar du"
+                  onClick={() => setRulesOpen(true)}
+                >
+                  <RulesIcon />
+                </button>
+                <button
+                  type="button"
+                  className="header-button stats-open"
+                  aria-label="Visa statistik"
+                  title="Visa statistik"
+                  onClick={() => setStatsOpen(true)}
+                >
+                  <StatsIcon />
+                </button>
+                {page === "daily" ? (
+                  <h1>Åkle</h1>
+                ) : (
+                  <h1>
+                    <AppLink href="/">Åkle</AppLink>
+                  </h1>
+                )}
+                <AppLink
+                  href={ITINERARY_PATH}
+                  className="header-button itinerary-open"
+                  aria-label="Resplan"
+                  title="Resplan"
+                  aria-current={page === "itinerary" ? "page" : undefined}
+                >
+                  {/* A placeholder icon until itineraries get their own. */}
+                  <span aria-hidden="true">🗺</span>
+                </AppLink>
+                <AppLink
+                  href={FREE_PLAY_PATH}
+                  className="header-button free-play-open"
+                  aria-label="Fri resa"
+                  title="Fri resa"
+                  aria-current={page === "free-play" ? "page" : undefined}
+                >
+                  {/* A placeholder icon until free play gets its own. */}
+                  <span aria-hidden="true">🎲</span>
+                </AppLink>
+              </header>
+              {rulesOpen && <RulesDialog onClose={() => setRulesOpen(false)} />}
+              {statsOpen && (
+                <StatsDialog
+                  stats={deriveStats(readHistory(progressStorage), today, distances)}
+                  onClose={() => setStatsOpen(false)}
+                />
               )}
-              <AppLink
-                href={ITINERARY_PATH}
-                className="header-button itinerary-open"
-                aria-label="Resplan"
-                title="Resplan"
-                aria-current={page === "itinerary" ? "page" : undefined}
-              >
-                {/* A placeholder icon until itineraries get their own. */}
-                <span aria-hidden="true">🗺</span>
-              </AppLink>
-              <AppLink
-                href={FREE_PLAY_PATH}
-                className="header-button free-play-open"
-                aria-label="Fri resa"
-                title="Fri resa"
-                aria-current={page === "free-play" ? "page" : undefined}
-              >
-                {/* A placeholder icon until free play gets its own. */}
-                <span aria-hidden="true">🎲</span>
-              </AppLink>
-            </header>
-            {rulesOpen && <RulesDialog onClose={() => setRulesOpen(false)} />}
-            {statsOpen && (
-              <StatsDialog
-                stats={deriveStats(readHistory(progressStorage), today, distances)}
-                onClose={() => setStatsOpen(false)}
-              />
-            )}
-            {pageContent()}
-            {page !== "privacy" && (
-              <footer className="site-footer">
-                <AppLink href={PRIVACY_PATH}>Integritet</AppLink>
-              </footer>
-            )}
-          </main>
+              {pageContent()}
+              {page !== "privacy" && footerTakenOver === 0 && (
+                <footer className="site-footer">
+                  <PrivacyLink />
+                </footer>
+              )}
+            </main>
+          </SiteFooterContext>
         </NavigationContext>
       </MapLibreLoaderContext>
     </PacingContext>

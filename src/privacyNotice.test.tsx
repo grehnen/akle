@@ -5,6 +5,7 @@ import type { Root } from "react-dom/client";
 import { App } from "./App";
 import type { DailyTripSource } from "./daily/loadDailyTrip";
 import { memoryStorage } from "./progress/storage";
+import { DEC_20, testSource } from "./server/testApi";
 
 const dom = new JSDOM('<!doctype html><html lang="sv"><body></body></html>', {
   url: "https://akle.example/",
@@ -51,7 +52,7 @@ afterEach(() => {
   dom.window.history.replaceState(null, "", "/");
 });
 
-async function mountApp(path: string) {
+async function mountApp(path: string, source: DailyTripSource = neverLoads) {
   dom.window.history.replaceState(null, "", path);
   const container = dom.window.document.createElement("div");
   dom.window.document.body.append(container);
@@ -60,10 +61,12 @@ async function mountApp(path: string) {
   await act(async () =>
     root.render(
       <App
-        source={neverLoads}
+        source={source}
+        now={() => new Date(DEC_20)}
         storage={memoryStorage()}
         sessionStorage={memoryStorage()}
         path={path}
+        loadMap={() => Promise.resolve(undefined)}
       />,
     ),
   );
@@ -89,13 +92,15 @@ function link(container: HTMLElement, text: string): HTMLAnchorElement {
 }
 
 const noticeHeading = (container: HTMLElement) =>
-  [...container.querySelectorAll("h2")].find((heading) => heading.textContent === "Integritet");
+  [...container.querySelectorAll("h2")].find(
+    (heading) => heading.textContent === "Integritetspolicy",
+  );
 
 describe("finding the privacy notice", () => {
   test("the bottom of Så spelar du links to it, and following the link closes the rules", async () => {
     const container = await mountApp("/");
     await click(byLabel(container, "Så spelar du"));
-    const rulesLink = link(container, "Integritet och data");
+    const rulesLink = link(container, "Integritetspolicy");
     expect(rulesLink.getAttribute("href")).toBe("/integritet");
 
     await click(rulesLink);
@@ -105,14 +110,14 @@ describe("finding the privacy notice", () => {
     expect(container.querySelector("dialog")).toBeNull();
   });
 
-  test.each(["/", "/fri", "/resplan"])(
-    "at %p a footer at the bottom of the page links to it",
+  test.each(["/fri", "/resplan"])(
+    "at %p, with no trip board, a footer at the bottom of the page links to it",
     async (path) => {
       const container = await mountApp(path);
       const footer = container.querySelector("main > footer:last-child");
       const footerLink = footer?.querySelector("a");
 
-      expect(footerLink?.textContent).toBe("Integritet");
+      expect(footerLink?.textContent).toBe("Integritetspolicy");
       expect(footerLink?.getAttribute("href")).toBe("/integritet");
 
       await click(footerLink as HTMLAnchorElement);
@@ -121,6 +126,31 @@ describe("finding the privacy notice", () => {
       expect(noticeHeading(container)).toBeDefined();
     },
   );
+
+  test("on a trip board it sits beside Rapportera fel, and the page's footer line is left out", async () => {
+    const container = await mountApp("/", testSource());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const credits = container.querySelector("footer.credits");
+    const links = [...(credits?.children ?? [])]
+      .filter((child) => child.tagName === "A")
+      .map((child) => child.textContent);
+
+    expect(links).toEqual(["Rapportera fel", "Integritetspolicy"]);
+    expect(container.querySelector(".site-footer")).toBeNull();
+    expect(container.querySelectorAll('a[href="/integritet"]')).toHaveLength(1);
+
+    await click(byLabel(container, "Fri resa"));
+    expect(container.querySelector(".site-footer a")?.textContent).toBe("Integritetspolicy");
+    await click(link(container, "Åkle"));
+    expect(container.querySelector(".site-footer")).toBeNull();
+
+    await click(link(container, "Integritetspolicy"));
+
+    expect(dom.window.location.pathname).toBe("/integritet");
+    expect(noticeHeading(container)).toBeDefined();
+  });
 
   test("the notice itself has no footer link to itself", async () => {
     const container = await mountApp("/integritet");

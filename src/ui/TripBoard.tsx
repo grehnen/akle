@@ -24,6 +24,7 @@ import { GuessInput } from "./GuessInput";
 import { HintSection } from "./HintSection";
 import { useOnScreenKeyboard } from "./onScreenKeyboard";
 import { PacingContext } from "./pacing";
+import { PrivacyLink, useCarriesPrivacyLink } from "./siteFooter";
 import {
   applyGuessInput,
   enterTarget,
@@ -59,7 +60,7 @@ type TripBoardProps<T extends Trip> = {
   /** Whether the finished game's result starts collapsed, as the screen remembers it. */
   resultClosed?: boolean;
   onResultClosedChange?: (closed: boolean) => void;
-  /** Links put in the footer before the data credits, such as Rapportera fel. */
+  /** Links put in the footer before the privacy link and the data credits, such as Rapportera fel. */
   footerLinks?: ReactNode;
   /** Shown above the guess input while the trip is played, such as its thinking-time bar. */
   clock?: ReactNode;
@@ -115,7 +116,9 @@ export function TripBoard<T extends Trip>({
   concealed = false,
   onMapReady,
 }: TripBoardProps<T>) {
-  const [input, setInput] = useState<Omit<GuessSession<T>, "game">>({ text: "" });
+  const [input, setInput] = useState<Omit<GuessSession<T>, "game">>({
+    text: "",
+  });
   const { toast, announcement } = input;
   const update = (change: (session: GuessSession<T>) => GuessSession<T>) => {
     const { game: nextGame, ...nextInput } = change({ ...input, game });
@@ -187,6 +190,7 @@ export function TripBoard<T extends Trip>({
     if (window.matchMedia(TOUCH_SCREEN_QUERY).matches) return;
     guessInput.current?.focus({ preventScroll: true });
   }, [openedByPlayer, concealed, finished]);
+  useCarriesPrivacyLink(!concealed);
   const keyboardOpen = useOnScreenKeyboard();
   const mapFrame = useRef<HTMLDivElement>(null);
   const signs = useRef<HTMLHeadingElement>(null);
@@ -320,7 +324,10 @@ export function TripBoard<T extends Trip>({
                       {index + 1}. {nameOf(card.code)} {card.feedback}
                     </span>
                     <span className="visually-hidden">
-                      {guessCardText(card, { number: index + 1, name: nameOf(card.code) })}
+                      {guessCardText(card, {
+                        number: index + 1,
+                        name: nameOf(card.code),
+                      })}
                     </span>
                   </li>
                 </Fragment>
@@ -359,6 +366,8 @@ export function TripBoard<T extends Trip>({
       {!concealed && (
         <footer className="credits">
           {footerLinks}
+          {footerLinks && <span aria-hidden="true">·</span>}
+          <PrivacyLink />
           <p>
             Kommungränser och grannar bygger på data från{" "}
             <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> och

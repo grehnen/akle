@@ -101,7 +101,7 @@ export function RulesDialog({ onClose }: RulesDialogProps) {
         </RulesSection>
       </div>
       <p className="rules-source">
-        <AppLink href={PRIVACY_PATH}>Integritet och data</AppLink>
+        <AppLink href={PRIVACY_PATH}>Integritetspolicy</AppLink>
         <span aria-hidden="true"> · </span>
         <a href={REPOSITORY_URL} target="_blank" rel="noreferrer">
           Åkle på GitHub

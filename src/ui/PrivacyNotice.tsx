@@ -8,19 +8,19 @@ export const PRIVACY_PATH = "/integritet";
 const LAST_CHANGED = { date: "2026-12-21", text: "21 december 2026" };
 
 /** Who answers for the data: a placeholder until launch, like the address below. */
-const CONTROLLER = "[namn fylls i före lansering]";
+const CONTROLLER = "Emil Grehn";
 
 /**
  * The contact address's mailbox: a placeholder until Åkle has its own address, which must be in
  * place before launch. It's kept apart from the domain and only put together once the player asks
  * for it, so the address appears nowhere as one string for scrapers to find.
  */
-const CONTACT_MAILBOX = "integritet";
+const CONTACT_MAILBOX = "akle";
 
 const IMY_URL = "https://www.imy.se/";
 
 /** The contact address's domain, label by label; see {@link CONTACT_MAILBOX}. */
-const CONTACT_DOMAIN_LABELS = ["akle", "invalid"];
+const CONTACT_DOMAIN_LABELS = ["grehn", "net"];
 
 /**
  * The privacy notice at /integritet, in Swedish: what joining global statistik and topplistor
@@ -29,7 +29,7 @@ const CONTACT_DOMAIN_LABELS = ["akle", "invalid"];
 export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
   return (
     <article className="privacy-notice" aria-labelledby="privacy-heading">
-      <h2 id="privacy-heading">Integritet</h2>
+      <h2 id="privacy-heading">Integritetspolicy</h2>
       <p className="privacy-changed">
         Senast ändrad <time dateTime={LAST_CHANGED.date}>{LAST_CHANGED.text}</time>
       </p>

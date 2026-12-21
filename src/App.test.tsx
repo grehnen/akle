@@ -118,7 +118,7 @@ describe("App", () => {
       const markup = renderToStaticMarkup(<App source={neverLoads} path={path} />);
 
       expect(markup).toContain('<h1><a href="/">Åkle</a></h1>');
-      expect(markup).toMatch(/<h2[^>]*>Integritet<\/h2>/);
+      expect(markup).toMatch(/<h2[^>]*>Integritetspolicy<\/h2>/);
       expect(markup).not.toContain("Laddar dagens resa");
     },
   );

@@ -734,7 +734,7 @@ ol[aria-label="Gissningar"] li {
   font-size: 0.8rem;
 }
 
-/* Only the standalone link gets a full tap target; links inside the credit sentence stay inline. */
+/* Only the standalone links get a full tap target; links inside the credit sentence stay inline. */
 .credits > a {
   display: inline-flex;
   align-items: center;
