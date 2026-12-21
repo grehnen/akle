@@ -128,3 +128,24 @@ describe("finding the privacy notice", () => {
     expect(container.querySelector('footer a[href="/integritet"]')).toBeNull();
   });
 });
+
+describe("the contact address", () => {
+  const button = (container: HTMLElement) =>
+    [...container.querySelectorAll("button")].find(
+      (candidate) => candidate.textContent === "Visa e-postadress",
+    );
+
+  test("is hidden until Visa e-postadress, which gives way to it as a focused mailto link", async () => {
+    const container = await mountApp("/integritet");
+    expect(container.querySelector('a[href^="mailto:"]')).toBeNull();
+    expect(container.textContent).not.toMatch(/[\w.-]+@[\w-]+\.\w+/);
+
+    await click(button(container) as HTMLButtonElement);
+
+    const mailto = container.querySelector<HTMLAnchorElement>('a[href^="mailto:"]');
+    expect(mailto?.textContent).toMatch(/^[\w.-]+@[\w-]+(\.[\w-]+)+$/);
+    expect(mailto?.getAttribute("href")).toBe(`mailto:${mailto?.textContent}`);
+    expect(dom.window.document.activeElement).toBe(mailto);
+    expect(button(container)).toBeUndefined();
+  });
+});
