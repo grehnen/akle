@@ -56,9 +56,26 @@ function lostTripNumbers(history: History): number[] {
     .map(([tripNumber]) => Number(tripNumber));
 }
 
-/** Whether a path is the given page, however the server or the dev server spells it. */
-function isPagePath(path: string, page: string): boolean {
-  return [page, `${page}/`, `${page}.html`].includes(path);
+/** The app's pages: today's trip at `/`, and those at their own paths. */
+type Page = "daily" | "free-play" | "itinerary" | "privacy";
+
+const PAGE_PATHS: [Page, string][] = [
+  ["free-play", FREE_PLAY_PATH],
+  ["itinerary", ITINERARY_PATH],
+  ["privacy", PRIVACY_PATH],
+];
+
+const PAGE_TITLES: Record<Page, string> = {
+  daily: "Åkle",
+  "free-play": "Åkle – Fri resa",
+  itinerary: "Åkle – Resplan",
+  privacy: "Åkle – Integritet",
+};
+
+/** The page at a path, however the server or the dev server spells it; today's trip otherwise. */
+function pageAt(path: string): Page {
+  const found = PAGE_PATHS.find(([, page]) => [page, `${page}/`, `${page}.html`].includes(path));
+  return found?.[0] ?? "daily";
 }
 
 export function App({
@@ -127,9 +144,7 @@ export function App({
   const [visit, setVisit] = useState(0);
   // Whether this visit came by a link within the app, rather than loading the page or Back.
   const [arrivedInApp, setArrivedInApp] = useState(false);
-  const freePlay = isPagePath(path, FREE_PLAY_PATH);
-  const itinerary = isPagePath(path, ITINERARY_PATH);
-  const privacy = isPagePath(path, PRIVACY_PATH);
+  const page = pageAt(path);
   // Without today's trip (still loading, or no trip today) there is no streak to keep alive.
   const today = daily?.kind === "trip" ? daily.trip.number : Number.POSITIVE_INFINITY;
   const distances: TripDistances = useMemo(
@@ -153,14 +168,8 @@ export function App({
   }, []);
 
   useEffect(() => {
-    document.title = freePlay
-      ? "Åkle – Fri resa"
-      : itinerary
-        ? "Åkle – Resplan"
-        : privacy
-          ? "Åkle – Integritet"
-          : "Åkle";
-  }, [freePlay, itinerary, privacy]);
+    document.title = PAGE_TITLES[page];
+  }, [page]);
 
   const navigate = useCallback((to: string, state?: unknown) => {
     window.history.pushState(state ?? null, "", to);
@@ -190,6 +199,58 @@ export function App({
     }
   }, []);
 
+  function pageContent() {
+    switch (page) {
+      case "privacy":
+        return (
+          <PrivacyNotice device={{ storage: progressStorage, fetch: apiFetch, sender, saveFile }} />
+        );
+      case "free-play":
+        return (
+          <FreePlayView
+            key={visit}
+            source={source}
+            now={openedAt}
+            linkPayload={new URLSearchParams(search).get("r") ?? undefined}
+            pageState={pageState}
+            onShowTripLink={showTripLink}
+            storage={progressStorage}
+            sessionStorage={sessionStorage}
+            clock={clock}
+            globalStats={globalStats}
+          />
+        );
+      case "itinerary":
+        return (
+          <ItineraryView
+            key={visit}
+            source={source}
+            now={openedAt}
+            linkPayload={new URLSearchParams(search).get("r") ?? undefined}
+            title={new URLSearchParams(search).get("namn") ?? undefined}
+            onPlay={navigate}
+            storage={progressStorage}
+            sessionStorage={sessionStorage}
+            clock={clock}
+            globalStats={globalStats}
+          />
+        );
+      case "daily":
+        return failed ? (
+          <p role="alert">Kunde inte ladda dagens resa. Försök igen senare.</p>
+        ) : (
+          <DailyTripView
+            daily={daily}
+            distances={distances}
+            storage={progressStorage}
+            sessionStorage={sessionStorage}
+            now={openedAt}
+            globalStats={globalStats}
+          />
+        );
+    }
+  }
+
   return (
     <PacingContext value={pacing}>
       <MapLibreLoaderContext value={loadMap}>
@@ -215,19 +276,19 @@ export function App({
               >
                 <StatsIcon />
               </button>
-              {freePlay || itinerary || privacy ? (
+              {page === "daily" ? (
+                <h1>Åkle</h1>
+              ) : (
                 <h1>
                   <AppLink href="/">Åkle</AppLink>
                 </h1>
-              ) : (
-                <h1>Åkle</h1>
               )}
               <AppLink
                 href={ITINERARY_PATH}
                 className="header-button itinerary-open"
                 aria-label="Resplan"
                 title="Resplan"
-                aria-current={itinerary ? "page" : undefined}
+                aria-current={page === "itinerary" ? "page" : undefined}
               >
                 {/* A placeholder icon until itineraries get their own. */}
                 <span aria-hidden="true">🗺</span>
@@ -237,7 +298,7 @@ export function App({
                 className="header-button free-play-open"
                 aria-label="Fri resa"
                 title="Fri resa"
-                aria-current={freePlay ? "page" : undefined}
+                aria-current={page === "free-play" ? "page" : undefined}
               >
                 {/* A placeholder icon until free play gets its own. */}
                 <span aria-hidden="true">🎲</span>
@@ -250,49 +311,8 @@ export function App({
                 onClose={() => setStatsOpen(false)}
               />
             )}
-            {privacy ? (
-              <PrivacyNotice
-                device={{ storage: progressStorage, fetch: apiFetch, sender, saveFile }}
-              />
-            ) : freePlay ? (
-              <FreePlayView
-                key={visit}
-                source={source}
-                now={openedAt}
-                linkPayload={new URLSearchParams(search).get("r") ?? undefined}
-                pageState={pageState}
-                onShowTripLink={showTripLink}
-                storage={progressStorage}
-                sessionStorage={sessionStorage}
-                clock={clock}
-                globalStats={globalStats}
-              />
-            ) : itinerary ? (
-              <ItineraryView
-                key={visit}
-                source={source}
-                now={openedAt}
-                linkPayload={new URLSearchParams(search).get("r") ?? undefined}
-                title={new URLSearchParams(search).get("namn") ?? undefined}
-                onPlay={navigate}
-                storage={progressStorage}
-                sessionStorage={sessionStorage}
-                clock={clock}
-                globalStats={globalStats}
-              />
-            ) : failed ? (
-              <p role="alert">Kunde inte ladda dagens resa. Försök igen senare.</p>
-            ) : (
-              <DailyTripView
-                daily={daily}
-                distances={distances}
-                storage={progressStorage}
-                sessionStorage={sessionStorage}
-                now={openedAt}
-                globalStats={globalStats}
-              />
-            )}
-            {!privacy && (
+            {pageContent()}
+            {page !== "privacy" && (
               <footer className="site-footer">
                 <AppLink href={PRIVACY_PATH}>Integritet</AppLink>
               </footer>
