@@ -193,6 +193,34 @@ describe("the finished game's result", () => {
     expect(selectedTab(await openFinishedGame(session, trip.number + 1))).toBe("Min statistik");
   });
 
+  test("switching between Min rutt and Kortaste rutt keeps the same map, redrawing its route", async () => {
+    const container = await openFinishedGame(memoryStorage());
+    const map = container.querySelector(".satellite-map");
+    expect(map?.getAttribute("aria-label")).toBe(
+      "Bästa vägen med dina gissningar från Nynäshamn till Trosa",
+    );
+    await act(async () => buttonNamed(container, "Kortaste rutt").click());
+
+    expect(container.querySelector(".satellite-map")).toBe(map);
+    expect(map?.getAttribute("aria-label")).toBe("Kortaste rutten från Nynäshamn till Trosa");
+    expect(container.querySelector("#result-panel-shortest")?.contains(map!)).toBe(true);
+    await act(async () => buttonNamed(container, "Min rutt").click());
+
+    expect(container.querySelector(".satellite-map")).toBe(map);
+    expect(container.querySelector("#result-panel-mine")?.contains(map!)).toBe(true);
+  });
+
+  test("every tab controls a panel that exists", async () => {
+    const container = await openFinishedGame(memoryStorage());
+    for (const name of ["Min rutt", "Kortaste rutt", "Min statistik"]) {
+      await act(async () => buttonNamed(container, name).click());
+      for (const tab of container.querySelectorAll('[role="tab"]')) {
+        const panel = container.querySelector(`#${tab.getAttribute("aria-controls")}`);
+        expect(panel?.getAttribute("aria-labelledby")).toBe(tab.id);
+      }
+    }
+  });
+
   test("arrow keys, Home and End move between tabs, selecting and focusing them", async () => {
     const container = await openFinishedGame(memoryStorage());
     const press = (key: string) =>
