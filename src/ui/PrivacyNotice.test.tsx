@@ -62,13 +62,15 @@ describe("the privacy notice", () => {
     );
   });
 
-  test("says no IP addresses or cookies are stored, and that calls are limited per hashed ID", () => {
-    const notice = text(renderToStaticMarkup(<PrivacyNotice />));
+  test("says no IP addresses or cookies are stored, that Cloudflare limits calls per IP address and uses IP addresses itself", () => {
+    const markup = renderToStaticMarkup(<PrivacyNotice />);
+    const notice = text(markup);
 
     expect(notice).toContain("Åkle sparar inga IP-adresser och använder inga kakor.");
     expect(notice).toContain(
-      "Cloudflare, som driver servern, tar emot din IP-adress när sidan och svaren skickas till dig, men Åkle loggar inga anrop. För att stoppa missbruk begränsar Cloudflare hur många anrop som kan göras från samma IP-adress på kort tid.",
+      "Cloudflare, som driver servern, tar emot din IP-adress när sidan och svaren skickas till dig, men Åkle loggar inga anrop. För att stoppa missbruk begränsar Cloudflare hur många anrop som kan göras från samma IP-adress på kort tid. Cloudflare får också använda IP-adresser för att skydda sina tjänster mot attacker, enligt Cloudflares integritetspolicy",
     );
+    expect(markup).toContain('href="https://www.cloudflare.com/privacypolicy/"');
     expect(notice).not.toContain("31 dagar");
     expect(notice).toContain("IMY");
     expect(notice).toContain("13 år");
