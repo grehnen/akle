@@ -1,6 +1,9 @@
 import type { PlayerExport } from "../api/contract";
 import type { D1Database } from "./d1";
+import { ITINERARY_BOARD } from "./itineraryResult";
+import { type BoardTable, storedFields } from "./leaderboard";
 import type { Player } from "./player";
+import { TRIP_BOARD } from "./tripResult";
 
 type Row = Record<string, unknown>;
 
@@ -38,31 +41,18 @@ export async function exportPlayer(db: D1Database, player: Player): Promise<Play
       backfilled: flag(row.backfilled),
       receivedAt: receivedTime(row.received_at),
     })),
-    tripResults: trips!.results.map((row) => ({
-      pool: String(row.pool_key),
-      scoringVersion: Number(row.scoring_version),
-      won: flag(row.won),
-      extra: row.extra as number | null,
-      away: row.away as number | null,
-      perfect: flag(row.perfect),
-      givenUp: flag(row.given_up),
-      hintsUsed: Number(row.hints_used),
-      timeouts: Number(row.timeouts),
-      score: Number(row.score),
-      time: row.time as number | null,
-      receivedAt: receivedTime(row.received_at),
-    })),
-    itineraryResults: itineraries!.results.map((row) => ({
-      pool: String(row.pool_key),
-      scoringVersion: Number(row.scoring_version),
-      tripsWon: Number(row.trips_won),
-      trips: Number(row.trips),
-      score: Number(row.score),
-      tieBreakerTime: row.tie_breaker_time as number | null,
-      receivedAt: receivedTime(row.received_at),
-    })),
+    tripResults: trips!.results.map((row) => boardResult(TRIP_BOARD, row)),
+    itineraryResults: itineraries!.results.map((row) => boardResult(ITINERARY_BOARD, row)),
   };
 }
+
+/** A trip or itinerary result row as exported: its pool, its fields and when it came. */
+const boardResult = <Fields>(board: BoardTable<Fields>, row: Row) => ({
+  pool: String(row.pool_key),
+  scoringVersion: Number(row.scoring_version),
+  ...storedFields(board, row),
+  receivedAt: receivedTime(row.received_at),
+});
 
 /**
  * Erases the player: every result row and their `players` row, in one transaction. The daily

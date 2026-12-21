@@ -1,7 +1,13 @@
 import { type Leaderboard, LEADERBOARD_TOP, type LeaderboardRowBase } from "../api/contract";
-import type { D1Database, D1Value } from "./d1";
+import type { D1Database, D1PreparedStatement, D1Value } from "./d1";
 import type { Player } from "./player";
 import { SCORING_VERSION } from "./scoringVersion";
+
+/** What a board row holds of its result, without its rank, name and whether it's the caller's. */
+export type RowFields<Row extends LeaderboardRowBase> = Omit<Row, keyof LeaderboardRowBase>;
+
+/** A result's field as its table stores it: its column, a boolean as a 0/1 `flag`. */
+export type StoredField<Fields> = { field: keyof Fields & string; column: string; flag?: true };
 
 /**
  * A results table a leaderboard is read from. Every such table has `pool_key`,
@@ -12,12 +18,49 @@ export type BoardTable<Fields> = {
   table: string;
   /** The columns that rank a result, best first; results equal in all of them tie. */
   ranking: { column: string; direction: "ASC" | "DESC" }[];
-  /** The columns a row shows, read into `toRow`. */
-  columns: string[];
-  toRow(record: Record<string, unknown>): Fields;
+  /** Every field a result stores besides those every such table has, in column order. */
+  fields: StoredField<Fields>[];
 };
 
 type Board<Fields> = Leaderboard<Fields & LeaderboardRowBase>;
+
+/** A stored result's fields, read from its table's columns. */
+export function storedFields<Fields>(board: BoardTable<Fields>, record: Record<string, unknown>) {
+  return Object.fromEntries(
+    board.fields.map(({ field, column, flag }) => [
+      field,
+      flag ? record[column] === 1 : record[column],
+    ]),
+  ) as Fields;
+}
+
+/**
+ * The insert for a result under the current scoring version. It hits the unique key when the
+ * player already has one for the pool and then does nothing; it returns a row only when it
+ * stored one.
+ */
+export function insertResult<Fields>(
+  db: D1Database,
+  board: BoardTable<Fields>,
+  player: Player,
+  result: Fields & { poolKey: string },
+  receivedAt: number,
+): D1PreparedStatement {
+  const columns = board.fields.map(({ column }) => column);
+  const values = board.fields.map(({ field, flag }) =>
+    flag ? (result[field] ? 1 : 0) : (result[field] as D1Value),
+  );
+  // The pool, scoring version, player and time received besides the result's own columns.
+  const placeholders = Array.from({ length: columns.length + 4 }, (_, index) => `?${index + 1}`);
+  return db
+    .prepare(
+      `INSERT INTO ${board.table} (pool_key, scoring_version, player_hash, ${columns.join(", ")},
+         received_at)
+       VALUES (${placeholders.join(", ")})
+       ON CONFLICT DO NOTHING RETURNING pool_key`,
+    )
+    .bind(result.poolKey, SCORING_VERSION, player.idHash, ...values, receivedAt);
+}
 
 /**
  * A pool's board: its player count, its top rows (every row with `all`) and the caller's own
@@ -36,7 +79,7 @@ export async function readLeaderboard<Fields>(
     ...ranking.map(({ column, direction }) => `${column} ${direction}`),
     "received_at ASC",
   ].join(", ");
-  const selected = [...ranking.map(({ column }) => column), ...board.columns]
+  const selected = [...ranking.map(({ column }) => column), ...board.fields.map((f) => f.column)]
     .filter((column, index, columns) => columns.indexOf(column) === index)
     .map((column) => `results.${column} AS ${column}`)
     .join(", ");
@@ -70,7 +113,7 @@ export async function readLeaderboard<Fields>(
     rank,
     name: typeof record.name === "string" ? record.name : null,
     you: record.you === 1,
-    ...board.toRow(record),
+    ...storedFields(board, record),
   });
   let rank = 0;
   let previous: Record<string, unknown> | undefined;

@@ -8,12 +8,9 @@ import { decodeLinkPayload, encodeLinkPayload, type LinkedTrip } from "../freePl
 import { freePlayRules } from "../freePlay/modeRules";
 import { pickedTrip } from "../freePlay/endpoints";
 import type { GraphVersion } from "../graph/graphVersion";
-import type { D1Database, D1PreparedStatement } from "./d1";
 import type { GameData } from "./gameData";
-import type { BoardTable } from "./leaderboard";
-import type { Player } from "./player";
+import type { BoardTable, RowFields } from "./leaderboard";
 import { replayGame, type SubmittedGame } from "./replay";
-import { SCORING_VERSION } from "./scoringVersion";
 
 /** The least time a tie-breaker win may take per counted guess; a faster one is rejected. */
 export const MIN_TIE_BREAKER_MS_PER_GUESS = 500;
@@ -33,7 +30,7 @@ export function readTripLink(payload: string): TripLink | undefined {
 }
 
 /** The derived values a free-play trip result is stored as; the game itself is thrown away. */
-export type TripResult = Omit<TripLeaderboardRow, "rank" | "name" | "you"> & { poolKey: string };
+export type TripResult = RowFields<TripLeaderboardRow> & { poolKey: string };
 
 /**
  * Replays a free-play trip game on the graph version its link pins, under its mode's rules.
@@ -135,69 +132,23 @@ function keepsModeStamps({ mode }: LinkedTrip, game: SubmittedGame, inItinerary:
   }
 }
 
-/**
- * The insert for a free-play trip result under the current scoring version. It hits the unique
- * key when the player already has one for the link and then does nothing; it returns a row only
- * when it stored one.
- */
-export function insertTripResult(
-  db: D1Database,
-  player: Player,
-  result: TripResult,
-  receivedAt: number,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `INSERT INTO trip_results (pool_key, scoring_version, player_hash, won, extra, away,
-         perfect, given_up, hints_used, timeouts, score, time, received_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
-       ON CONFLICT DO NOTHING RETURNING pool_key`,
-    )
-    .bind(
-      result.poolKey,
-      SCORING_VERSION,
-      player.idHash,
-      result.won ? 1 : 0,
-      result.extra,
-      result.away,
-      result.perfect ? 1 : 0,
-      result.givenUp ? 1 : 0,
-      result.hintsUsed,
-      result.timeouts,
-      result.score,
-      result.time,
-      receivedAt,
-    );
-}
-
 /** A free-play trip link's board: wins first, then lower score, then shorter time. */
-export const TRIP_BOARD: BoardTable<Omit<TripLeaderboardRow, "rank" | "name" | "you">> = {
+export const TRIP_BOARD: BoardTable<RowFields<TripLeaderboardRow>> = {
   table: "trip_results",
   ranking: [
     { column: "won", direction: "DESC" },
     { column: "score", direction: "ASC" },
     { column: "time", direction: "ASC" },
   ],
-  columns: [
-    "won",
-    "perfect",
-    "extra",
-    "away",
-    "given_up",
-    "hints_used",
-    "timeouts",
-    "score",
-    "time",
+  fields: [
+    { field: "won", column: "won", flag: true },
+    { field: "extra", column: "extra" },
+    { field: "away", column: "away" },
+    { field: "perfect", column: "perfect", flag: true },
+    { field: "givenUp", column: "given_up", flag: true },
+    { field: "hintsUsed", column: "hints_used" },
+    { field: "timeouts", column: "timeouts" },
+    { field: "score", column: "score" },
+    { field: "time", column: "time" },
   ],
-  toRow: (record) => ({
-    won: record.won === 1,
-    perfect: record.perfect === 1,
-    extra: record.extra as number | null,
-    away: record.away as number | null,
-    givenUp: record.given_up === 1,
-    hintsUsed: record.hints_used as number,
-    timeouts: record.timeouts as number,
-    score: record.score as number,
-    time: record.time as number | null,
-  }),
 };
