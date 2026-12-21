@@ -64,8 +64,9 @@ export function insertResult<Fields>(
 
 /**
  * A pool's board: its player count, its top rows (every row with `all`) and the caller's own
- * row, each with its rank. Results that tie share a rank and keep the order they were received
- * in. A row's name is its player's Smeknamn, null for a player without one.
+ * row, each with its rank, and the caller's saved Smeknamn. Results that tie share a rank and
+ * keep the order they were received in. A row's name is its player's Smeknamn, null for a player
+ * without one.
  */
 export async function readLeaderboard<Fields>(
   db: D1Database,
@@ -86,7 +87,7 @@ export async function readLeaderboard<Fields>(
   const ownHash: D1Value = player?.idHash ?? null;
   const pool = `results.pool_key = ?1 AND results.scoring_version = ?2`;
 
-  const [counted, listed, owned] = await db.batch([
+  const [counted, listed, owned, caller] = await db.batch([
     db
       .prepare(`SELECT COUNT(*) AS players FROM ${table} AS results WHERE ${pool}`)
       .bind(poolKey, SCORING_VERSION),
@@ -107,6 +108,7 @@ export async function readLeaderboard<Fields>(
          WHERE ${pool} AND results.player_hash = ?3`,
       )
       .bind(poolKey, SCORING_VERSION, ownHash),
+    db.prepare("SELECT nickname FROM players WHERE id_hash = ?1").bind(ownHash),
   ]);
 
   const toRow = (record: Record<string, unknown>, rank: number) => ({
@@ -125,10 +127,12 @@ export async function readLeaderboard<Fields>(
     return toRow(record, rank);
   });
   const own = owned.results[0];
+  const savedName = caller.results[0]?.nickname;
   return {
     players: Number(counted.results[0]?.players ?? 0),
     rows,
     own: own ? toRow(own, Number(own.rank)) : null,
+    nickname: typeof savedName === "string" ? savedName : null,
   };
 }
 

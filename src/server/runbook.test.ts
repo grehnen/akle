@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PLAYER_ID_HEADER } from "../api/contract";
+import { cleanNickname } from "../engine/nickname";
 import { encodeLinkPayload, type LinkedTrip } from "../freePlay/linkPayload";
 import { api, DEC_20, PLAYER_HASH, PLAYER_ID } from "./testApi";
 
@@ -143,6 +144,13 @@ describe("the maintainer runbook", () => {
         itinerary_results: 1,
       },
     ]);
+  });
+
+  test("can quote a Smeknamn in SQL, as no saved name contains '", () => {
+    expect(section("Finding a player by Smeknamn")).toContain("A Smeknamn can't contain `'`");
+    for (const typed of ["O'Brien", "'; DROP TABLE players; --", "Snabb'", "''"]) {
+      expect(cleanNickname(typed).kind).toBe("invalid");
+    }
   });
 
   test.each([

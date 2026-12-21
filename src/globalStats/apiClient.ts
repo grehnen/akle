@@ -1,6 +1,8 @@
 import {
   type DailyPool,
   type ItineraryLeaderboard,
+  type NicknameRequest,
+  type NicknameResponse,
   PLAYER_ID_HEADER,
   type PlayerExport,
   type ResultAnswer,
@@ -112,4 +114,27 @@ export function loadPlayerData(fetch: ApiFetch, playerId: string): Promise<ApiRe
 /** `DELETE /api/player`: erases the player's server data, for _Lämna global statistik_. */
 export function deletePlayer(fetch: ApiFetch, playerId: string): Promise<ApiReply<void>> {
   return call(fetch, "/api/player", playerId, { method: "DELETE" }, async () => {});
+}
+
+/**
+ * `PUT /api/player/nickname`: saves the Smeknamn, answering with the name as the server cleaned
+ * it. Check it with `cleanNickname` first: `refused` with 400 is a name against the rules, 422 a
+ * name on the server's blocklist.
+ */
+export async function saveNickname(
+  fetch: ApiFetch,
+  playerId: string,
+  nickname: string,
+): Promise<ApiReply<string>> {
+  const reply = await call<NicknameResponse>(fetch, "/api/player/nickname", playerId, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nickname } satisfies NicknameRequest),
+  });
+  return reply.kind === "ok" ? { kind: "ok", value: reply.value.nickname } : reply;
+}
+
+/** `DELETE /api/player/nickname`: clears the Smeknamn, making the player _Anonym_ again. */
+export function clearNickname(fetch: ApiFetch, playerId: string): Promise<ApiReply<void>> {
+  return call(fetch, "/api/player/nickname", playerId, { method: "DELETE" }, async () => {});
 }

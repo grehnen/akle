@@ -27,7 +27,7 @@ export async function exportPlayer(db: D1Database, player: Player): Promise<Play
           idHash: String(stored.id_hash),
           firstSeen: String(stored.first_seen),
           lastSeen: String(stored.last_seen),
-          nickname: (stored.nickname as string | null) ?? null,
+          nickname: typeof stored.nickname === "string" ? stored.nickname : null,
         }
       : null,
     dailyResults: daily!.results.map((row) => ({

@@ -83,11 +83,20 @@ export function api(startAt = DEC_20, gameData: GameData = gameDataFrom(testSour
       }),
       { DB: d1 },
     );
+  /** Any request, for the methods `get` and `post` don't cover. */
+  const send = (
+    method: string,
+    path: string,
+    { body, headers = {} }: { body?: BodyInit; headers?: Record<string, string> } = {},
+  ) =>
+    worker.fetch(new Request(`https://akle.example${path}`, { method, body, headers }), {
+      DB: d1,
+    });
   /** Sends results as a player, `PLAYER_ID` unless another is given. */
   const submit = (items: unknown[], playerId = PLAYER_ID) =>
     post("/api/results", JSON.stringify({ items }), { [PLAYER_ID_HEADER]: playerId });
   const passTime = (ms: number) => {
     now += ms;
   };
-  return { worker, get, post, submit, passTime, sqlite, d1 };
+  return { worker, get, post, send, submit, passTime, sqlite, d1 };
 }
