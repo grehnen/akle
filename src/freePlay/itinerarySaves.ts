@@ -1,17 +1,19 @@
 import { reviewGame } from "../engine/game";
-import { forgetCounted, type SendState, sendStateOf } from "../globalStats/sentMarker";
+import { readSendState, type SendState } from "../globalStats/sentMarker";
 import type { KeyValueStorage } from "../progress/storage";
 import { type Itinerary, itineraryLinkPath } from "./itineraryLink";
 import type { PinnedVersion } from "./currentVersion";
 import { type ItineraryPlay, itineraryStage } from "./itineraryPlay";
 import type { LinkedTrip } from "./linkPayload";
 import {
+  forgetCountedSends,
+  keptSendState,
   markPlayed,
   putSave,
   readSaves,
   type SavedGameKind,
-  updateEverySave,
-  updateSave,
+  saveSendState,
+  updateSaveSendState,
 } from "./savedGames";
 import {
   isCount,
@@ -63,15 +65,13 @@ export function saveItinerary(storage: KeyValueStorage, saved: SavedItinerary): 
   if (!play.begun) return;
   const isSave = (other: StoredItinerarySave) => isSaveOf(other, saved);
   const storedPlay = { current: play.current, games: play.games.map(storeGame) };
-  // What the server answered belongs to this very play; any other play of the link starts unsent.
   const previous = readSaves(storage, ITINERARY_SAVES).find(isSave);
-  const samePlay = previous && JSON.stringify(previous.play) === JSON.stringify(storedPlay);
   const stored: StoredItinerarySave = {
     versionOrdinal,
     ...(title !== undefined && { title }),
     trips: trips.map(storeTrip),
     play: storedPlay,
-    ...(samePlay && sendStateOf(previous)),
+    ...keptSendState(previous, (save) => save.play, storedPlay),
   };
   putSave(storage, ITINERARY_SAVES, stored, isSave);
 }
@@ -92,8 +92,7 @@ export function itinerarySendState(
   storage: KeyValueStorage,
   itinerary: ItineraryIdentity,
 ): SendState | undefined {
-  const save = readSaves(storage, ITINERARY_SAVES).find((other) => isSaveOf(other, itinerary));
-  return save && sendStateOf(save);
+  return saveSendState(storage, ITINERARY_SAVES, (save) => isSaveOf(save, itinerary));
 }
 
 /**
@@ -105,15 +104,7 @@ export function updateItinerarySendState(
   itinerary: ItineraryIdentity,
   change: (state: SendState) => SendState,
 ): void {
-  updateSave(
-    storage,
-    ITINERARY_SAVES,
-    (save) => isSaveOf(save, itinerary),
-    (save) => {
-      const { sent: _sent, failedSends: _failed, ...rest } = save;
-      return { ...rest, ...change(sendStateOf(save)) };
-    },
-  );
+  updateSaveSendState(storage, ITINERARY_SAVES, (save) => isSaveOf(save, itinerary), change);
 }
 
 /**
@@ -209,7 +200,7 @@ export function unfinishedItinerary(
 /** An itinerary's save, when it's whole; any part out of shape makes it unreadable. */
 function readItinerarySave(stored: unknown): StoredItinerarySave | undefined {
   if (!isRecord(stored)) return undefined;
-  const { versionOrdinal, title, trips, play, sent, failedSends } = stored;
+  const { versionOrdinal, title, trips, play } = stored;
   if (!isCount(versionOrdinal)) return undefined;
   if (title !== undefined && typeof title !== "string") return undefined;
   if (!Array.isArray(trips) || !isRecord(play)) return undefined;
@@ -222,15 +213,10 @@ function readItinerarySave(stored: unknown): StoredItinerarySave | undefined {
     ...(title !== undefined && { title }),
     trips: linkedTrips,
     play: { current, games },
-    ...(sent !== undefined && { sent: sent as SendState["sent"] }),
-    ...(typeof failedSends === "number" && { failedSends }),
+    ...readSendState(stored),
   };
 }
 
-/**
- * Makes every save the server counted unsent again, for a player who left global statistik:
- * a later _Gå med_ sends them under the new ID. Rejected and given-up marks stay.
- */
-export function forgetCountedItinerarySends(storage: KeyValueStorage): void {
-  updateEverySave(storage, ITINERARY_SAVES, (save) => forgetCounted(save));
-}
+/** {@link forgetCountedSends} for every itinerary save. */
+export const forgetCountedItinerarySends = (storage: KeyValueStorage) =>
+  forgetCountedSends(storage, ITINERARY_SAVES);
