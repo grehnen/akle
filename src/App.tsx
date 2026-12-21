@@ -46,7 +46,7 @@ type AppProps = {
   globalStatsOpen?: boolean;
   /** Lets one tab at a time sweep unsent results; `navigator.locks` by default. */
   sweepLocks?: SweepLocks;
-  /** Hands the player a file, such as Dina data's export; a browser download by default. */
+  /** Hands the player a file, such as Din data's export; a browser download by default. */
   saveFile?: SaveFile;
 };
 

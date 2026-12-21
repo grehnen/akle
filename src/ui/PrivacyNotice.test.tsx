@@ -19,7 +19,7 @@ describe("the privacy notice", () => {
   test("says a player who hasn't joined has nothing on Åkle's server", () => {
     const markup = renderToStaticMarkup(<PrivacyNotice />);
 
-    expect(markup).toMatch(/<h3[^>]*>Dina data<\/h3>/);
+    expect(markup).toMatch(/<h3[^>]*>Din data<\/h3>/);
     expect(text(markup)).toContain(
       "Du har inte gått med, så Åkles server har inga uppgifter om dig.",
     );
@@ -36,7 +36,7 @@ describe("the privacy notice", () => {
       "Hur länge sparas uppgifterna?",
       "Dina rättigheter",
       "Bra att veta",
-      "Dina data",
+      "Din data",
     ]);
   });
 

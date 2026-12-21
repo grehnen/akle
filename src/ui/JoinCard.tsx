@@ -40,7 +40,7 @@ export function JoinCard({
         {earlierResults > 0
           ? `Dina resultat, även dina ${earlierResults} tidigare, skickas anonymt till Åkles server.`
           : "Dina resultat skickas anonymt till Åkles server."}{" "}
-        <AppLink href={PRIVACY_PATH}>Så hanteras dina data</AppLink>
+        <AppLink href={PRIVACY_PATH}>Så hanteras din data</AppLink>
       </p>
       <div className="join-actions">
         <button type="button" className="join-button" onClick={onJoin}>
