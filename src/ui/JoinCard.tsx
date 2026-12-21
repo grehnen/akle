@@ -27,7 +27,7 @@ export function JoinCard({
   const variant = prototypeVariant();
   if (variant) {
     const Variant = VARIANTS[variant];
-    return <Variant shows={shows} earlierResults={earlierResults} onJoin={onJoin} />;
+    return <Variant shows={shows} onJoin={onJoin} />;
   }
   if (later) {
     return (

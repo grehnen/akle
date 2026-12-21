@@ -29,19 +29,16 @@ export const VARIANT_NAMES: Record<VariantKey, string> = {
 
 export type VariantProps = {
   shows?: string;
-  earlierResults?: number;
   /** Starts folded, as after _Inte nu_. */
   folded?: boolean;
   onJoin?: () => void;
 };
 
-function Body({ earlierResults = 0 }: { earlierResults?: number }) {
+function Body() {
   return (
     <p className="jc-body">
-      Gå med i Åkles globala statistik för att se hur andra spelade.{" "}
-      {earlierResults > 0
-        ? `Dina resultat, även dina ${earlierResults} tidigare, skickas pseudonymiserade till Åkles server.`
-        : "Dina resultat skickas pseudonymiserade till Åkles server."}{" "}
+      Gå med i Åkles globala statistik för att se hur andra spelade. Dina resultat skickas
+      pseudonymiserade till Åkles server.{" "}
       <AppLink href={PRIVACY_PATH}>Så hanteras din data</AppLink>
     </p>
   );
@@ -67,7 +64,6 @@ const noop = () => {};
 
 export function VariantA({
   shows = "Global statistik",
-  earlierResults,
   folded = false,
   onJoin = noop,
 }: VariantProps) {
@@ -77,7 +73,7 @@ export function VariantA({
   return (
     <section className="join-card jc-card jc-a" aria-labelledby={headingId}>
       <h3 id={headingId}>Jämför dig med alla</h3>
-      <Body earlierResults={earlierResults} />
+      <Body />
       <div className="join-actions jc-actions">
         <button type="button" className="join-button" onClick={onJoin}>
           Gå med
@@ -115,7 +111,6 @@ const TEASER_POOL: DailyPool = (() => {
 
 export function VariantB({
   shows = "Global statistik",
-  earlierResults,
   folded = false,
   onJoin = noop,
 }: VariantProps) {
@@ -129,7 +124,7 @@ export function VariantB({
         <PoolChart pool={TEASER_POOL} current={undefined} label="Exempel" />
       </div>
       <h3 id={headingId}>Jämför dig med alla</h3>
-      <Body earlierResults={earlierResults} />
+      <Body />
       <div className="join-actions jc-actions">
         <button type="button" className="join-button" onClick={onJoin}>
           Gå med
@@ -144,7 +139,6 @@ export function VariantB({
 
 export function VariantC({
   shows = "Global statistik",
-  earlierResults,
   folded = false,
   onJoin = noop,
 }: VariantProps) {
@@ -159,7 +153,7 @@ export function VariantC({
         </span>
         <div className="jc-c-text">
           <h3 id={headingId}>Jämför dig med alla</h3>
-          <Body earlierResults={earlierResults} />
+          <Body />
         </div>
       </div>
       <div className="join-actions jc-actions jc-c-actions">

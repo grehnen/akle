@@ -56,10 +56,7 @@ function Frame({ label, width, children }: { label: string; width: string; child
 
 function VariantRow({ variant }: { variant: VariantKey }) {
   const Card = VARIANTS[variant];
-  const states: [string, VariantProps][] = [
-    ["Med 4 tidigare resultat", { earlierResults: 4 }],
-    ["Hopfälld (efter Inte nu)", { folded: true }],
-  ];
+  const states: [string, VariantProps][] = [["Hopfälld (efter Inte nu)", { folded: true }]];
   return (
     <section className="jcp-variant" id={`variant-${variant}`}>
       <h2>
@@ -107,9 +104,6 @@ export function ComparisonPage() {
         <>
           <StubResult>
             <Card />
-          </StubResult>
-          <StubResult>
-            <Card earlierResults={4} />
           </StubResult>
           <StubResult>
             <Card folded />
