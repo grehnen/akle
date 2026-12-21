@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DailyTrip } from "../daily/dailyTrip";
 import { type Game, reviewGame } from "../engine/game";
-import type { ApiFetch } from "../globalStats/apiClient";
 import { dailyResultKey } from "../globalStats/dailyResults";
-import { joinGlobalStats, readPlayerId } from "../globalStats/playerId";
-import type { ResultSender } from "../globalStats/resultSender";
+import type { GlobalStats } from "../globalStats/globalStats";
 import type { GraphVersion } from "../graph/graphVersion";
 import { readHistory, recordFinishedGame, withFinishedGame } from "../progress/history";
 import { gameOutcome } from "../progress/outcome";
@@ -17,6 +15,7 @@ import { GlobalStatsPanel } from "./GlobalStatsPanel";
 import { Countdown } from "./ResultView";
 import { ShareButton } from "./ShareButton";
 import { TripBoard } from "./TripBoard";
+import { useGlobalStatsSession } from "./useGlobalStatsSession";
 
 type DailyPlayScreenProps = {
   graph: GraphVersion;
@@ -30,7 +29,7 @@ type DailyPlayScreenProps = {
    * Shows global stats, reached through this `fetch`, with results sent by `sender`; absent while
    * the launch switch is off.
    */
-  globalStats?: { fetch: ApiFetch; sender: ResultSender };
+  globalStats?: GlobalStats;
 };
 
 /**
@@ -53,13 +52,16 @@ export function DailyPlayScreen({
     () => readJson(sessionStorage, CLOSED_RESULT_KEY) === trip.number,
   );
   const review = useMemo(() => reviewGame(graph, game), [graph, game]);
-  const sender = globalStats?.sender;
-  // Read afresh whenever a send is answered or fails, here or in a sweep, for its sent marker.
+  const finished = review.status !== "playing";
+  const ownResultSent = useRef(false);
   const [storedHistory, setStoredHistory] = useState(() => readHistory(storage));
-  useEffect(
-    () => sender?.subscribe(() => setStoredHistory(readHistory(storage))),
-    [sender, storage],
-  );
+  const { session, sendAtOnce } = useGlobalStatsSession({
+    storage,
+    globalStats,
+    ownKey: dailyResultKey(trip.number),
+    sendOwnOnJoin: () => sendOwnResult(),
+    onAnswer: () => setStoredHistory(readHistory(storage)),
+  });
   const history = useMemo(
     () => withFinishedGame(storedHistory, graph, game),
     [storedHistory, graph, game],
@@ -76,25 +78,12 @@ export function DailyPlayScreen({
     recordFinishedGame(storage, graph, game);
   }, [storage, graph, game]);
 
-  const [playerId, setPlayerId] = useState(() => readPlayerId(storage));
-  const [sending, setSending] = useState<Promise<unknown>>();
-  const ownResultSent = useRef(false);
-  const finished = review.status !== "playing";
-  const fetch = globalStats?.fetch;
-  /** Sends a trip's result at once if it's still unsent; true if there was one to send. */
-  const sendAtOnce = (tripNumber: number) => {
-    const key = dailyResultKey(tripNumber);
-    const unsent = sender?.unsent().filter((result) => result.key === key) ?? [];
-    if (!sender || !readPlayerId(storage) || unsent.length === 0) return false;
-    setSending(sender.sendNow(unsent));
-    return true;
-  };
   /** Sends the result on screen once; true if it went out. */
-  const sendOwnResult = () => {
+  function sendOwnResult() {
     if (!finished || ownResultSent.current) return false;
-    ownResultSent.current = sendAtOnce(trip.number);
+    ownResultSent.current = sendAtOnce();
     return ownResultSent.current;
-  };
+  }
   // A finish played just now goes out at once; one already finished when the page opened goes
   // with the sweeps.
   useEffect(() => {
@@ -121,7 +110,7 @@ export function DailyPlayScreen({
       stripActions={share !== undefined && <ShareButton text={share} />}
       stats={deriveStats(history, trip.number, distances)}
       extraResultTab={
-        fetch && {
+        session && {
           id: "global",
           name: "Global statistik",
           content: (
@@ -129,19 +118,7 @@ export function DailyPlayScreen({
               tripNumber={trip.number}
               history={history}
               distances={distances}
-              playerId={playerId}
-              onJoin={() => {
-                setPlayerId(joinGlobalStats(storage));
-                // The result on screen goes first; once it's answered, the sweep follows it.
-                if (!sendOwnResult()) void sender?.sweep("join");
-              }}
-              fetch={fetch}
-              sending={sending}
-              earlierResults={
-                sender?.unsent().filter((result) => result.key !== dailyResultKey(trip.number))
-                  .length
-              }
-              onRetry={sendAtOnce}
+              session={session}
             />
           ),
         }

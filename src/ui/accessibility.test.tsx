@@ -419,7 +419,7 @@ describe("automated accessibility check", () => {
     expect(
       await seriousViolations(
         <LeaderboardTab
-          state={{ kind: "board", board, all: false }}
+          state={{ kind: "loaded", loaded: { board, all: false } }}
           onJoin={() => {}}
           onRetry={() => {}}
           onShowAll={() => {}}
@@ -467,7 +467,7 @@ describe("automated accessibility check", () => {
         link="/resplan?namn=Fredagsresan&r=EIYFoKAAoAUMXhQwBgdq"
         leaderboard={
           <LeaderboardTab
-            state={{ kind: "board", board, all: false }}
+            state={{ kind: "loaded", loaded: { board, all: false } }}
             onJoin={() => {}}
             onRetry={() => {}}
             onShowAll={() => {}}
@@ -480,7 +480,7 @@ describe("automated accessibility check", () => {
     expect(
       await seriousViolations(
         <LeaderboardTab
-          state={{ kind: "board", board, all: false }}
+          state={{ kind: "loaded", loaded: { board, all: false } }}
           ownResult="too-many-guesses"
           onJoin={() => {}}
           onRetry={() => {}}

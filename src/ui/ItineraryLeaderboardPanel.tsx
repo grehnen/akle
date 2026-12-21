@@ -1,9 +1,9 @@
-import { useCallback, useState } from "react";
 import type { ItineraryLeaderboardRow } from "../api/contract";
-import { type ApiFetch, loadItineraryLeaderboard } from "../globalStats/apiClient";
+import { loadItineraryLeaderboard } from "../globalStats/apiClient";
 import type { SendStatus } from "../globalStats/sentMarker";
-import { LeaderboardTab, type OwnBoardResult, useLeaderboard } from "./Leaderboard";
+import { LeaderboardPanel } from "./Leaderboard";
 import { scoreText, timeText, tripsWonText } from "./messages";
+import type { GlobalStatsSession } from "./useGlobalStatsSession";
 
 /** The finished itinerary on the device, as its board ranks it, to tell if a different one counts. */
 export type DeviceItineraryResult = Pick<
@@ -11,7 +11,14 @@ export type DeviceItineraryResult = Pick<
   "tripsWon" | "score" | "tieBreakerTime"
 >;
 
-type ItineraryLeaderboardPanelProps = {
+/** An itinerary's Topplista tab: its link's board by Standing. */
+export function ItineraryLeaderboardPanel({
+  linkPayload,
+  device,
+  status,
+  overCap,
+  session,
+}: {
   /** The itinerary link's payload without its title, which its board is kept by. */
   linkPayload: string;
   device: DeviceItineraryResult;
@@ -19,68 +26,20 @@ type ItineraryLeaderboardPanelProps = {
   status: SendStatus | undefined;
   /** Whether the itinerary holds more guesses than the server ranks, so it can never count. */
   overCap: boolean;
-  /** The player ID, once joined. */
-  playerId: string | undefined;
-  onJoin: () => void;
-  fetch: ApiFetch;
-  /** The player's own result on its way to the server; the board loads once it's answered. */
-  sending: Promise<unknown> | undefined;
-  /** Unsent finished results besides this one, which joining sends too. */
-  earlierResults?: number;
-  /** _Försök igen_: sends the itinerary's own result at once if it's still unsent. */
-  onRetry: () => void;
-};
-
-/** An itinerary's Topplista tab: its link's board by Standing, loaded each time the tab opens. */
-export function ItineraryLeaderboardPanel({
-  linkPayload,
-  device,
-  status,
-  overCap,
-  playerId,
-  onJoin,
-  fetch,
-  sending,
-  earlierResults,
-  onRetry,
-}: ItineraryLeaderboardPanelProps) {
-  const [attempt, setAttempt] = useState(0);
-  const load = useCallback(
-    (all: boolean) => loadItineraryLeaderboard(fetch, playerId, linkPayload, { all }),
-    [fetch, playerId, linkPayload],
-  );
-  // The board loads again once the itinerary's own result is answered, here or by a sweep.
-  const { state, showAll } = useLeaderboard(load, {
-    playerId,
-    sending,
-    reload: `${status}:${attempt}`,
-  });
-  const own = state.kind === "board" ? state.board.own : null;
+  session: GlobalStatsSession;
+}) {
   return (
-    <section className="itinerary-leaderboard" aria-label="Topplista">
-      <LeaderboardTab
-        state={state}
-        ownResult={ownBoardResult(status, overCap)}
-        firstResultCounted={own !== null && !sameResult(own, device)}
-        earlierResults={earlierResults}
-        onJoin={onJoin}
-        onRetry={() => {
-          onRetry();
-          setAttempt((count) => count + 1);
-        }}
-        onShowAll={showAll}
-        renderCells={(row) => <ItineraryRowCells row={row} />}
-      />
-    </section>
+    <LeaderboardPanel
+      className="itinerary-leaderboard"
+      loadBoard={loadItineraryLeaderboard}
+      linkPayload={linkPayload}
+      session={session}
+      status={status}
+      overCap={overCap}
+      isDeviceResult={(own) => sameResult(own, device)}
+      renderCells={(row) => <ItineraryRowCells row={row} />}
+    />
   );
-}
-
-function ownBoardResult(
-  status: SendStatus | undefined,
-  overCap: boolean,
-): OwnBoardResult | undefined {
-  if (status === "counted") return undefined;
-  return overCap ? "too-many-guesses" : status;
 }
 
 const sameResult = (counted: DeviceItineraryResult, device: DeviceItineraryResult) =>
