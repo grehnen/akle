@@ -5,7 +5,7 @@ import "./PrivacyNotice.css";
 export const PRIVACY_PATH = "/integritet";
 
 /** When the notice's wording last changed: bump both with every change to the text. */
-const LAST_CHANGED = { date: "2026-12-21", text: "21 december 2026" };
+const LAST_CHANGED = { date: "2026-12-22", text: "22 december 2026" };
 
 /** Who answers for the data: the controller, named in the notice. */
 const CONTROLLER = "Emil Grehn";
