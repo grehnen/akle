@@ -24,17 +24,22 @@ export function routeCost(
     const index = indexed.indexOf.get(code);
     if (index !== undefined) knownIndices.push(index);
   }
+  // `known` is the graph's shared scratch: it must be all clear again whatever the search does.
   for (const index of knownIndices) indexed.known[index] = 1;
-  const cost = zeroOneSearch(indexed, fromIndex, toIndex);
-  for (const index of knownIndices) indexed.known[index] = 0;
-  return cost;
+  try {
+    return zeroOneSearch(indexed, fromIndex, toIndex);
+  } finally {
+    for (const index of knownIndices) indexed.known[index] = 0;
+  }
 }
 
 /**
  * A graph version's kommuner as indices, with flat (CSR) neighbor arrays: the neighbors of
  * kommun `i` are `neighbors[neighborStart[i]]` up to `neighbors[neighborStart[i + 1]]`, in code
  * order, so a route walk takes the first by code at a fork. The typed arrays the searches work in
- * are allocated once per graph version and reused.
+ * (`known`, `costTo` and the queues) are scratch, allocated once per graph version and shared by
+ * every search on it: a search runs to its end synchronously and never starts another, and
+ * `known` is left all clear after each.
  */
 type IndexedGraph = {
   codes: readonly KommunCode[];
