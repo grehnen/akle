@@ -22,7 +22,7 @@ import {
   type UnfinishedItinerary,
   unfinishedItinerary,
 } from "../freePlay/itinerarySaves";
-import type { ItinerarySummary } from "../freePlay/itinerarySummary";
+import { type ItinerarySummary, shownTieBreakerTime } from "../freePlay/itinerarySummary";
 import type { GlobalStats } from "../globalStats/globalStats";
 import {
   itineraryGuesses,
@@ -215,11 +215,10 @@ async function loadBuilder(
 
 /** The itinerary's Standing as its board ranks it, with no time when it has no tie-breaker trip. */
 function deviceResult({ rows, standing }: ItinerarySummary) {
-  const hasTieBreakerTrip = rows.some((row) => row.mode.kind === "tie-breaker");
   return {
     tripsWon: standing.tripsWon,
     score: standing.score,
-    tieBreakerTime: hasTieBreakerTrip ? standing.tieBreakerTime : null,
+    tieBreakerTime: shownTieBreakerTime(rows, standing),
   };
 }
 

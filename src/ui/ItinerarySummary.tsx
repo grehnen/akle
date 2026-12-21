@@ -3,6 +3,7 @@ import {
   type ItinerarySummary,
   type ItinerarySummaryRow,
   LOST_TIE_BREAKER_TIME,
+  shownTieBreakerTime,
 } from "../freePlay/itinerarySummary";
 import { ITINERARY_PATH } from "../freePlay/itineraryLink";
 import { itineraryShareText } from "../freePlay/shareText";
@@ -95,7 +96,7 @@ type SummaryTab = (typeof SUMMARY_TABS)[number]["id"];
 
 /** The trips, a row each, and the totals under them. */
 function SummaryTotals({ summary: { rows, standing } }: { summary: ItinerarySummary }) {
-  const hasTieBreakerTrip = rows.some((row) => row.mode.kind === "tie-breaker");
+  const tieBreakerTime = shownTieBreakerTime(rows, standing);
   return (
     <>
       <ol className="itinerary-summary-trips" aria-label="Resorna">
@@ -111,10 +112,10 @@ function SummaryTotals({ summary: { rows, standing } }: { summary: ItinerarySumm
             <ScoreTooltip>{scoreText(standing.score)}</ScoreTooltip>
           </dd>
         </div>
-        {hasTieBreakerTrip && (
+        {tieBreakerTime !== null && (
           <div className="itinerary-summary-totals-row">
             <dt>Total tid</dt>
-            <dd className="itinerary-summary-total">{timeText(standing.tieBreakerTime)}</dd>
+            <dd className="itinerary-summary-total">{timeText(tieBreakerTime)}</dd>
           </div>
         )}
       </dl>
