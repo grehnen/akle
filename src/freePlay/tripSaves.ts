@@ -1,17 +1,20 @@
 import { type Game, reviewGame } from "../engine/game";
 import type { GraphVersion } from "../graph/graphVersion";
-import { forgetCounted, type SendState, sendStateOf } from "../globalStats/sentMarker";
+import { readSendState, type SendState } from "../globalStats/sentMarker";
 import { type KeyValueStorage, readJson, writeJson } from "../progress/storage";
 import type { PinnedVersion } from "./currentVersion";
 import type { DistanceRange } from "./draw";
 import type { LinkedTrip } from "./linkPayload";
 import {
+  forgetCountedSends,
+  keptSendState,
   markPlayed,
   putSave,
   readSaves,
   type SavedGameKind,
-  updateEverySave,
+  saveSendState,
   updateSave,
+  updateSaveSendState,
 } from "./savedGames";
 import {
   isCount,
@@ -76,9 +79,7 @@ export function saveTrip(storage: KeyValueStorage, saved: SavedTrip): void {
   const { versionOrdinal, trip, game, drawn, range, finished } = saved;
   const isSave = (other: StoredTripSave) => isSaveOf(other, versionOrdinal, trip);
   const storedGame = storeGame(game);
-  // What the server answered belongs to this very game; a new game of the link starts unsent.
   const previous = readSaves(storage, TRIP_SAVES).find(isSave);
-  const sameGame = previous && JSON.stringify(previous.game) === JSON.stringify(storedGame);
   const stored: StoredTripSave = {
     versionOrdinal,
     trip: storeTrip(trip),
@@ -86,7 +87,7 @@ export function saveTrip(storage: KeyValueStorage, saved: SavedTrip): void {
     ...(range && { range: storeRange(range) }),
     game: storedGame,
     finished: finished === true,
-    ...(sameGame && sendStateOf(previous)),
+    ...keptSendState(previous, (save) => save.game, storedGame),
   };
   putSave(storage, TRIP_SAVES, stored, isSave);
 }
@@ -134,10 +135,7 @@ export function tripSendState(
   versionOrdinal: number,
   trip: LinkedTrip,
 ): SendState | undefined {
-  const save = readSaves(storage, TRIP_SAVES).find((other) =>
-    isSaveOf(other, versionOrdinal, trip),
-  );
-  return save && sendStateOf(save);
+  return saveSendState(storage, TRIP_SAVES, (save) => isSaveOf(save, versionOrdinal, trip));
 }
 
 /**
@@ -150,15 +148,7 @@ export function updateTripSendState(
   trip: LinkedTrip,
   change: (state: SendState) => SendState,
 ): void {
-  updateSave(
-    storage,
-    TRIP_SAVES,
-    (save) => isSaveOf(save, versionOrdinal, trip),
-    (save) => {
-      const { sent: _sent, failedSends: _failed, ...rest } = save;
-      return { ...rest, ...change(sendStateOf(save)) };
-    },
-  );
+  updateSaveSendState(storage, TRIP_SAVES, (save) => isSaveOf(save, versionOrdinal, trip), change);
 }
 
 /**
@@ -224,7 +214,7 @@ export function drawnAtStarta(
 /** A trip's save, when it's whole; any part out of shape makes it unreadable. */
 function readTripSave(stored: unknown): StoredTripSave | undefined {
   if (!isRecord(stored)) return undefined;
-  const { versionOrdinal, trip, drawn, range, game, finished, sent, failedSends } = stored;
+  const { versionOrdinal, trip, drawn, range, game, finished } = stored;
   if (!isCount(versionOrdinal)) return undefined;
   if (typeof drawn !== "boolean" || !isRecord(game) || !Array.isArray(game.guesses)) {
     return undefined;
@@ -239,15 +229,10 @@ function readTripSave(stored: unknown): StoredTripSave | undefined {
     ...(isDistanceRange(range) && { range: storeRange(range) }),
     game: game as StoredGame,
     ...(typeof finished === "boolean" && { finished }),
-    ...(sent !== undefined && { sent: sent as SendState["sent"] }),
-    ...(typeof failedSends === "number" && { failedSends }),
+    ...readSendState(stored),
   };
 }
 
-/**
- * Makes every save the server counted unsent again, for a player who left global statistik:
- * a later _Gå med_ sends them under the new ID. Rejected and given-up marks stay.
- */
-export function forgetCountedTripSends(storage: KeyValueStorage): void {
-  updateEverySave(storage, TRIP_SAVES, (save) => forgetCounted(save));
-}
+/** {@link forgetCountedSends} for every trip save. */
+export const forgetCountedTripSends = (storage: KeyValueStorage) =>
+  forgetCountedSends(storage, TRIP_SAVES);

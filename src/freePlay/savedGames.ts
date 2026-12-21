@@ -1,3 +1,4 @@
+import { forgetCounted, type SendState, sendStateOf } from "../globalStats/sentMarker";
 import { type KeyValueStorage, readJson, removeKey, writeJson } from "../progress/storage";
 import { hasFormat } from "./storedGame";
 
@@ -87,6 +88,56 @@ export function updateEverySave<Save>(
 ): void {
   const saves = readSaves(storage, kind);
   if (saves.length > 0) writeSaves(storage, kind, saves.map(change));
+}
+
+/**
+ * The send state a save keeps when saved again: what the server answered belongs to that very
+ * result (`played`), so a new one of the same link starts unsent.
+ */
+export function keptSendState<Save extends SendState>(
+  previous: Save | undefined,
+  played: (save: Save) => unknown,
+  now: unknown,
+): SendState {
+  const same = previous && JSON.stringify(played(previous)) === JSON.stringify(now);
+  return same ? sendStateOf(previous) : {};
+}
+
+/** The send state of the save `isSame` finds, or undefined without one. */
+export function saveSendState<Save extends SendState>(
+  storage: KeyValueStorage,
+  kind: SavedGameKind<Save>,
+  isSame: (stored: Save) => boolean,
+): SendState | undefined {
+  const save = readSaves(storage, kind).find(isSame);
+  return save && sendStateOf(save);
+}
+
+/**
+ * Replaces the send state of the save `isSame` finds with `change` of the state stored now,
+ * leaving the save's place in the list and its other fields as they are.
+ */
+export function updateSaveSendState<Save extends SendState>(
+  storage: KeyValueStorage,
+  kind: SavedGameKind<Save>,
+  isSame: (stored: Save) => boolean,
+  change: (state: SendState) => SendState,
+): void {
+  updateSave(storage, kind, isSame, (save) => {
+    const { sent: _sent, failedSends: _failed, ...rest } = save;
+    return { ...rest, ...change(sendStateOf(save)) } as Save;
+  });
+}
+
+/**
+ * Makes every save the server counted unsent again, for a player who left global statistik:
+ * a later _Gå med_ sends them under the new ID. Rejected and given-up marks stay.
+ */
+export function forgetCountedSends<Save extends SendState>(
+  storage: KeyValueStorage,
+  kind: SavedGameKind<Save>,
+): void {
+  updateEverySave(storage, kind, (save) => forgetCounted(save));
 }
 
 function writeSaves<Save>(storage: KeyValueStorage, kind: SavedGameKind<Save>, saves: Save[]) {

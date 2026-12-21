@@ -54,6 +54,12 @@ function isMarker(value: unknown): value is SentMarker {
   return (answer === "rejected" || answer === "given-up") && typeof version === "number";
 }
 
+/** The send state stored among a result's fields, as read back; a malformed count is dropped. */
+export const readSendState = ({ sent, failedSends }: Record<string, unknown>): SendState => ({
+  ...(sent !== undefined && { sent: sent as SendState["sent"] }),
+  ...(typeof failedSends === "number" && { failedSends }),
+});
+
 /** Just the send state of a stored result that carries one among its other fields. */
 export const sendStateOf = ({ sent, failedSends }: SendState): SendState => ({
   ...(sent !== undefined && { sent }),
