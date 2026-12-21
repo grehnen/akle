@@ -125,12 +125,12 @@ export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
         <ul>
           <li>
             Du kan när som helst ta tillbaka ditt samtycke genom att lämna global statistik under{" "}
-            <em>Dina data</em> nedan. Det påverkar inte det som skett innan dess.
+            <em>Din data</em> nedan. Det påverkar inte det som skett innan dess.
           </li>
           <li>
             Du har rätt att få veta vilka uppgifter Åkle har om dig och få en kopia av dem, att få
             dem rättade eller raderade och att få ta med dem i ett maskinläsbart format. Under{" "}
-            <em>Dina data</em> kan du exportera dem som en JSON-fil och radera dem, och ditt
+            <em>Din data</em> kan du exportera dem som en JSON-fil och radera dem, och ditt
             smeknamn kan du ändra eller ta bort när du vill.
           </li>
           <li>

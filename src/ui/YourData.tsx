@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type ApiFetch, loadPlayerData } from "../globalStats/apiClient";
 import { withdrawFromGlobalStats } from "../globalStats/withdraw";
 import { readPlayerId } from "../globalStats/playerId";
@@ -9,7 +9,7 @@ import type { SaveFile } from "./saveFile";
 import { useCopyToast } from "./useCopyToast";
 import "./YourData.css";
 
-/** What Dina data needs from the device: its storage, the API, the tab's sender and downloads. */
+/** What Din data needs from the device: its storage, the API, the tab's sender and downloads. */
 export type YourDataDevice = {
   storage: KeyValueStorage;
   fetch: ApiFetch;
@@ -17,10 +17,10 @@ export type YourDataDevice = {
   saveFile: SaveFile;
 };
 
-const EXPORT_FILE_NAME = "akle-dina-data.json";
+const EXPORT_FILE_NAME = "akle-din-data.json";
 
 /**
- * The privacy notice's Dina data section: what Åkle's server holds for this device's player.
+ * The privacy notice's Din data section: what Åkle's server holds for this device's player.
  * A joined player can see their ID, export their data and withdraw (_Lämna_), which erases it; without an
  * ID on the device the server has nothing on it.
  */
@@ -36,7 +36,7 @@ export function YourData({ device }: { device?: YourDataDevice }) {
 
   return (
     <section className="privacy-section your-data" aria-labelledby="privacy-your-data">
-      <h3 id="privacy-your-data">Dina data</h3>
+      <h3 id="privacy-your-data">Din data</h3>
       {device && playerId ? (
         <JoinedData
           key={playerId}
@@ -61,6 +61,17 @@ function JoinedData({
   onWithdrawn: () => void;
 }) {
   const [idShown, setIdShown] = useState(false);
+  const [idToggled, setIdToggled] = useState(false);
+  const showIdButton = useRef<HTMLButtonElement>(null);
+  const hideIdButton = useRef<HTMLButtonElement>(null);
+  // Visa and Dölj swap places, so focus moves to the one that takes the pressed one's place.
+  useEffect(() => {
+    if (idToggled) (idShown ? hideIdButton : showIdButton).current?.focus();
+  }, [idShown, idToggled]);
+  const toggleId = (shown: boolean) => {
+    setIdShown(shown);
+    setIdToggled(true);
+  };
   const [confirming, setConfirming] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const [error, setError] = useState<string>();
@@ -70,7 +81,7 @@ function JoinedData({
     setError(undefined);
     const reply = await loadPlayerData(device.fetch, playerId);
     if (reply.kind !== "ok") {
-      setError("Det gick inte att exportera dina data just nu. Försök igen senare.");
+      setError("Det gick inte att exportera din data just nu. Försök igen senare.");
       return;
     }
     device.saveFile(EXPORT_FILE_NAME, JSON.stringify(reply.value, null, 2));
@@ -108,15 +119,18 @@ function JoinedData({
           <button type="button" onClick={() => void copy(playerId)}>
             Kopiera
           </button>
+          <button type="button" ref={hideIdButton} onClick={() => toggleId(false)}>
+            Dölj
+          </button>
           <p role="status" aria-live="polite" className="your-data-toast">
             {toast}
           </p>
-          <p className="your-data-warning">Den som har ditt ID kan läsa och radera dina data.</p>
+          <p className="your-data-warning">Den som har ditt ID kan läsa och radera din data.</p>
         </div>
       ) : (
         <p className="your-data-id">
           Ditt spelar-ID visas inte förrän du ber om det.{" "}
-          <button type="button" onClick={() => setIdShown(true)}>
+          <button type="button" ref={showIdButton} onClick={() => toggleId(true)}>
             Visa
           </button>
         </p>

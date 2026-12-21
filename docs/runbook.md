@@ -4,7 +4,7 @@
 
 ## Handling a request by email
 
-A player who has lost their device, or can't use _Dina data_, can email their saved player ID to the address in the privacy notice (`CONTACT_EMAIL` in [`src/ui/PrivacyNotice.tsx`](../src/ui/PrivacyNotice.tsx), a placeholder until launch) and ask for an export, a deletion or both. Answer within one month of receiving it.
+A player who has lost their device, or can't use _Din data_, can email their saved player ID to the address in the privacy notice (`CONTACT_EMAIL` in [`src/ui/PrivacyNotice.tsx`](../src/ui/PrivacyNotice.tsx), a placeholder until launch) and ask for an export, a deletion or both. Answer within one month of receiving it.
 
 1. [Work out the hash](#working-out-the-hash) from the ID in the email.
 2. [Export](#export), [delete](#delete) or both, exporting first. Without an ID nothing can be found: the server knows no names or email addresses, so tell the player only the ID identifies their data.
@@ -31,11 +31,11 @@ id='<player ID from the email>'
 hash=$(printf %s "$id" | tr 'A-F' 'a-f' | sha256sum | cut -d' ' -f1)
 ```
 
-A player ID is a UUID (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`, hex digits). If the email's ID isn't one, ask the player to copy it again from _Dina data_.
+A player ID is a UUID (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`, hex digits). If the email's ID isn't one, ask the player to copy it again from _Din data_.
 
 ## Export
 
-Everything stored under the hash: the `players` row (first and last seen, Smeknamn) and every result row, the same data _Exportera_ in _Dina data_ downloads.
+Everything stored under the hash: the `players` row (first and last seen, Smeknamn) and every result row, the same data _Exportera_ in _Din data_ downloads.
 
 ```sh
 bunx cf d1 query "$database" --sql "SELECT * FROM players WHERE id_hash = '$hash';

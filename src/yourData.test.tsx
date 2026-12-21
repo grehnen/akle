@@ -225,7 +225,7 @@ async function exported(server: Server, id = PLAYER_ID) {
   return (await server.get("/api/player", { "Akle-Player-Id": id })).json();
 }
 
-describe("Dina data", () => {
+describe("Din data", () => {
   test("says a player who hasn't joined has nothing on the server, with no actions", async () => {
     const container = await mountApp(memoryStorage(), serverFetch(api()).fetch);
 
@@ -244,7 +244,21 @@ describe("Dina data", () => {
     const section = yourData(container);
     expect(section.textContent).toContain(PLAYER_ID);
     expect(hasButton(section, "Kopiera")).toBe(true);
-    expect(section.textContent).toContain("Den som har ditt ID kan läsa och radera dina data");
+    expect(section.textContent).toContain("Den som har ditt ID kan läsa och radera din data");
+  });
+
+  test("Dölj hides the player ID again, and focus follows to the button that takes its place", async () => {
+    const container = await mountApp(joined(), serverFetch(api()).fetch);
+    await click(buttonNamed(yourData(container), "Visa"));
+    expect(dom.window.document.activeElement?.textContent).toBe("Dölj");
+
+    await click(buttonNamed(yourData(container), "Dölj"));
+
+    const section = yourData(container);
+    expect(section.textContent).not.toContain(PLAYER_ID);
+    expect(section.textContent).toContain("Ditt spelar-ID visas inte förrän du ber om det.");
+    expect(hasButton(section, "Kopiera")).toBe(false);
+    expect(dom.window.document.activeElement?.textContent).toBe("Visa");
   });
 
   test("Exportera downloads what the server holds for the player as JSON", async () => {
@@ -257,7 +271,7 @@ describe("Dina data", () => {
     await click(buttonNamed(yourData(container), "Exportera"));
 
     expect(saved).toHaveLength(1);
-    expect(saved[0]!.name).toMatch(/\.json$/);
+    expect(saved[0]!.name).toBe("akle-din-data.json");
     expect(JSON.parse(saved[0]!.contents)).toEqual(await exported(server));
     expect(JSON.parse(saved[0]!.contents).tripResults).toHaveLength(1);
   });
