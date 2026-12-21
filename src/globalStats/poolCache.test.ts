@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { type DailyPool, PLAYER_ID_HEADER } from "../api/contract";
 import type { ApiFetch } from "./apiClient";
-import { createPoolCache, POOL_MAX_AGE_MS, tripsAround } from "./poolCache";
+import { createPoolCache, POOL_MAX_AGE_MS, PRELOAD_RETRY_MS, tripsAround } from "./poolCache";
 
 const PLAYER_ID = "3f2b8c1e-7a4d-4e9f-b1c2-5d6e7f8a9b0c";
 
@@ -74,6 +74,48 @@ describe("the pool cache", () => {
       { trip: 3, withPlayerId: false },
       { trip: 5, withPlayerId: false },
     ]);
+  });
+
+  test("an older load answered late never replaces a newer one", async () => {
+    let releaseFirst = () => {};
+    const firstHeld = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    let requests = 0;
+    const fetch: ApiFetch = async () => {
+      const request = ++requests;
+      if (request === 1) await firstHeld;
+      return Response.json(poolOf(request));
+    };
+    const cache = createPoolCache(fetch);
+
+    cache.preload([5]);
+    await cache.load(5, PLAYER_ID, { fresh: true });
+    releaseFirst();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(cache.peek(5)?.pool).toEqual(poolOf(2));
+  });
+
+  test("a trip that failed isn't loaded ahead again for a while, though loading it still asks", async () => {
+    let requests = 0;
+    const fetch: ApiFetch = async () => {
+      requests++;
+      return new Response(null, { status: 503 });
+    };
+    let now = 0;
+    const cache = createPoolCache(fetch, () => now);
+    cache.preload([5]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    cache.preload([5]);
+    expect(requests).toBe(1);
+    await cache.load(5, PLAYER_ID);
+    expect(requests).toBe(2);
+
+    now = PRELOAD_RETRY_MS;
+    cache.preload([5]);
+    expect(requests).toBe(3);
   });
 
   test("a failed load is never cached", async () => {

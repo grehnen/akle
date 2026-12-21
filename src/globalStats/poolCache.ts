@@ -7,6 +7,9 @@ export const POOL_MAX_AGE_MS = 60_000;
 /** How many trips before the shown one are loaded ahead, besides the trip on either side. */
 export const PRELOAD_TRIPS_BACK = 5;
 
+/** How long a trip whose load failed isn't loaded ahead again; showing it still asks at once. */
+export const PRELOAD_RETRY_MS = 30_000;
+
 /** A pool as last loaded, and when. */
 export type CachedPool = { pool: DailyPool; loadedAt: number };
 
@@ -21,7 +24,8 @@ export type PoolCache = {
   /**
    * A trip's pool: the cached one while it's younger than `POOL_MAX_AGE_MS`, else loaded with
    * the player ID, sharing a load already on its way. `fresh` always loads anew, as when the
-   * player's own result was just counted. A loaded pool replaces the cached one.
+   * player's own result was just counted. A loaded pool replaces the cached one, unless a load
+   * started later has already replaced it.
    */
   load(
     tripNumber: number,
@@ -29,8 +33,8 @@ export type PoolCache = {
     options?: { fresh?: boolean },
   ): Promise<ApiReply<DailyPool>>;
   /**
-   * Loads, without the player ID, every trip in `tripNumbers` never loaded and not on its way,
-   * so loading ahead costs the server only cheap reads and never counts against the player's
+   * Loads, without the player ID, every trip in `tripNumbers` never loaded, not on its way and
+   * not failed in the last `PRELOAD_RETRY_MS`, so loading ahead costs the server only cheap reads and never counts against the player's
    * request limit or marks them seen.
    */
   preload(tripNumbers: number[]): void;
@@ -38,12 +42,24 @@ export type PoolCache = {
 
 /** A cache over `fetch`; `now` tells the time, for tests. */
 export function createPoolCache(fetch: ApiFetch, now: () => number = Date.now): PoolCache {
-  const loaded = new Map<number, CachedPool>();
+  const loaded = new Map<number, CachedPool & { started: number }>();
   const onTheirWay = new Map<number, Promise<ApiReply<DailyPool>>>();
+  const failedAt = new Map<number, number>();
+  // Requests are numbered as they start, so one answered late never replaces a newer pool.
+  let requestsStarted = 0;
 
   const request = (tripNumber: number, playerId: string | undefined) => {
+    const started = ++requestsStarted;
     const reply = loadDailyPool(fetch, playerId, tripNumber).then((answer) => {
-      if (answer.kind === "ok") loaded.set(tripNumber, { pool: answer.value, loadedAt: now() });
+      if (answer.kind === "ok") {
+        failedAt.delete(tripNumber);
+        const stored = loaded.get(tripNumber);
+        if (!stored || stored.started < started) {
+          loaded.set(tripNumber, { pool: answer.value, loadedAt: now(), started });
+        }
+      } else {
+        failedAt.set(tripNumber, now());
+      }
       if (onTheirWay.get(tripNumber) === reply) onTheirWay.delete(tripNumber);
       return answer;
     });
@@ -52,7 +68,10 @@ export function createPoolCache(fetch: ApiFetch, now: () => number = Date.now): 
   };
 
   return {
-    peek: (tripNumber) => loaded.get(tripNumber),
+    peek(tripNumber) {
+      const stored = loaded.get(tripNumber);
+      return stored && { pool: stored.pool, loadedAt: stored.loadedAt };
+    },
     load(tripNumber, playerId, { fresh = false } = {}) {
       if (!fresh) {
         const cached = loaded.get(tripNumber);
@@ -66,7 +85,11 @@ export function createPoolCache(fetch: ApiFetch, now: () => number = Date.now): 
     },
     preload(tripNumbers) {
       for (const tripNumber of tripNumbers) {
-        if (!loaded.has(tripNumber) && !onTheirWay.has(tripNumber)) request(tripNumber, undefined);
+        const failed = failedAt.get(tripNumber);
+        const failedLately = failed !== undefined && now() - failed < PRELOAD_RETRY_MS;
+        if (!loaded.has(tripNumber) && !onTheirWay.has(tripNumber) && !failedLately) {
+          request(tripNumber, undefined);
+        }
       }
     },
   };
