@@ -54,7 +54,8 @@ export function deriveStats(history: History, today: number, distances: TripDist
   };
 }
 
-function percent(count: number, total: number): number {
+/** `count` as a whole-number share of `total` in %; 0 of none. */
+export function percent(count: number, total: number): number {
   return total === 0 ? 0 : Math.round((count / total) * 100);
 }
 

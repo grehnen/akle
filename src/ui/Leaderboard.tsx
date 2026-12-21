@@ -1,67 +1,103 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import type { Leaderboard as Board, LeaderboardRowBase } from "../api/contract";
-import type { ApiReply } from "../globalStats/apiClient";
+import type { ApiFetch, ApiReply } from "../globalStats/apiClient";
+import type { SendStatus } from "../globalStats/sentMarker";
 import { JoinCard } from "./JoinCard";
+import {
+  type JoinedTabState,
+  OWN_RESULT_NOTES,
+  type OwnResultNote,
+  useJoinedLoad,
+} from "./joinedTab";
+import type { GlobalStatsSession } from "./useGlobalStatsSession";
 import "./Leaderboard.css";
 
-/** What a Topplista tab shows: the same states as Global statistik. */
-export type LeaderboardTabState<Row extends LeaderboardRowBase> =
-  | { kind: "not-joined" }
-  | { kind: "loading" }
-  | { kind: "unavailable" }
-  | { kind: "board"; board: Board<Row>; all: boolean };
-
-/**
- * Why the player's own row isn't marked: their result is still unsent, can't count, or (an
- * itinerary) holds too many guesses for the server to rank.
- */
-export type OwnBoardResult = "unsent" | "not-counted" | "too-many-guesses";
+/** A board as its Topplista tab shows it: its rows, and whether they're all of them. */
+export type ShownBoard<Row extends LeaderboardRowBase> = { board: Board<Row>; all: boolean };
 
 /** A name as a board shows it: the Smeknamn, or _Anonym_ without one. */
 export const boardName = (name: string | null) => name ?? "Anonym";
 
+/** Loads a link's board, every row when `all`; the same for free-play trips and itineraries. */
+export type LoadBoard<Row extends LeaderboardRowBase> = (
+  fetch: ApiFetch,
+  playerId: string | undefined,
+  linkPayload: string,
+  options: { all: boolean },
+) => Promise<ApiReply<Board<Row>>>;
+
+type LeaderboardPanelProps<Row extends LeaderboardRowBase> = {
+  /** The section's class, such as `trip-leaderboard`. */
+  className: string;
+  loadBoard: LoadBoard<Row>;
+  /** The link's payload, which its board is kept by. */
+  linkPayload: string;
+  session: GlobalStatsSession;
+  /** Where the result on screen stands with the server; none while it has no save. */
+  status: SendStatus | undefined;
+  /** Whether the result holds more guesses than the server ranks, so it can never count. */
+  overCap?: boolean;
+  /** Whether the counted row is the result on the device, else a note says the first counts. */
+  isDeviceResult: (own: Row) => boolean;
+  /** The cells after a row's rank and name, such as its outcome, time and score. */
+  renderCells: (row: Row) => ReactNode;
+};
+
 /**
- * Loads a board each time its inputs change (boards are never kept for offline viewing): only
- * for a joined player, once their own result's send has settled. `reload` changes to load again,
- * as when the player's own result is answered or on _Försök igen_. `showAll` loads every row.
+ * A link's Topplista tab, as free-play trips and itineraries share it: the board loads each time
+ * the tab opens, and again once the result on screen is answered, here or by a sweep, or on
+ * _Försök igen_.
  */
-export function useLeaderboard<Row extends LeaderboardRowBase>(
-  load: (all: boolean) => Promise<ApiReply<Board<Row>>>,
-  {
-    playerId,
-    sending,
-    reload,
-  }: { playerId: string | undefined; sending: Promise<unknown> | undefined; reload: string },
-): { state: LeaderboardTabState<Row>; showAll: () => void } {
+export function LeaderboardPanel<Row extends LeaderboardRowBase>({
+  className,
+  loadBoard,
+  linkPayload,
+  session,
+  status,
+  overCap = false,
+  isDeviceResult,
+  renderCells,
+}: LeaderboardPanelProps<Row>) {
+  const { fetch, playerId, sending, earlierResults, onJoin, onRetry } = session;
+  const [attempt, setAttempt] = useState(0);
   const [all, setAll] = useState(false);
-  const [loaded, setLoaded] = useState<{ key: unknown[]; state: LeaderboardTabState<Row> }>();
-  const key = [load, playerId, sending, reload, all];
-  useEffect(() => {
-    if (!playerId) return;
-    let current = true;
-    const run = async () => {
-      await sending;
-      const reply = await load(all);
-      if (!current) return;
-      const state: LeaderboardTabState<Row> =
-        reply.kind === "ok" ? { kind: "board", board: reply.value, all } : { kind: "unavailable" };
-      setLoaded({ key: [load, playerId, sending, reload, all], state });
-    };
-    void run();
-    return () => {
-      current = false;
-    };
-  }, [load, playerId, sending, reload, all]);
-  const showAll = () => setAll(true);
-  if (!playerId) return { state: { kind: "not-joined" }, showAll };
-  const fresh = loaded && loaded.key.every((part, index) => part === key[index]);
-  return { state: fresh ? loaded.state : { kind: "loading" }, showAll };
+  const load = useCallback(async (): Promise<ApiReply<ShownBoard<Row>>> => {
+    const reply = await loadBoard(fetch, playerId, linkPayload, { all });
+    return reply.kind === "ok" ? { kind: "ok", value: { board: reply.value, all } } : reply;
+  }, [loadBoard, fetch, playerId, linkPayload, all]);
+  const state = useJoinedLoad(load, { playerId, sending, reload: `${status}:${attempt}` });
+  const own = state.kind === "loaded" ? state.loaded.board.own : null;
+  return (
+    <section className={className} aria-label="Topplista">
+      <LeaderboardTab
+        state={state}
+        ownResult={ownResultNote(status, overCap)}
+        firstResultCounted={own !== null && !isDeviceResult(own)}
+        earlierResults={earlierResults}
+        onJoin={onJoin}
+        onRetry={() => {
+          onRetry();
+          setAttempt((count) => count + 1);
+        }}
+        onShowAll={() => setAll(true)}
+        renderCells={renderCells}
+      />
+    </section>
+  );
+}
+
+function ownResultNote(
+  status: SendStatus | undefined,
+  overCap: boolean,
+): OwnResultNote | undefined {
+  if (status === "counted") return undefined;
+  return overCap ? "too-many-guesses" : status;
 }
 
 type LeaderboardTabProps<Row extends LeaderboardRowBase> = {
-  state: LeaderboardTabState<Row>;
+  state: JoinedTabState<ShownBoard<Row>>;
   /** Set when the player's own result isn't counted (yet): the board shows without _Du_. */
-  ownResult?: OwnBoardResult;
+  ownResult?: OwnResultNote;
   /** Set when the counted result isn't the one on the device: a note says the first counts. */
   firstResultCounted?: boolean;
   earlierResults?: number;
@@ -100,8 +136,8 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
           </button>
         </div>
       );
-    case "board": {
-      const { board, all } = state;
+    case "loaded": {
+      const { board, all } = state.loaded;
       return (
         <div className="leaderboard">
           <p className="leaderboard-players">{board.players.toLocaleString("sv-SE")} spelare</p>
@@ -124,12 +160,6 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
     }
   }
 }
-
-const OWN_RESULT_NOTES: Record<OwnBoardResult, string> = {
-  unsent: "Ditt resultat skickas när du är uppkopplad igen",
-  "not-counted": "Ditt resultat kunde inte räknas",
-  "too-many-guesses": "För många gissningar för topplistan",
-};
 
 /**
  * A board's rows in rank order, one line each, then the player's own row with its rank when it

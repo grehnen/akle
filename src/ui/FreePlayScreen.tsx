@@ -21,9 +21,7 @@ import {
   saveTrip,
   tripSendState,
 } from "../freePlay/tripSaves";
-import type { ApiFetch } from "../globalStats/apiClient";
-import { joinGlobalStats, readPlayerId } from "../globalStats/playerId";
-import type { ResultSender } from "../globalStats/resultSender";
+import type { GlobalStats } from "../globalStats/globalStats";
 import { sendStatus } from "../globalStats/sentMarker";
 import { tripLinkPayload, tripResultKey } from "../globalStats/tripResults";
 import type { GraphVersion } from "../graph/graphVersion";
@@ -36,6 +34,7 @@ import { ResumeLink } from "./ResumeLink";
 import type { TripChoiceTab } from "./TripChoice";
 import { TripLeaderboardPanel } from "./TripLeaderboardPanel";
 import { TripSetup } from "./TripSetup";
+import { useGlobalStatsSession } from "./useGlobalStatsSession";
 import "./FreePlayScreen.css";
 
 /**
@@ -77,7 +76,7 @@ type FreePlayScreenProps = {
    * Shows the trip link's Topplista, reached through this `fetch`, with results sent by
    * `sender`; absent while the launch switch is off.
    */
-  globalStats?: { fetch: ApiFetch; sender: ResultSender };
+  globalStats?: GlobalStats;
 };
 
 /**
@@ -168,20 +167,11 @@ export function FreePlayScreen({
 
   const review = useMemo(() => played && reviewGame(graph, played.game), [graph, played]);
   const finished = review !== undefined && review.status !== "playing";
-  const sender = globalStats?.sender;
-  const [playerId, setPlayerId] = useState(() => readPlayerId(storage));
-  const [sending, setSending] = useState<Promise<unknown>>();
-  // Read afresh whenever a send is answered or fails, here or in a sweep, for its sent marker.
-  const [, setAnswers] = useState(0);
-  useEffect(() => sender?.subscribe(() => setAnswers((count) => count + 1)), [sender]);
-  const ownKey = played && tripResultKey(ordinal, played.trip);
-  /** Sends the trip's result at once if it's finished and still unsent; true if it went out. */
-  const sendAtOnce = () => {
-    const unsent = sender?.unsent().filter((result) => result.key === ownKey) ?? [];
-    if (!sender || !readPlayerId(storage) || unsent.length === 0) return false;
-    setSending(sender.sendNow(unsent));
-    return true;
-  };
+  const { session, sendAtOnce } = useGlobalStatsSession({
+    storage,
+    globalStats,
+    ownKey: played && tripResultKey(ordinal, played.trip),
+  });
   const sendLiveFinish = useEffectEvent(() => sendAtOnce());
   // The trip last seen being played, and the one whose finish went out live, by their count.
   const seenPlaying = useRef<number>(undefined);
@@ -244,7 +234,7 @@ export function FreePlayScreen({
   const label = <p className="trip-number">Fri resa · {modeName(played.trip.mode)}</p>;
   // Only a finished trip has a Topplista, read again on each render as sends are answered.
   const sendState = finished ? tripSendState(storage, ordinal, played.trip) : undefined;
-  const leaderboardTab = globalStats &&
+  const leaderboardTab = session &&
     finished &&
     review && {
       id: "leaderboard",
@@ -259,16 +249,7 @@ export function FreePlayScreen({
             time: tripTime(played.game) ?? null,
           }}
           status={sendState && sendStatus(sendState)}
-          playerId={playerId}
-          onJoin={() => {
-            setPlayerId(joinGlobalStats(storage));
-            // The result on screen goes first; once it's answered, the sweep follows it.
-            if (!sendAtOnce()) void sender?.sweep("join");
-          }}
-          fetch={globalStats.fetch}
-          sending={sending}
-          earlierResults={sender?.unsent().filter((result) => result.key !== ownKey).length}
-          onRetry={sendAtOnce}
+          session={session}
         />
       ),
     };

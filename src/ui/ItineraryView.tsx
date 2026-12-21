@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { MAX_GUESSES_PER_ITEM } from "../api/contract";
 import type { DailyTripSource } from "../daily/loadDailyTrip";
 import type { Clock } from "../engine/clock";
@@ -29,7 +29,6 @@ import {
   itineraryLinkPayload,
   itineraryResultKey,
 } from "../globalStats/itineraryResults";
-import { joinGlobalStats, readPlayerId } from "../globalStats/playerId";
 import { sendStatus } from "../globalStats/sentMarker";
 import { browserSessionStorage, browserStorage, type KeyValueStorage } from "../progress/storage";
 import { FreePlayLinkError } from "./FreePlayLinkError";
@@ -37,6 +36,7 @@ import { ItineraryBuilder } from "./ItineraryBuilder";
 import { ItineraryLeaderboardPanel } from "./ItineraryLeaderboardPanel";
 import { ItineraryScreen } from "./ItineraryScreen";
 import { ResumeLink } from "./ResumeLink";
+import { useGlobalStatsSession } from "./useGlobalStatsSession";
 import { useLoaded } from "./useLoaded";
 
 type ItineraryViewProps = {
@@ -89,12 +89,6 @@ export function ItineraryView({
   globalStats,
 }: ItineraryViewProps) {
   const [savesStorage] = useState(() => storage ?? browserStorage());
-  const sender = globalStats?.sender;
-  const [playerId, setPlayerId] = useState(() => readPlayerId(savesStorage));
-  const [sending, setSending] = useState<Promise<unknown>>();
-  // Read afresh whenever a send is answered or fails, here or in a sweep, for its sent marker.
-  const [, setAnswers] = useState(0);
-  useEffect(() => sender?.subscribe(() => setAnswers((count) => count + 1)), [sender]);
   const [fallbackSessionStorage] = useState(browserSessionStorage);
   const { loaded, failed } = useLoaded(
     useCallback(
@@ -118,14 +112,11 @@ export function ItineraryView({
           trips: loaded.trips,
         }
       : undefined;
-  const ownKey = identity && itineraryResultKey(identity);
-  /** Sends the itinerary's result at once if it's finished and still unsent; true if it went out. */
-  const sendAtOnce = () => {
-    const unsent = sender?.unsent().filter((result) => result.key === ownKey) ?? [];
-    if (!sender || !readPlayerId(savesStorage) || unsent.length === 0) return false;
-    setSending(sender.sendNow(unsent));
-    return true;
-  };
+  const { session, sendAtOnce } = useGlobalStatsSession({
+    storage: savesStorage,
+    globalStats,
+    ownKey: identity && itineraryResultKey(identity),
+  });
   const savePlay = useCallback(
     (play: ItineraryPlay) => {
       if (loaded?.kind !== "itinerary") return;
@@ -141,8 +132,7 @@ export function ItineraryView({
   );
 
   const leaderboard =
-    globalStats &&
-    sender &&
+    session &&
     identity &&
     ((summary: ItinerarySummary, play: ItineraryPlay) => {
       // Read again on each render, as sends are answered.
@@ -153,16 +143,7 @@ export function ItineraryView({
           device={deviceResult(summary)}
           status={sendState && sendStatus(sendState)}
           overCap={itineraryGuesses(play.games) > MAX_GUESSES_PER_ITEM}
-          playerId={playerId}
-          onJoin={() => {
-            setPlayerId(joinGlobalStats(savesStorage));
-            // The result on screen goes first; once it's answered, the sweep follows it.
-            if (!sendAtOnce()) void sender.sweep("join");
-          }}
-          fetch={globalStats.fetch}
-          sending={sending}
-          earlierResults={sender.unsent().filter((result) => result.key !== ownKey).length}
-          onRetry={sendAtOnce}
+          session={session}
         />
       );
     });
