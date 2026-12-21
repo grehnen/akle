@@ -573,7 +573,9 @@ describe("backfill", () => {
     const container = await mountApp(storage, stub.fetch);
     await play(container, PERFECT);
     const panel = await openGlobalTab(container);
-    expect(panel.textContent).toContain("Dina resultat, även dina 3 tidigare, skickas anonymt");
+    expect(panel.textContent).toContain(
+      "Dina resultat, även dina 3 tidigare, skickas pseudonymiserade",
+    );
 
     await click(buttonNamed(panel, "Gå med"));
 
@@ -655,7 +657,9 @@ describe("backfill", () => {
 
     const panel = await openGlobalTab(container);
 
-    expect(panel.textContent).toContain("Dina resultat, även dina 2 tidigare, skickas anonymt");
+    expect(panel.textContent).toContain(
+      "Dina resultat, även dina 2 tidigare, skickas pseudonymiserade",
+    );
   });
 });
 
