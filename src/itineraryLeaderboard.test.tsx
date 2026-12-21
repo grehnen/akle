@@ -14,7 +14,14 @@ import type { ApiFetch } from "./globalStats/apiClient";
 import { globalStatsOver } from "./globalStats/globalStats";
 import { saveGame } from "./progress/savedGame";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
-import { api, DEC_20, FREE_PLAY_WASTED as WASTED, PLAYER_ID, testSource } from "./server/testApi";
+import {
+  api,
+  DEC_20,
+  FREE_PLAY_WASTED as WASTED,
+  PLAYER_ID,
+  testEnv,
+  testSource,
+} from "./server/testApi";
 import { ItineraryView } from "./ui/ItineraryView";
 import { PacingContext } from "./ui/pacing";
 
@@ -60,9 +67,10 @@ const LINK = encodeLinkPayload({ versionOrdinal: 0, trips: TRIPS });
 
 function serverFetch(server: ReturnType<typeof api>): ApiFetch {
   return (path, init) =>
-    server.worker.fetch(new Request(new URL(path, "https://akle.example"), init), {
-      DB: server.d1,
-    });
+    server.worker.fetch(
+      new Request(new URL(path, "https://akle.example"), init),
+      testEnv(server.d1),
+    );
 }
 
 /** Another player's itinerary: both trips straight along the route, `wasted` guesses first on the way there. */

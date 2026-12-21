@@ -1,6 +1,8 @@
 import type { DailyTripSource } from "../daily/loadDailyTrip";
 import { PLAYER_ID_HEADER } from "../api/contract";
 import { migratedD1 } from "../testSupport/sqliteD1";
+import type { D1Database } from "./d1";
+import type { Env, RateLimit } from "./env";
 import { type GameData, gameDataFrom } from "./gameData";
 import { createWorker } from "./worker";
 
@@ -67,13 +69,19 @@ export const PLAYER_ID = "3f2b8c1e-7a4d-4e9f-b1c2-5d6e7f8a9b0c";
 // SHA-256 of PLAYER_ID, worked out with `printf %s <id> | sha256sum`.
 export const PLAYER_HASH = "9ef0d8ece16599940c60087dc8443fcfb973a5be652e2d680eef7c77cb7b59cb";
 
+/** A rate limit that lets every request through, for tests that aren't about it. */
+export const NO_LIMIT: RateLimit = { limit: async () => ({ success: true }) };
+
+/** The Worker's bindings over `db`, with no rate limit to reach. */
+export const testEnv = (db: D1Database): Env => ({ DB: db, PLAYER_LIMIT: NO_LIMIT });
+
 /** The Worker over a fresh migrated database, the test world and a clock tests can move. */
 export function api(startAt = DEC_20, gameData: GameData = gameDataFrom(testSource())) {
   const { d1, sqlite } = migratedD1();
   let now = startAt;
   const worker = createWorker({ clock: () => now, gameData });
   const get = (path: string, headers: Record<string, string> = {}) =>
-    worker.fetch(new Request(`https://akle.example${path}`, { headers }), { DB: d1 });
+    worker.fetch(new Request(`https://akle.example${path}`, { headers }), testEnv(d1));
   const post = (path: string, body: BodyInit, headers: Record<string, string> = {}) =>
     worker.fetch(
       new Request(`https://akle.example${path}`, {
@@ -81,7 +89,7 @@ export function api(startAt = DEC_20, gameData: GameData = gameDataFrom(testSour
         body,
         headers: { "Content-Type": "application/json", ...headers },
       }),
-      { DB: d1 },
+      testEnv(d1),
     );
   /** Any request, for the methods `get` and `post` don't cover. */
   const send = (
@@ -89,9 +97,10 @@ export function api(startAt = DEC_20, gameData: GameData = gameDataFrom(testSour
     path: string,
     { body, headers = {} }: { body?: BodyInit; headers?: Record<string, string> } = {},
   ) =>
-    worker.fetch(new Request(`https://akle.example${path}`, { method, body, headers }), {
-      DB: d1,
-    });
+    worker.fetch(
+      new Request(`https://akle.example${path}`, { method, body, headers }),
+      testEnv(d1),
+    );
   /** Sends results as a player, `PLAYER_ID` unless another is given. */
   const submit = (items: unknown[], playerId = PLAYER_ID) =>
     post("/api/results", JSON.stringify({ items }), { [PLAYER_ID_HEADER]: playerId });

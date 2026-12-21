@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { PLAYER_ID_HEADER } from "../api/contract";
 import { encodeLinkPayload, type LinkedTrip } from "../freePlay/linkPayload";
-import { api, DEC_20, PLAYER_HASH, PLAYER_ID } from "./testApi";
+import { api, DEC_20, PLAYER_HASH, PLAYER_ID, testEnv } from "./testApi";
 
 const OTHER_PLAYER_ID = "0b9a8f7e-6d5c-4b2a-9e4f-d7a1e8c2b3f4";
 
@@ -129,9 +129,10 @@ describe("DELETE /api/player", () => {
     d1: ReturnType<typeof api>["d1"],
     headers: Record<string, string>,
   ) =>
-    worker.fetch(new Request("https://akle.example/api/player", { method: "DELETE", headers }), {
-      DB: d1,
-    });
+    worker.fetch(
+      new Request("https://akle.example/api/player", { method: "DELETE", headers }),
+      testEnv(d1),
+    );
 
   test("deletes the player and every result row, while the daily counts stay", async () => {
     const { submit, get, worker, d1 } = api();

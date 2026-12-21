@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { PLAYER_ID_HEADER } from "../api/contract";
 import { encodeLinkPayload, type LinkedTrip } from "../freePlay/linkPayload";
-import { api, DEC_20, PLAYER_ID } from "./testApi";
+import { api, DEC_20, PLAYER_ID, testEnv } from "./testApi";
 
 const DAY = 24 * 60 * 60 * 1000;
 const OTHER_PLAYER_ID = "0b9a8f7e-6d5c-4b2a-9e4f-d7a1e8c2b3f4";
@@ -43,7 +43,7 @@ async function twoPlayers() {
   const later = DEC_20 + 2 * DAY;
   expect(await (await harness.submit(oneOfEach(later), OTHER_PLAYER_ID)).json()).toEqual(ACCEPTED);
   const runExpiry = (scheduledTime: number) =>
-    harness.worker.scheduled({ scheduledTime }, { DB: harness.d1 });
+    harness.worker.scheduled({ scheduledTime }, testEnv(harness.d1));
   const exportOf = async (playerId: string) =>
     (await harness.get("/api/player", { [PLAYER_ID_HEADER]: playerId })).json();
   return { ...harness, runExpiry, exportOf };

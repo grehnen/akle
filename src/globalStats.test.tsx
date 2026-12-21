@@ -9,7 +9,7 @@ import type { ApiFetch } from "./globalStats/apiClient";
 import { globalStatsOver } from "./globalStats/globalStats";
 import { saveGame } from "./progress/savedGame";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
-import { api, DEC_20, testSource } from "./server/testApi";
+import { api, DEC_20, testEnv, testSource } from "./server/testApi";
 import { DailyTripView } from "./ui/DailyTripView";
 import { DailyPoolView } from "./ui/GlobalStatsPanel";
 import { PacingContext } from "./ui/pacing";
@@ -58,9 +58,10 @@ const tripNumber = daily.trip.number;
 /** The Worker's real handler in-process, as the app's `fetch`. */
 function serverFetch(server: ReturnType<typeof api>): ApiFetch {
   return (path, init) =>
-    server.worker.fetch(new Request(new URL(path, "https://akle.example"), init), {
-      DB: server.d1,
-    });
+    server.worker.fetch(
+      new Request(new URL(path, "https://akle.example"), init),
+      testEnv(server.d1),
+    );
 }
 
 /** Another player's result for a trip: guesses along the path, with wasted ones first. */
