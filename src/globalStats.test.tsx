@@ -551,7 +551,9 @@ describe("the pool's chart", () => {
     const container = document.createElement("div");
     document.body.append(container);
     mounted = createRoot(container);
-    await act(async () => mounted?.render(<DailyPoolView tripNumber={tripNumber} pool={pool} you={you} />));
+    await act(async () =>
+      mounted?.render(<DailyPoolView tripNumber={tripNumber} pool={pool} you={you} />),
+    );
     return container;
   }
 
