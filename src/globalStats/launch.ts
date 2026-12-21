@@ -1,8 +1,8 @@
 /**
- * The launch switch. Until global stats launch, the opt-in (_Gå med_) and every tab behind it
- * show only in local development and on PR previews; the launch ticket sets this to true.
+ * The launch switch. On since global stats launched (#246); set it to false to hide the opt-in
+ * (_Gå med_) and every tab behind it everywhere but local development and PR previews again.
  */
-export const GLOBAL_STATS_LAUNCHED = false;
+export const GLOBAL_STATS_LAUNCHED = true;
 
 /** Whether this build shows global stats: launched, or a dev server or PR preview build. */
 export function globalStatsShown(): boolean {

@@ -12,7 +12,7 @@ bun run dev      # Vite dev server
 bun run check    # every required check, as CI runs them
 ```
 
-The dev server runs the Worker locally with a local D1 database under `.cloudflare/state/`. Before trying the API there, apply the migrations to it with `bunx cf d1 migrations apply <production database ID> --local` (the ID is in [`src/server/databases.ts`](../src/server/databases.ts)). The tests need none of this: they run the API against in-memory SQLite with the same migrations. Until global stats launch, the app shows _Gå med_ and Global statistik only on the dev server and on PR previews; `GLOBAL_STATS_LAUNCHED` in [`src/globalStats/launch.ts`](../src/globalStats/launch.ts) is the launch switch.
+The dev server runs the Worker locally with a local D1 database under `.cloudflare/state/`. Before trying the API there, apply the migrations to it with `bunx cf d1 migrations apply <production database ID> --local` (the ID is in [`src/server/databases.ts`](../src/server/databases.ts)). The tests need none of this: they run the API against in-memory SQLite with the same migrations. Global stats have launched, so _Gå med_ and Global statistik show everywhere. `GLOBAL_STATS_LAUNCHED` in [`src/globalStats/launch.ts`](../src/globalStats/launch.ts) is the launch switch: set to false, they show only on the dev server and on PR previews.
 
 `bun install` points Git at [`.githooks/`](../.githooks/), whose `pre-push` hook runs the quick checks (format, lint, typecheck, tests) before every push.
 
