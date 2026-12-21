@@ -1,3 +1,4 @@
+import { type GameTimestamps, timestampsOf } from "../engine/gameTimes";
 import { RESULTS_FORMAT } from "../api/contract";
 import type { SubmittedGame } from "./replay";
 
@@ -129,10 +130,8 @@ function decodeGame(item: Fields): SubmittedGame | undefined {
     guesses,
     hints,
     givenUp: givenUp === true,
-    ...(startedAt !== undefined && { startedAt: startedAt as number }),
-    ...(wonAt !== undefined && { wonAt: wonAt as number }),
-    ...(guessedAt !== undefined && { guessedAt: guessedAt as number[] }),
-    ...(endedAt !== undefined && { endedAt: endedAt as number }),
+    // Each checked to be a timestamp, or a list of them, just above.
+    ...timestampsOf({ startedAt, wonAt, guessedAt, endedAt } as GameTimestamps),
   };
 }
 

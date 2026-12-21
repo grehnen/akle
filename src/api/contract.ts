@@ -3,6 +3,8 @@
  * browser bundle and the Worker can import it.
  */
 
+import type { GameTimestamps } from "../engine/gameTimes";
+
 /** The request header that carries the player ID; it never goes in a URL or a response body. */
 export const PLAYER_ID_HEADER = "Akle-Player-Id";
 
@@ -84,7 +86,7 @@ export interface BackfilledDailyItem {
  * the timestamps its mode keeps (tie-breaker: `startedAt`, and `wonAt` on a win; timed:
  * `startedAt`, `guessedAt` and `endedAt`; standard and unlimited: none). Never its outcome.
  */
-export interface FreePlayTripItem {
+export interface FreePlayTripItem extends GameTimestamps {
   format: typeof RESULTS_FORMAT;
   kind: "trip";
   /** The trip link's payload, its `r`: start, destination, mode, thinking time and graph version. */
@@ -94,10 +96,6 @@ export interface FreePlayTripItem {
   /** How many hints were taken, 0–3. */
   hints: number;
   givenUp?: true;
-  startedAt?: number;
-  wonAt?: number;
-  guessedAt?: number[];
-  endedAt?: number;
 }
 
 /**
@@ -105,16 +103,13 @@ export interface FreePlayTripItem {
  * for its mode. Every trip of an itinerary has `startedAt`; tie-breaker adds `wonAt` on a win;
  * timed adds `guessedAt` and `endedAt`.
  */
-export interface ItineraryTripGame {
+export interface ItineraryTripGame extends GameTimestamps {
   /** Kommun codes, in the order they were guessed. */
   guesses: string[];
   /** How many hints were taken, 0–3. */
   hints: number;
   givenUp?: true;
   startedAt: number;
-  wonAt?: number;
-  guessedAt?: number[];
-  endedAt?: number;
 }
 
 /**

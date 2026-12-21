@@ -1,4 +1,5 @@
 import { type FreePlayTripItem, RESULTS_FORMAT } from "../api/contract";
+import { timestampsOf } from "../engine/gameTimes";
 import { encodeLinkPayload, type LinkedTrip } from "../freePlay/linkPayload";
 import type { StoredGame } from "../freePlay/storedGame";
 import { finishedTripSaves, updateTripSendState } from "../freePlay/tripSaves";
@@ -26,10 +27,7 @@ export function tripItem(
     guesses: game.guesses,
     hints: game.hints?.taken ?? 0,
     ...(game.givenUp && { givenUp: true }),
-    ...(game.startedAt !== undefined && { startedAt: game.startedAt }),
-    ...(game.wonAt !== undefined && { wonAt: game.wonAt }),
-    ...(game.guessedAt !== undefined && { guessedAt: game.guessedAt }),
-    ...(game.endedAt !== undefined && { endedAt: game.endedAt }),
+    ...timestampsOf(game),
   };
 }
 
