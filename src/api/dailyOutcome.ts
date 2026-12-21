@@ -1,4 +1,5 @@
-import { DAILY_OUTCOMES, type DailyOutcome } from "./contract";
+import { guessLimit } from "../engine/guessLimit";
+import { DAILY_OUTCOMES, type DailyOutcome, type DailyPool } from "./contract";
 
 /** Losses this many away or more share the last loss row. */
 const FARTHEST_AWAY_ROW = 3;
@@ -34,3 +35,26 @@ const LOSSES: ReadonlySet<DailyOutcome> = new Set(
 
 /** Whether a distribution row holds losses. */
 export const isLoss = (outcome: DailyOutcome): boolean => LOSSES.has(outcome);
+
+/**
+ * The outcomes a daily trip of `distance` can have: wins up to the guesses its guess limit leaves
+ * over the distance, and losses no farther away than the distance.
+ */
+export function possibleOutcomes(distance: number): DailyOutcome[] {
+  const mostExtra = guessLimit(distance) - distance;
+  return DAILY_OUTCOMES.filter((outcome) => {
+    if (outcome === "Perfekt") return true;
+    if (outcome.startsWith("+")) return Number(outcome.slice(1)) <= mostExtra;
+    return Number.parseInt(outcome, 10) <= distance;
+  });
+}
+
+/**
+ * A pool's rows its trip can have, by its distance; every row when the distance isn't known. A row
+ * holding results always stays, so no counted result is ever hidden.
+ */
+export function possibleRows(pool: DailyPool): DailyPool["rows"] {
+  if (pool.distance === undefined) return pool.rows;
+  const possible = new Set(possibleOutcomes(pool.distance));
+  return pool.rows.filter((row) => possible.has(row.outcome) || row.results > 0);
+}

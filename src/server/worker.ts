@@ -24,7 +24,14 @@ const ROUTES: Route[] = [
   {
     method: "GET",
     path: /^\/api\/daily\/([1-9]\d{0,8})$/,
-    handle: async ({ db }, [tripNumber]) => json(await readDailyPool(db, Number(tripNumber))),
+    handle: async ({ db, gameData }, [tripNumber]) => {
+      const number = Number(tripNumber);
+      const [pool, distance] = await Promise.all([
+        readDailyPool(db, number),
+        gameData.tripDistance(number),
+      ]);
+      return json(distance === undefined ? pool : { ...pool, distance });
+    },
   },
   {
     method: "POST",
