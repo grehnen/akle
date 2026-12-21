@@ -66,7 +66,7 @@ export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
         <p>
           Cloudflare, som driver servern, tar emot din IP-adress när sidan och svaren skickas till
           dig, men Åkle loggar inga anrop. För att stoppa missbruk får varje spelar-ID bara göra ett
-          visst antal anrop per minut. Det räknas på hashen av ID:t, inte på IP-adressen.
+          visst antal anrop per minut.
         </p>
         <p>
           Uppgifterna används bara till global statistik och topplistor, och bara med ditt samtycke
