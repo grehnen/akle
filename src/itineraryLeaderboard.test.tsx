@@ -186,17 +186,18 @@ const boardRows = (panel: HTMLElement) =>
   }));
 
 describe("Topplista on an itinerary's summary", () => {
-  test("finish → Sammanfattning / Topplista → Gå med → the board with the player's own row", async () => {
+  test("finish → Topplista / Sammanfattning → Gå med → the board with the player's own row", async () => {
     const server = api();
     await seedBoard(server, [0, 2]);
     const storage = memoryStorage();
     const container = await mountItinerary({ storage, fetch: serverFetch(server) });
 
     await playThrough(container);
-    expect(tabNames(container)).toEqual(["Sammanfattning", "Topplista"]);
+    expect(tabNames(container)).toEqual(["Topplista", "Sammanfattning"]);
+    expect(boardPanel(container)?.textContent).toContain("Jämför dig med alla");
+    await click(buttonNamed(container, "Sammanfattning"));
     expect(container.textContent).toContain("Totalt");
     await click(buttonNamed(container, "Topplista"));
-    expect(boardPanel(container)?.textContent).toContain("Jämför dig med alla");
     await click(buttonNamed(container, "Gå med"));
 
     const panel = boardPanel(container)!;
@@ -226,7 +227,7 @@ describe("Topplista inside an itinerary", () => {
     });
 
     expect(firstTripTabs).toEqual(["Min rutt", "Kortaste rutt"]);
-    expect(tabNames(container)).toEqual(["Sammanfattning", "Topplista"]);
+    expect(tabNames(container)).toEqual(["Topplista", "Sammanfattning"]);
   });
 
   test("a joined player's finish is sent at once and ranked", async () => {

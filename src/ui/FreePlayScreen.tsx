@@ -239,6 +239,7 @@ export function FreePlayScreen({
     review && {
       id: "leaderboard",
       name: "Topplista",
+      leading: true,
       content: (
         <TripLeaderboardPanel
           linkPayload={tripLinkPayload(ordinal, played.trip)}
