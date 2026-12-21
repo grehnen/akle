@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { type ApiFetch, loadPlayerData } from "../globalStats/apiClient";
-import { leaveGlobalStats } from "../globalStats/leave";
+import { withdrawFromGlobalStats } from "../globalStats/withdraw";
 import { readPlayerId } from "../globalStats/playerId";
 import type { ResultSender } from "../globalStats/resultSender";
 import type { KeyValueStorage } from "../progress/storage";
@@ -21,12 +21,12 @@ const EXPORT_FILE_NAME = "akle-dina-data.json";
 
 /**
  * The privacy notice's Dina data section: what Åkle's server holds for this device's player.
- * A joined player can see their ID, export their data and leave, which erases it; without an
+ * A joined player can see their ID, export their data and withdraw (_Lämna_), which erases it; without an
  * ID on the device the server has nothing on it.
  */
 export function YourData({ device }: { device?: YourDataDevice }) {
   const [playerId, setPlayerId] = useState(() => device && readPlayerId(device.storage));
-  // Another tab may join or leave meanwhile.
+  // Another tab may join or withdraw meanwhile.
   const sender = device?.sender;
   const storage = device?.storage;
   useEffect(
@@ -42,7 +42,7 @@ export function YourData({ device }: { device?: YourDataDevice }) {
           key={playerId}
           device={device}
           playerId={playerId}
-          onLeft={() => setPlayerId(readPlayerId(device.storage))}
+          onWithdrawn={() => setPlayerId(readPlayerId(device.storage))}
         />
       ) : (
         <p>Du har inte gått med, så Åkles server har inga uppgifter om dig.</p>
@@ -54,15 +54,15 @@ export function YourData({ device }: { device?: YourDataDevice }) {
 function JoinedData({
   device,
   playerId,
-  onLeft,
+  onWithdrawn,
 }: {
   device: YourDataDevice;
   playerId: string;
-  onLeft: () => void;
+  onWithdrawn: () => void;
 }) {
   const [idShown, setIdShown] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [leaving, setLeaving] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
   const [error, setError] = useState<string>();
   const { toast, copy } = useCopyToast();
 
@@ -76,13 +76,13 @@ function JoinedData({
     device.saveFile(EXPORT_FILE_NAME, JSON.stringify(reply.value, null, 2));
   }
 
-  async function leave() {
+  async function withdraw() {
     setError(undefined);
-    setLeaving(true);
-    const left = await leaveGlobalStats(device);
-    setLeaving(false);
+    setWithdrawing(true);
+    const withdrew = await withdrawFromGlobalStats(device);
+    setWithdrawing(false);
     setConfirming(false);
-    if (left) onLeft();
+    if (withdrew) onWithdrawn();
     else {
       setError(
         "Det gick inte att lämna global statistik just nu. Du är kvar med samma ID. Försök igen senare.",
@@ -135,20 +135,20 @@ function JoinedData({
         <Modal
           label="Lämna global statistik"
           className="leave-modal"
-          onClose={() => !leaving && setConfirming(false)}
+          onClose={() => !withdrawing && setConfirming(false)}
           footer={
             <>
-              <button type="button" disabled={leaving} onClick={() => void exportData()}>
+              <button type="button" disabled={withdrawing} onClick={() => void exportData()}>
                 Exportera först
               </button>
-              <button type="button" disabled={leaving} onClick={() => setConfirming(false)}>
+              <button type="button" disabled={withdrawing} onClick={() => setConfirming(false)}>
                 Avbryt
               </button>
               <button
                 type="button"
                 className="your-data-leave"
-                disabled={leaving}
-                onClick={() => void leave()}
+                disabled={withdrawing}
+                onClick={() => void withdraw()}
               >
                 Radera och lämna
               </button>
@@ -168,7 +168,7 @@ function JoinedData({
             Ditt spel och din egen statistik på den här enheten finns kvar. Går du med igen får du
             ett nytt ID.
           </p>
-          {leaving && <p role="status">Raderar…</p>}
+          {withdrawing && <p role="status">Raderar…</p>}
           {error !== undefined && errorMessage}
         </Modal>
       )}
