@@ -7,13 +7,12 @@ export const PRIVACY_PATH = "/integritet";
 /** When the notice's wording last changed: bump both with every change to the text. */
 const LAST_CHANGED = { date: "2026-12-21", text: "21 december 2026" };
 
-/** Who answers for the data: a placeholder until launch, like the address below. */
+/** Who answers for the data: the controller, named in the notice. */
 const CONTROLLER = "Emil Grehn";
 
 /**
- * The contact address's mailbox: a placeholder until Åkle has its own address, which must be in
- * place before launch. It's kept apart from the domain and only put together once the player asks
- * for it, so the address appears nowhere as one string for scrapers to find.
+ * The contact address's mailbox, Åkle's own. It's kept apart from the domain and only put together
+ * once the player asks for it, so the address appears nowhere as one string for scrapers to find.
  */
 const CONTACT_MAILBOX = "akle";
 
