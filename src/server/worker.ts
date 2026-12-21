@@ -7,6 +7,7 @@ import { calendarDay, expiryCutoff, markSeen, playerFromRequest } from "./player
 import { PLAYER_LIMIT_PERIOD_SECONDS, withinPlayerLimit } from "./playerLimit";
 import { ITINERARY_BOARD, readItineraryLink } from "./itineraryResult";
 import { type BoardTable, readLeaderboard } from "./leaderboard";
+import { clearNickname, saveNickname } from "./nickname";
 import { deletePlayer, deletePlayersLastSeenBefore, exportPlayer } from "./playerData";
 import type { RequestContext } from "./requestContext";
 import { submitResults } from "./results";
@@ -48,6 +49,8 @@ const ROUTES: Route[] = [
       return emptyAnswer(204);
     },
   },
+  { method: "PUT", path: /^\/api\/player\/nickname$/, handle: saveNickname },
+  { method: "DELETE", path: /^\/api\/player\/nickname$/, handle: clearNickname },
 ];
 
 /**

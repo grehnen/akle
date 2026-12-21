@@ -1,5 +1,5 @@
 import { PLAYER_ID_HEADER } from "../api/contract";
-import type { D1Database } from "./d1";
+import type { D1Database, D1PreparedStatement } from "./d1";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -38,11 +38,32 @@ export function expiryCutoff(timestamp: number): string {
 
 /**
  * Marks a known player as seen on `day`. Writes at most once per player per day, so repeat
- * requests cost no D1 row writes, and never creates a player: only an accepted result does.
+ * requests cost no D1 row writes, and never creates a player: only an accepted result or a saved
+ * Smeknamn does.
  */
 export async function markSeen(db: D1Database, player: Player, day: string): Promise<void> {
   await db
     .prepare("UPDATE players SET last_seen = ?1 WHERE id_hash = ?2 AND last_seen < ?1")
     .bind(day, player.idHash)
     .run();
+}
+
+/**
+ * Makes an unknown ID a player, first and last seen on `day`. A known player is left as is,
+ * unless `nickname` is given: then it is saved on the row either way.
+ */
+export function insertPlayer(
+  db: D1Database,
+  player: Player,
+  day: string,
+  nickname?: string,
+): D1PreparedStatement {
+  const onConflict =
+    nickname === undefined ? "DO NOTHING" : "(id_hash) DO UPDATE SET nickname = excluded.nickname";
+  return db
+    .prepare(
+      `INSERT INTO players (id_hash, first_seen, last_seen, nickname) VALUES (?1, ?2, ?2, ?3)
+       ON CONFLICT ${onConflict}`,
+    )
+    .bind(player.idHash, day, nickname ?? null);
 }

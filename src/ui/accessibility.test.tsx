@@ -415,6 +415,7 @@ describe("automated accessibility check", () => {
         { ...TOPPLISTA_ROW, rank: 2, name: "EnMycketLångSmeknamnSomInteFår", hintsUsed: 1 },
       ],
       own: { ...TOPPLISTA_ROW, rank: 22, you: true, won: false, extra: null, away: 2, score: 4 },
+      nickname: null,
     };
     expect(
       await seriousViolations(
@@ -445,6 +446,7 @@ describe("automated accessibility check", () => {
         score: 4,
         tieBreakerTime: 3095,
       },
+      nickname: null,
     };
     const summary = (
       <ItinerarySummaryView

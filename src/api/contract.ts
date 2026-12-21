@@ -175,12 +175,18 @@ export interface TripLeaderboardRow extends LeaderboardRowBase {
 
 /**
  * A leaderboard: how many players it ranks, its top `LEADERBOARD_TOP` rows (every row when asked
- * for all), and the caller's own row with its rank, wherever it is, or null without one.
+ * for all), the caller's own row with its rank, wherever it is, or null without one, and the
+ * caller's saved Smeknamn.
  */
 export interface Leaderboard<Row extends LeaderboardRowBase> {
   players: number;
   rows: Row[];
   own: Row | null;
+  /**
+   * The caller's Smeknamn as saved, whether or not they have a row here; null without a player
+   * ID, for an ID the server doesn't know, or for a player without one.
+   */
+  nickname: string | null;
 }
 
 /** `GET /api/boards/trip/<payload>`, with `/all` for every row: a free-play trip link's board. */
@@ -202,6 +208,26 @@ export interface ItineraryLeaderboardRow extends LeaderboardRowBase {
 
 /** `GET /api/boards/itinerary/<payload>`, with `/all` for every row: an itinerary link's board. */
 export type ItineraryLeaderboard = Leaderboard<ItineraryLeaderboardRow>;
+
+/**
+ * `PUT /api/player/nickname`: saves the caller's Smeknamn, the same on every board, making them a
+ * player if the ID is new. The server cleans the name as `cleanNickname` (`src/engine/nickname.ts`)
+ * does and answers with the name as saved. A name against the rules, or a body that isn't this
+ * shape, is a 400; a name on the blocklist a 422; a body over `MAX_NICKNAME_BODY_BYTES` a 413.
+ * `DELETE /api/player/nickname` clears it, making the player _Anonym_ again: a 204, also for an
+ * ID the server doesn't know, which it doesn't store.
+ */
+export interface NicknameRequest {
+  nickname: string;
+}
+
+/** `PUT /api/player/nickname`: the Smeknamn as saved, after cleaning. */
+export interface NicknameResponse {
+  nickname: string;
+}
+
+/** A `PUT /api/player/nickname` body larger than this is a 413, refused before it's parsed. */
+export const MAX_NICKNAME_BODY_BYTES = 1024;
 
 /**
  * `GET /api/player`: everything the server holds for the caller's ID hash, as stored, for the
