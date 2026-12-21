@@ -77,17 +77,17 @@ export function App({
 }: AppProps) {
   const [openedAt] = useState(now);
   const [progressStorage] = useState(() => storage ?? browserStorage());
-  const { loaded, failed } = useLoaded(
-    useCallback(async () => {
-      // The losses already recorded need their trips' distances to be placed in the stats.
-      const [daily, pastDistances] = await Promise.all([
-        loadDailyTrip(source, openedAt),
-        loadTripDistances(source, lostTripNumbers(readHistory(progressStorage))),
-      ]);
-      return { daily, pastDistances };
-    }, [source, openedAt, progressStorage]),
+  const { loaded: daily, failed } = useLoaded(
+    useCallback(() => loadDailyTrip(source, openedAt), [source, openedAt]),
   );
-  const daily = loaded?.daily;
+  // The losses already recorded need their trips' distances to be placed in the stats. Loaded on
+  // its own so a failure never blocks play: those losses just stay unplaced.
+  const { loaded: pastDistances } = useLoaded(
+    useCallback(
+      () => loadTripDistances(source, lostTripNumbers(readHistory(progressStorage))),
+      [source, progressStorage],
+    ),
+  );
   // A free-play trip's time is read from `now` as it runs, not frozen at opening like the day.
   const [clock] = useState(() => () => now().getTime());
   const [sender] = useState(() =>
@@ -131,9 +131,9 @@ export function App({
   const distances: TripDistances = useMemo(
     () =>
       daily?.kind === "trip"
-        ? { ...loaded?.pastDistances, [daily.trip.number]: daily.trip.n }
-        : (loaded?.pastDistances ?? {}),
-    [daily, loaded?.pastDistances],
+        ? { ...pastDistances, [daily.trip.number]: daily.trip.n }
+        : (pastDistances ?? {}),
+    [daily, pastDistances],
   );
 
   useEffect(() => {
@@ -285,7 +285,7 @@ export function App({
             ) : (
               <DailyTripView
                 daily={daily}
-                pastDistances={loaded?.pastDistances}
+                pastDistances={pastDistances}
                 storage={progressStorage}
                 sessionStorage={sessionStorage}
                 now={openedAt}
