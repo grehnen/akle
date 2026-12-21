@@ -511,7 +511,7 @@ describe("automated accessibility check", () => {
       await seriousViolations(
         <LeaderboardTab
           state={{ kind: "loaded", loaded: { board, all: false } }}
-          ownResult="too-many-guesses"
+          ownResult="not-counted"
           onJoin={() => {}}
           onRetry={() => {}}
           onShowAll={() => {}}

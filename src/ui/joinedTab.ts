@@ -56,15 +56,11 @@ export function useJoinedLoad<Loaded>(
   return fresh ? shown.state : { kind: "loading" };
 }
 
-/**
- * Why the player's own row isn't marked: their result is still unsent, can't count, or (an
- * itinerary) holds too many guesses for the server to rank.
- */
-export type OwnResultNote = "unsent" | "not-counted" | "too-many-guesses";
+/** Why the player's own row isn't marked: their result is still unsent, or can't count. */
+export type OwnResultNote = "unsent" | "not-counted";
 
 /** The note a tab shows under its pool or board when the player's own row isn't marked. */
 export const OWN_RESULT_NOTES: Record<OwnResultNote, string> = {
   unsent: "Ditt resultat skickas när du är uppkopplad igen",
   "not-counted": "Ditt resultat kunde inte räknas",
-  "too-many-guesses": "För många gissningar för topplistan",
 };

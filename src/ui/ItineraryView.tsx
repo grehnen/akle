@@ -1,5 +1,4 @@
 import { useCallback, useState } from "react";
-import { MAX_GUESSES_PER_ITEM } from "../api/contract";
 import type { DailyTripSource } from "../daily/loadDailyTrip";
 import type { Clock } from "../engine/clock";
 import { type BuilderDraft, restoreBuilderDraft, saveBuilderDraft } from "../freePlay/builderDraft";
@@ -24,11 +23,7 @@ import {
 } from "../freePlay/itinerarySaves";
 import { type ItinerarySummary, shownTieBreakerTime } from "../freePlay/itinerarySummary";
 import type { GlobalStats } from "../globalStats/globalStats";
-import {
-  itineraryGuesses,
-  itineraryLinkPayload,
-  itineraryResultKey,
-} from "../globalStats/itineraryResults";
+import { itineraryLinkPayload, itineraryResultKey } from "../globalStats/itineraryResults";
 import { sendStatus } from "../globalStats/sentMarker";
 import { browserSessionStorage, browserStorage, type KeyValueStorage } from "../progress/storage";
 import { FreePlayLinkError } from "./FreePlayLinkError";
@@ -134,7 +129,7 @@ export function ItineraryView({
   const leaderboard =
     session &&
     identity &&
-    ((summary: ItinerarySummary, play: ItineraryPlay) => {
+    ((summary: ItinerarySummary) => {
       // Read again on each render, as sends are answered.
       const sendState = itinerarySendState(savesStorage, identity);
       return (
@@ -142,7 +137,6 @@ export function ItineraryView({
           linkPayload={itineraryLinkPayload(identity.versionOrdinal, identity.trips)}
           device={deviceResult(summary)}
           status={sendState && sendStatus(sendState)}
-          overCap={itineraryGuesses(play.games) > MAX_GUESSES_PER_ITEM}
           session={session}
         />
       );

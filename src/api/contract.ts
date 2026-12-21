@@ -44,16 +44,12 @@ export const RESULTS_FORMAT = 1;
 export const MAX_RESULTS_PER_REQUEST = 50;
 
 /**
- * The most guesses the server replays for one item; an item over it is rejected unreplayed, so
- * no item can use up the Worker's CPU time. A request's items under it must hold no more than
- * it together, or the request is a 400, so no request costs more than one item at the cap; the
- * app packs its requests that way. Checked on a preview deploy: an item at the cap replays in
- * about 4 ms of CPU.
+ * A `POST /api/results` body larger than this is a 413, refused before it's parsed. It fits the
+ * largest itinerary there can be (31 timed trips, each guessing every kommun, about 190 KB), and
+ * it bounds how many guesses one request makes the Worker replay. The app packs its requests
+ * under it.
  */
-export const MAX_GUESSES_PER_ITEM = 600;
-
-/** A `POST /api/results` body larger than this is a 413, refused before it's parsed. */
-export const MAX_RESULTS_BODY_BYTES = 64 * 1024;
+export const MAX_RESULTS_BODY_BYTES = 256 * 1024;
 
 /**
  * A finished daily trip, sent live: the game as played, never its outcome. Daily trips keep no

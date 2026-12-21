@@ -36,7 +36,6 @@ function tripResult(versionOrdinal: number, trip: LinkedTrip, game: StoredGame):
   return {
     key: tripResultKey(versionOrdinal, trip),
     item: tripItem(versionOrdinal, trip, game),
-    guesses: game.guesses.length,
     record(storage, change) {
       updateTripSendState(storage, versionOrdinal, trip, change);
     },

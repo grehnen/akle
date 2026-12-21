@@ -39,8 +39,6 @@ type LeaderboardPanelProps<Row extends LeaderboardRowBase> = {
   session: GlobalStatsSession;
   /** Where the result on screen stands with the server; none while it has no save. */
   status: SendStatus | undefined;
-  /** Whether the result holds more guesses than the server ranks, so it can never count. */
-  overCap?: boolean;
   /** Whether the counted row is the result on the device, else a note says the first counts. */
   isDeviceResult: (own: Row) => boolean;
   /** The cells after a row's rank and name, such as its outcome, time and score. */
@@ -58,7 +56,6 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
   linkPayload,
   session,
   status,
-  overCap = false,
   isDeviceResult,
   renderCells,
 }: LeaderboardPanelProps<Row>) {
@@ -82,7 +79,7 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
     <section className={className} aria-label="Topplista">
       <LeaderboardTab
         state={state}
-        ownResult={ownResultNote(status, overCap)}
+        ownResult={status === "counted" ? undefined : status}
         firstResultCounted={own !== null && !isDeviceResult(own)}
         onJoin={onJoin}
         onRetry={() => {
@@ -104,14 +101,6 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
       />
     </section>
   );
-}
-
-function ownResultNote(
-  status: SendStatus | undefined,
-  overCap: boolean,
-): OwnResultNote | undefined {
-  if (status === "counted") return undefined;
-  return overCap ? "too-many-guesses" : status;
 }
 
 type LeaderboardTabProps<Row extends LeaderboardRowBase> = {

@@ -50,19 +50,6 @@ export function decodeItem(item: unknown): DecodedItem | undefined {
   return decode?.(fields);
 }
 
-/**
- * How many guesses an item holds, counted before anything is decoded or replayed: an itinerary's
- * across all its trips.
- */
-export function guessCount(item: unknown): number {
-  const fields = item as Fields | null;
-  if (fields?.kind === "itinerary" && Array.isArray(fields.trips)) {
-    return fields.trips.reduce<number>((total, trip) => total + guessCount(trip), 0);
-  }
-  const guesses = fields?.guesses;
-  return Array.isArray(guesses) ? guesses.length : 0;
-}
-
 const onlyFields = (item: Fields, allowed: string[]) =>
   Object.keys(item).every((key) => allowed.includes(key));
 

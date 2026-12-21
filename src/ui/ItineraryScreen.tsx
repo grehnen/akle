@@ -52,7 +52,7 @@ type ItineraryScreenProps = {
   /** Told the moment the player finishes the itinerary here, with its finished play. */
   onFinish?: (play: ItineraryPlay) => void;
   /** The itinerary's Topplista, in a tab beside its summary once finished; none without it. */
-  leaderboard?: (summary: ItinerarySummary, play: ItineraryPlay) => ReactNode;
+  leaderboard?: (summary: ItinerarySummary) => ReactNode;
 };
 
 /**
@@ -106,7 +106,7 @@ export function ItineraryScreen({
         title={title}
         summary={summary}
         link={link}
-        leaderboard={leaderboard?.(summary, play)}
+        leaderboard={leaderboard?.(summary)}
       />
     );
   }
