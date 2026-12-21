@@ -111,3 +111,61 @@
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--rule);
 }
+
+/* Du syns som …: a long Smeknamn wraps onto its own line rather than widening the tab. */
+.leaderboard-nickname {
+  font-size: 0.9rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.leaderboard-nickname-name {
+  color: var(--text);
+}
+
+/* A link-like button inside the sentence. */
+.leaderboard-nickname-open {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.leaderboard-nickname-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+
+.leaderboard-nickname-form label {
+  font-weight: 700;
+}
+
+/* The field and Slumpa side by side, Slumpa dropping below on the narrowest screens. */
+.leaderboard-nickname-entry,
+.leaderboard-nickname-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.leaderboard-nickname-entry input {
+  min-width: 0;
+}
+
+.leaderboard-nickname-secondary {
+  background: transparent;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.leaderboard-nickname-error {
+  font-size: 0.85rem;
+  color: var(--warning);
+}

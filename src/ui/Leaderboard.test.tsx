@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { TripLeaderboard, TripLeaderboardRow } from "../api/contract";
-import { LeaderboardRows } from "./Leaderboard";
+import { LeaderboardRows, LeaderboardTab } from "./Leaderboard";
+import { NicknameField } from "./NicknameField";
 import { TripRowCells } from "./TripLeaderboardPanel";
 
 const row = (overrides: Partial<TripLeaderboardRow>): TripLeaderboardRow => ({
@@ -75,5 +76,45 @@ describe("a leaderboard row", () => {
 
     expect(markup).toContain('class="leaderboard-gap"');
     expect(markup).toMatch(/aria-current="true"><span class="leaderboard-rank">22</);
+  });
+});
+
+describe("a Topplista tab's Smeknamn line", () => {
+  const renderTab = (state: Parameters<typeof LeaderboardTab<TripLeaderboardRow>>[0]["state"]) =>
+    renderToStaticMarkup(
+      <LeaderboardTab
+        state={state}
+        onJoin={() => {}}
+        onRetry={() => {}}
+        onShowAll={() => {}}
+        renderCells={(shown) => <TripRowCells row={shown} keepsTime={false} />}
+        renderNickname={(nickname) => (
+          <NicknameField
+            nickname={nickname}
+            onSave={async (name) => ({ kind: "ok", value: name })}
+            onClear={async () => ({ kind: "ok", value: undefined })}
+            onChanged={() => {}}
+          />
+        )}
+      />,
+    ).replace(/<[^>]+>/g, "");
+
+  test("shows below a loaded board, with the saved name from its reply", () => {
+    const board = { players: 1, rows: [row({ name: "Snabb Älg", you: true })], own: null };
+
+    expect(
+      renderTab({ kind: "loaded", loaded: { board: { ...board, nickname: null }, all: true } }),
+    ).toEndWith("Du syns som Anonym. Välj smeknamn för att synas med namn.");
+    expect(
+      renderTab({
+        kind: "loaded",
+        loaded: { board: { ...board, nickname: "Snabb Älg" }, all: true },
+      }),
+    ).toEndWith("Du syns som Snabb Älg. Ändra smeknamn");
+  });
+
+  test("isn't there while the board loads or can't be shown", () => {
+    expect(renderTab({ kind: "loading" })).not.toContain("Du syns som");
+    expect(renderTab({ kind: "unavailable" })).not.toContain("Du syns som");
   });
 });
