@@ -6,7 +6,8 @@ import "./JoinCard.css";
 /**
  * The _Gå med_ card, standing in for what a joined player sees (Global statistik, a Topplista)
  * until they join. _Inte nu_ only folds the card away for now: nothing is kept, so the card is
- * back in every result view until the player joins.
+ * back in every result view until the player joins. The folded card's _Gå med_ only unfolds it:
+ * joining happens only where the disclosure text and the privacy link are in view.
  */
 export function JoinCard({
   shows,
@@ -25,7 +26,7 @@ export function JoinCard({
     return (
       <p className="join-later">
         {shows} visas när du går med.{" "}
-        <button type="button" className="join-later-button" onClick={onJoin}>
+        <button type="button" className="join-later-button" onClick={() => setLater(false)}>
           Gå med
         </button>
       </p>
