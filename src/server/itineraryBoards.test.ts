@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { PLAYER_ID_HEADER } from "../api/contract";
 import { encodeLinkPayload, type LinkedTrip, type ModeSetting } from "../freePlay/linkPayload";
 import { gameDataFrom } from "./gameData";
-import { MAX_GUESSES_PER_ITEM } from "./results";
+import { MAX_GUESSES_PER_ITEM } from "../api/contract";
 import { api, DEC_20, FREE_PLAY_WASTED as WASTED, PLAYER_ID, testSource } from "./testApi";
 
 const T0 = DEC_20 - 600_000;
