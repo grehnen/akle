@@ -297,21 +297,70 @@
   }
 }
 
+/*
+ * Tabs that don't fit, as on a phone, scroll sideways at their full size; the ends hiding more fade
+ * out, which stands in for the hidden scrollbar.
+ */
 .result-tabs {
+  --fade-before: 0px;
+  --fade-after: 0px;
   width: 100%;
   display: flex;
   margin-top: 0.4rem;
   border-bottom: 1px solid var(--rule);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
 }
 
+.result-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.result-tabs--more-before,
+.result-tabs--more-after {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--fade-before),
+    black calc(100% - var(--fade-after)),
+    transparent
+  );
+}
+
+.result-tabs--more-before {
+  --fade-before: 2rem;
+}
+
+.result-tabs--more-after {
+  --fade-after: 2rem;
+}
+
+/* Equal widths where they all fit, never narrower than the label. */
 .result-tabs [role="tab"] {
-  flex: 1;
-  padding-inline: 0.25rem;
+  flex: 1 0 0;
+  min-width: max-content;
+  padding-inline: 0.5rem;
   white-space: nowrap;
   border-radius: 0;
   background: transparent;
   color: var(--muted);
   font-weight: 400;
+}
+
+/* Inset, as the scrolling row clips anything drawn outside it. */
+.result-tabs [role="tab"]:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Room for the label in bold, so selecting a tab doesn't shift the ones after it. */
+.result-tabs [role="tab"]::after {
+  content: attr(data-label);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 700;
 }
 
 .result-tabs [role="tab"]:hover {
