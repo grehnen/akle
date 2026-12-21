@@ -2,7 +2,7 @@
 
 Global stats and leaderboards need a server, so Åkle is no longer a static, client-only app. The `akle` Worker that serves the app gains an API under `/api/*`, backed by a D1 database. The app sends the game (guesses, hints, give-up, timestamps), never its outcome, and the Worker replays it with the same engine and graph versions the app uses. We chose this over trusting a reported outcome so every stored result is consistent with the rules; it doesn't prove the result is honest, because the schedule and the graph ship to every player.
 
-The API is an add-on. When it's down, blocked or over its daily limit, every trip still plays and personal stats still work.
+The API is an add-on. When it's down or blocked, every trip still plays and personal stats still work.
 
 - **Same Worker, TypeScript, shared engine.** Server code lives in `src/server/` and imports the engine directly. The schedule and the graph versions, without their shapes, are bundled into the Worker, so the app and the server agree within a deploy. Only `/api/*` runs Worker code; pages and assets stay static and free.
 - **One way in.** `POST /api/results` takes a list: one item for a finished game, many for a backfill, each answered as accepted, duplicate or rejected. `GET /api/daily/<number>` returns a pool's counts, from which the app works out the percentile. Each free-play link has a leaderboard route, and `/api/player` exports and deletes a player's data. `PUT /api/player/nickname` sets the Smeknamn, creating the player's row if missing: 200 with the cleaned name, 400 for a rules break, 422 for a blocklisted name. `DELETE /api/player/nickname` clears it with a 204. Board replies carry the caller's `nickname`. The player ID travels in a header, never in a URL.
@@ -23,7 +23,7 @@ The API is an add-on. When it's down, blocked or over its daily limit, every tri
 
 ## Consequences
 
-- The Workers Free plan allows 10 ms of CPU per request, so the engine needs the faster route search before the API can ship, and a submission has a cap on its total guesses. An itinerary over the cap plays normally but isn't ranked. Workers Paid is the fallback.
+- The Worker runs on Workers Paid. On the Free plan's 10 ms of CPU per request, a submission needed a cap on its total guesses, and a long itinerary couldn't be ranked; Paid lifted that cap. The body size limit now bounds the guesses one request replays: the largest itinerary takes about 60 ms, and a CPU limit of 1 s caps what any request can cost.
 - A change to the engine changes what the server accepts. The score rules are frozen when global stats launch, and each row records its scoring version.
 - PRs share preview rows, and two PRs that both change the schema can conflict; the fix is to reset the preview database.
 - Both deploy tokens need D1 edit permission ([ADR 0005](./0005-separate-preview-cloudflare-token.md)).
