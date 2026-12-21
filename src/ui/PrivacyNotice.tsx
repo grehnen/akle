@@ -66,8 +66,8 @@ export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
         <p>Åkle sparar inga IP-adresser och använder inga kakor.</p>
         <p>
           Cloudflare, som driver servern, tar emot din IP-adress när sidan och svaren skickas till
-          dig, men Åkle loggar inga anrop. För att stoppa missbruk får varje spelar-ID bara göra ett
-          visst antal anrop per minut.
+          dig, men Åkle loggar inga anrop. För att stoppa missbruk begränsar Cloudflare hur många
+          anrop som kan göras från samma IP-adress på kort tid.
         </p>
         <p>
           Uppgifterna används bara till global statistik och topplistor, och bara med ditt samtycke

@@ -67,7 +67,7 @@ describe("the privacy notice", () => {
 
     expect(notice).toContain("Åkle sparar inga IP-adresser och använder inga kakor.");
     expect(notice).toContain(
-      "Cloudflare, som driver servern, tar emot din IP-adress när sidan och svaren skickas till dig, men Åkle loggar inga anrop. För att stoppa missbruk får varje spelar-ID bara göra ett visst antal anrop per minut.",
+      "Cloudflare, som driver servern, tar emot din IP-adress när sidan och svaren skickas till dig, men Åkle loggar inga anrop. För att stoppa missbruk begränsar Cloudflare hur många anrop som kan göras från samma IP-adress på kort tid.",
     );
     expect(notice).not.toContain("31 dagar");
     expect(notice).toContain("IMY");
