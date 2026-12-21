@@ -56,11 +56,14 @@ describe("the privacy notice", () => {
     );
   });
 
-  test("says no IP addresses or cookies are stored, and what Cloudflare does with IP addresses", () => {
+  test("says no IP addresses or cookies are stored, and that calls are limited per hashed ID", () => {
     const notice = text(renderToStaticMarkup(<PrivacyNotice />));
 
     expect(notice).toContain("Åkle sparar inga IP-adresser och använder inga kakor.");
-    expect(notice).toContain("31 dagar");
+    expect(notice).toContain(
+      "Cloudflare, som driver servern, tar emot din IP-adress när sidan och svaren skickas till dig, men Åkle loggar inga anrop. För att stoppa missbruk får varje spelar-ID bara göra ett visst antal anrop per minut. Det räknas på hashen av ID:t, inte på IP-adressen.",
+    );
+    expect(notice).not.toContain("31 dagar");
     expect(notice).toContain("IMY");
     expect(notice).toContain("13 år");
   });
