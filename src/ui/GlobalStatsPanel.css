@@ -11,6 +11,16 @@
   grid-template-columns: repeat(3, 1fr);
 }
 
+.global-pool {
+  transition: opacity 150ms ease;
+}
+
+/* While the next pool loads the last one stays, figures and chart dimmed if the wait is noticeable. */
+.global-pool[aria-busy="true"] {
+  opacity: 0.5;
+  transition: opacity 200ms ease 150ms;
+}
+
 .global-stats-note {
   margin: 0;
   font-size: 0.85rem;

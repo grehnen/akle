@@ -168,12 +168,12 @@ const figures = (panel: HTMLElement) =>
 /** What a screen reader hears for the column marked as the player's own. */
 const markedColumn = (panel: HTMLElement) =>
   panel.querySelector(
-    '[aria-label="Alla spelares fördelning"] li[aria-current="true"] .visually-hidden',
+    '[aria-label^="Alla spelares fördelning"] li[aria-current="true"] .visually-hidden',
   )?.textContent;
 
 /** What a screen reader hears for each of the chart's columns. */
 const spokenColumns = (panel: HTMLElement) =>
-  [...panel.querySelectorAll('[aria-label="Alla spelares fördelning"] li .visually-hidden')].map(
+  [...panel.querySelectorAll('[aria-label^="Alla spelares fördelning"] li .visually-hidden')].map(
     (column) => column.textContent,
   );
 
@@ -498,14 +498,19 @@ describe("the ‹ Resa #n › stepper", () => {
         return fetch(path, init);
       };
     const container = await openTab(server, memoryStorage(), holdingYesterday);
-    const chart = container.querySelector('[aria-label="Alla spelares fördelning"]');
+    const chart = container.querySelector('[aria-label^="Alla spelares fördelning"]');
 
     await click(stepButton(container, "Föregående resa"));
 
     const panel = globalPanel(container) as HTMLElement;
     expect(shownTrip(container)).toBe(`Resa #${yesterday}`);
     expect(panel.textContent).not.toContain("Laddar global statistik");
-    expect(panel.querySelector(".pool-chart")?.getAttribute("aria-busy")).toBe("true");
+    // Today's figures and chart, dimmed together and named for today, under Resa #yesterday.
+    const busy = panel.querySelector('[aria-busy="true"]');
+    expect(busy?.querySelector(".pool-figures")).not.toBeNull();
+    expect(
+      busy?.querySelector(`[aria-label="Alla spelares fördelning, resa #${tripNumber}"]`),
+    ).toBe(chart);
     expect(figures(panel)).toEqual({ Spelare: "2", "Vinst %": "100" });
     // Today's pool keeps today's own-result note, never yesterday's.
     expect(panel.textContent).toContain("Ditt resultat skickas när du är uppkopplad igen");
@@ -515,9 +520,10 @@ describe("the ‹ Resa #n › stepper", () => {
     await settle();
 
     expect(figures(panel)).toEqual({ Spelare: "4", "Vinst %": "100" });
-    expect(panel.querySelector(".pool-chart")?.hasAttribute("aria-busy")).toBe(false);
+    expect(panel.querySelector("[aria-busy]")).toBeNull();
+    expect(chart?.getAttribute("aria-label")).toBe(`Alla spelares fördelning, resa #${yesterday}`);
     expect(panel.textContent).toContain("Du spelade inte den här resan");
-    expect(panel.querySelector('[aria-label="Alla spelares fördelning"]')).toBe(chart);
+    expect(panel.querySelector('[aria-label^="Alla spelares fördelning"]')).toBe(chart);
   });
 });
 
@@ -545,7 +551,7 @@ describe("the pool's chart", () => {
     const container = document.createElement("div");
     document.body.append(container);
     mounted = createRoot(container);
-    await act(async () => mounted?.render(<DailyPoolView pool={pool} you={you} />));
+    await act(async () => mounted?.render(<DailyPoolView tripNumber={tripNumber} pool={pool} you={you} />));
     return container;
   }
 

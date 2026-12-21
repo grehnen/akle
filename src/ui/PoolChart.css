@@ -19,13 +19,6 @@
   display: grid;
   grid-template-columns: auto 1fr;
   grid-template-rows: auto auto;
-  transition: opacity 150ms ease;
-}
-
-/* While the next trip's pool loads the last one stays, dimmed only if the wait is noticeable. */
-.pool-chart[aria-busy="true"] .pool-chart-plot {
-  opacity: 0.5;
-  transition: opacity 200ms ease 150ms;
 }
 
 .pool-chart-y {
@@ -330,8 +323,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pool-chart *,
-  .pool-chart-plot {
+  .pool-chart * {
     transition: none;
   }
 }

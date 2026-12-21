@@ -207,11 +207,11 @@ function globalPanel(container: HTMLElement): HTMLElement {
 /** What a screen reader hears for the pool's column marked as the player's own. */
 const markedRow = (panel: HTMLElement) =>
   panel.querySelector(
-    '[aria-label="Alla spelares fördelning"] li[aria-current="true"] .visually-hidden',
+    '[aria-label^="Alla spelares fördelning"] li[aria-current="true"] .visually-hidden',
   )?.textContent;
 
 const poolShown = (panel: HTMLElement) =>
-  panel.querySelector('[aria-label="Alla spelares fördelning"]') !== null;
+  panel.querySelector('[aria-label^="Alla spelares fördelning"]') !== null;
 
 const joined = (storage = memoryStorage()) => {
   storage.setItem(PLAYER_KEY, JSON.stringify(PLAYER_ID));
