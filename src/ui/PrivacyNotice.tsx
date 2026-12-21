@@ -17,6 +17,7 @@ const CONTROLLER = "Emil Grehn";
 const CONTACT_MAILBOX = "akle";
 
 const IMY_URL = "https://www.imy.se/";
+const CLOUDFLARE_PRIVACY_URL = "https://www.cloudflare.com/privacypolicy/";
 
 /** The contact address's domain, label by label; see {@link CONTACT_MAILBOX}. */
 const CONTACT_DOMAIN_LABELS = ["grehn", "net"];
@@ -67,7 +68,12 @@ export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
         <p>
           Cloudflare, som driver servern, tar emot din IP-adress när sidan och svaren skickas till
           dig, men Åkle loggar inga anrop. För att stoppa missbruk begränsar Cloudflare hur många
-          anrop som kan göras från samma IP-adress på kort tid.
+          anrop som kan göras från samma IP-adress på kort tid. Cloudflare får också använda
+          IP-adresser för att skydda sina tjänster mot attacker, enligt{" "}
+          <a href={CLOUDFLARE_PRIVACY_URL} target="_blank" rel="noreferrer">
+            Cloudflares integritetspolicy
+          </a>
+          .
         </p>
         <p>
           Uppgifterna används bara till global statistik och topplistor, och bara med ditt samtycke
