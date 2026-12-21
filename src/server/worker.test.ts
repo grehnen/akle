@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 import { PLAYER_ID_HEADER } from "../api/contract";
 import { migratedD1, rowsWritten } from "../testSupport/sqliteD1";
 import { gameDataFrom } from "./gameData";
-import { NO_LIMIT, testEnv, testSource } from "./testApi";
+import { testEnv, testSource } from "./testApi";
 import { createWorker } from "./worker";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -255,7 +255,6 @@ describe("routing", () => {
 
     const response = await worker.fetch(new Request("https://akle.example/api/daily/12"), {
       DB: failing,
-      PLAYER_LIMIT: NO_LIMIT,
     });
 
     expect(response.status).toBe(500);
@@ -273,7 +272,7 @@ describe("routing", () => {
 
     const response = await worker.fetch(
       new Request("https://akle.example/api/daily/12", { headers: { [PLAYER_ID_HEADER]: "x" } }),
-      { DB: unreachable, PLAYER_LIMIT: NO_LIMIT },
+      { DB: unreachable },
     );
 
     expect(response.status).toBe(400);
