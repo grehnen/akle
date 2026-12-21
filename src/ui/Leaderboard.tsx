@@ -1,7 +1,13 @@
 import { type ReactNode, useCallback, useState } from "react";
 import type { Leaderboard as Board, LeaderboardRowBase } from "../api/contract";
-import type { ApiFetch, ApiReply } from "../globalStats/apiClient";
+import {
+  type ApiFetch,
+  type ApiReply,
+  clearNickname,
+  saveNickname,
+} from "../globalStats/apiClient";
 import type { SendStatus } from "../globalStats/sentMarker";
+import { boardName } from "./boardName";
 import { JoinCard } from "./JoinCard";
 import {
   type JoinedTabState,
@@ -10,13 +16,11 @@ import {
   useJoinedLoad,
 } from "./joinedTab";
 import type { GlobalStatsSession } from "./useGlobalStatsSession";
+import { NicknameField } from "./NicknameField";
 import "./Leaderboard.css";
 
 /** A board as its Topplista tab shows it: its rows, and whether they're all of them. */
 export type ShownBoard<Row extends LeaderboardRowBase> = { board: Board<Row>; all: boolean };
-
-/** A name as a board shows it: the Smeknamn, or _Anonym_ without one. */
-export const boardName = (name: string | null) => name ?? "Anonym";
 
 /** Loads a link's board, every row when `all`; the same for free-play trips and itineraries. */
 export type LoadBoard<Row extends LeaderboardRowBase> = (
@@ -45,8 +49,8 @@ type LeaderboardPanelProps<Row extends LeaderboardRowBase> = {
 
 /**
  * A link's Topplista tab, as free-play trips and itineraries share it: the board loads each time
- * the tab opens, and again once the result on screen is answered, here or by a sweep, or on
- * _Försök igen_.
+ * the tab opens, and again once the result on screen is answered, here or by a sweep, on
+ * _Försök igen_, or once the Smeknamn is saved or cleared, so its rows show the new name.
  */
 export function LeaderboardPanel<Row extends LeaderboardRowBase>({
   className,
@@ -61,11 +65,18 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
   const { fetch, playerId, sending, earlierResults, onJoin, onRetry } = session;
   const [attempt, setAttempt] = useState(0);
   const [all, setAll] = useState(false);
+  const [nicknameChanges, setNicknameChanges] = useState(0);
   const load = useCallback(async (): Promise<ApiReply<ShownBoard<Row>>> => {
     const reply = await loadBoard(fetch, playerId, linkPayload, { all });
     return reply.kind === "ok" ? { kind: "ok", value: { board: reply.value, all } } : reply;
   }, [loadBoard, fetch, playerId, linkPayload, all]);
-  const state = useJoinedLoad(load, { playerId, sending, reload: `${status}:${attempt}` });
+  // A Smeknamn change refreshes the board in place, so its line keeps focus where it was.
+  const state = useJoinedLoad(load, {
+    playerId,
+    sending,
+    reload: `${status}:${attempt}`,
+    refresh: nicknameChanges,
+  });
   const own = state.kind === "loaded" ? state.loaded.board.own : null;
   return (
     <section className={className} aria-label="Topplista">
@@ -81,6 +92,16 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
         }}
         onShowAll={() => setAll(true)}
         renderCells={renderCells}
+        renderNickname={(nickname) =>
+          playerId && (
+            <NicknameField
+              nickname={nickname}
+              onSave={(name) => saveNickname(fetch, playerId, name)}
+              onClear={() => clearNickname(fetch, playerId)}
+              onChanged={() => setNicknameChanges((count) => count + 1)}
+            />
+          )
+        }
       />
     </section>
   );
@@ -106,11 +127,14 @@ type LeaderboardTabProps<Row extends LeaderboardRowBase> = {
   onShowAll: () => void;
   /** The cells after a row's rank and name, such as its outcome, time and score. */
   renderCells: (row: Row) => ReactNode;
+  /** Below a loaded board: who the player shows as, given their saved Smeknamn or null. */
+  renderNickname?: (nickname: string | null) => ReactNode;
 };
 
 /**
  * A Topplista tab: the _Gå med_ card until the player joins, then N spelare, the top rows and
- * the player's own row below them when it ranks lower, with _Visa alla_ for every row.
+ * the player's own row below them when it ranks lower, with _Visa alla_ for every row, and the
+ * player's Smeknamn line.
  */
 export function LeaderboardTab<Row extends LeaderboardRowBase>({
   state,
@@ -121,6 +145,7 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
   onRetry,
   onShowAll,
   renderCells,
+  renderNickname,
 }: LeaderboardTabProps<Row>) {
   switch (state.kind) {
     case "not-joined":
@@ -155,6 +180,7 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
           {!ownResult && firstResultCounted && (
             <p className="leaderboard-note">Topplistan räknar ditt första resultat</p>
           )}
+          {renderNickname?.(board.nickname)}
         </div>
       );
     }

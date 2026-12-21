@@ -14,7 +14,8 @@ export type JoinedTabState<Loaded> =
 /**
  * Loads a tab's contents each time `load` or the other inputs change (never kept for offline
  * viewing): only for a joined player, once their own result's send has settled. `reload`
- * changes to load again, as when the player's own result is answered or on _Försök igen_.
+ * changes to load again, as when the player's own result is answered or on _Försök igen_;
+ * `refresh` changes to load again while what's shown stays, so it isn't swapped for _loading_.
  * `load` must keep its identity between renders, as with `useCallback`.
  */
 export function useJoinedLoad<Loaded>(
@@ -23,7 +24,13 @@ export function useJoinedLoad<Loaded>(
     playerId,
     sending,
     reload,
-  }: { playerId: string | undefined; sending: Promise<unknown> | undefined; reload: string },
+    refresh,
+  }: {
+    playerId: string | undefined;
+    sending: Promise<unknown> | undefined;
+    reload: string;
+    refresh?: unknown;
+  },
 ): JoinedTabState<Loaded> {
   const [shown, setShown] = useState<{ key: unknown[]; state: JoinedTabState<Loaded> }>();
   const key = [load, playerId, sending, reload];
@@ -42,7 +49,8 @@ export function useJoinedLoad<Loaded>(
     return () => {
       current = false;
     };
-  }, [load, playerId, sending, reload]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- refresh only loads again.
+  }, [load, playerId, sending, reload, refresh]);
   if (!playerId) return { kind: "not-joined" };
   const fresh = shown && shown.key.every((part, index) => part === key[index]);
   return fresh ? shown.state : { kind: "loading" };

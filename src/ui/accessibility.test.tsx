@@ -15,6 +15,7 @@ import { FreePlayLinkError } from "./FreePlayLinkError";
 import { FreePlayScreen } from "./FreePlayScreen";
 import { DailyPoolView, PoolTab } from "./GlobalStatsPanel";
 import { LeaderboardTab } from "./Leaderboard";
+import { NicknameField, NicknameForm } from "./NicknameField";
 import { ItineraryRowCells } from "./ItineraryLeaderboardPanel";
 import { TripRowCells } from "./TripLeaderboardPanel";
 import { GuessInput } from "./GuessInput";
@@ -428,6 +429,31 @@ describe("automated accessibility check", () => {
         />,
       ),
     ).toEqual([]);
+  });
+
+  test("a Topplista's Smeknamn line and its form have no serious violations", async () => {
+    const save = async (name: string) => ({ kind: "ok" as const, value: name });
+    const clear = async () => ({ kind: "ok" as const, value: undefined });
+    for (const nickname of [null, "Snabb Älg"]) {
+      const line = (
+        <NicknameField nickname={nickname} onSave={save} onClear={clear} onChanged={() => {}} />
+      );
+      expect(await seriousViolations(line)).toEqual([]);
+      const form = (
+        <NicknameForm
+          saved={nickname}
+          suggest={() => "NyfikenFjällräv42"}
+          onSave={save}
+          onClear={clear}
+          onChanged={() => {}}
+          onCancel={() => {}}
+        />
+      );
+      expect(await seriousViolations(form)).toEqual([]);
+      const markup = renderToStaticMarkup(form);
+      expect(markup).toMatch(/<label for="([^"]+)">Smeknamn<\/label>.*id="\1"/);
+      expect(markup).toContain('aria-label="Slumpa"><span aria-hidden="true">🎲</span>');
+    }
   });
 
   test("an itinerary's summary with its Sammanfattning / Topplista tab pair", async () => {
