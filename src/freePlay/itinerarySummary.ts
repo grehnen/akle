@@ -92,6 +92,17 @@ export function itineraryStanding(trips: readonly StandingPart[]): ItineraryStan
   };
 }
 
+/**
+ * A Standing's summed tie-breaker time as boards and the summary show it: none for an itinerary
+ * without a tie-breaker trip, whose 0 would say nothing.
+ */
+export function shownTieBreakerTime(
+  trips: readonly { mode: ModeSetting }[],
+  standing: ItineraryStanding,
+): number | null {
+  return trips.some((trip) => trip.mode.kind === "tie-breaker") ? standing.tieBreakerTime : null;
+}
+
 function sum(numbers: readonly number[]): number {
   return numbers.reduce((total, number) => total + number, 0);
 }

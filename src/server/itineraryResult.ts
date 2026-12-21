@@ -1,7 +1,11 @@
 import type { ItineraryLeaderboardRow } from "../api/contract";
 import { latestPlayedTripNumber } from "../daily/tripNumber";
 import { ITINERARY_TRIPS } from "../freePlay/itineraryLink";
-import { itineraryStanding, type StandingPart } from "../freePlay/itinerarySummary";
+import {
+  itineraryStanding,
+  shownTieBreakerTime,
+  type StandingPart,
+} from "../freePlay/itinerarySummary";
 import { decodeLinkPayload, encodeLinkPayload, type LinkedTrip } from "../freePlay/linkPayload";
 import type { D1Database, D1PreparedStatement } from "./d1";
 import type { GameData } from "./gameData";
@@ -60,13 +64,12 @@ export async function replayItinerary(
     parts.push({ mode: trip.mode, ...replayed });
   }
   const standing = itineraryStanding(parts);
-  const hasTieBreakerTrip = link.trips.some((trip) => trip.mode.kind === "tie-breaker");
   return {
     poolKey: link.poolKey,
     tripsWon: standing.tripsWon,
     trips: link.trips.length,
     score: standing.score,
-    tieBreakerTime: hasTieBreakerTrip ? standing.tieBreakerTime : null,
+    tieBreakerTime: shownTieBreakerTime(link.trips, standing),
   };
 }
 
