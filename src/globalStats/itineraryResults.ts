@@ -1,4 +1,5 @@
 import { type ItineraryItem, type ItineraryTripGame, RESULTS_FORMAT } from "../api/contract";
+import { timestampsOf } from "../engine/gameTimes";
 import {
   finishedItinerarySaves,
   type ItineraryIdentity,
@@ -43,11 +44,9 @@ function tripGame(game: StoredGame): ItineraryTripGame {
     guesses: game.guesses,
     hints: game.hints?.taken ?? 0,
     ...(game.givenUp && { givenUp: true }),
+    ...timestampsOf(game),
     // Every trip of an itinerary is stored with its start.
     startedAt: game.startedAt ?? 0,
-    ...(game.wonAt !== undefined && { wonAt: game.wonAt }),
-    ...(game.guessedAt !== undefined && { guessedAt: game.guessedAt }),
-    ...(game.endedAt !== undefined && { endedAt: game.endedAt }),
   };
 }
 

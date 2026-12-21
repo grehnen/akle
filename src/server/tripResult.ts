@@ -1,3 +1,4 @@
+import { timestampsOf } from "../engine/gameTimes";
 import type { TripLeaderboardRow } from "../api/contract";
 import { latestPlayedTripNumber } from "../daily/tripNumber";
 import type { Game, GameReview } from "../engine/game";
@@ -91,7 +92,13 @@ export function replayLinkedTrip(
   const review = replayGame(graph, trip, rules, game);
   if (!review) return undefined;
   const won = review.status === "won";
-  const played: Game = { trip, rules, guesses: game.guesses, ...stampsOf(game) };
+  const played: Game = {
+    trip,
+    rules,
+    guesses: game.guesses,
+    ...(game.givenUp && { givenUp: true }),
+    ...timestampsOf(game),
+  };
   if (trip.mode.kind === "tie-breaker") {
     // A win has its time and only a win has one; it can't be faster than people type.
     if (won !== (game.wonAt !== undefined)) return undefined;
@@ -118,21 +125,15 @@ function keepsModeStamps({ mode }: LinkedTrip, game: SubmittedGame, inItinerary:
   switch (mode.kind) {
     case "standard":
     case "unlimited":
-      return has.startedAt === inItinerary && !has.wonAt && !has.guessedAt && !has.endedAt;
+      // A start in an itinerary, and only there.
+      if (has.startedAt !== inItinerary) return false;
+      return !has.wonAt && !has.guessedAt && !has.endedAt;
     case "tie-breaker":
       return has.startedAt && !has.guessedAt && !has.endedAt;
     case "timed":
       return has.startedAt && !has.wonAt && has.guessedAt && has.endedAt;
   }
 }
-
-const stampsOf = ({ startedAt, wonAt, guessedAt, endedAt, givenUp }: SubmittedGame) => ({
-  ...(givenUp && { givenUp: true as const }),
-  ...(startedAt !== undefined && { startedAt }),
-  ...(wonAt !== undefined && { wonAt }),
-  ...(guessedAt !== undefined && { guessedAt }),
-  ...(endedAt !== undefined && { endedAt }),
-});
 
 /**
  * The insert for a free-play trip result under the current scoring version. It hits the unique

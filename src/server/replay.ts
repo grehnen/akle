@@ -1,18 +1,15 @@
 import { type GameReview, reviewGame, type Rules, type Trip } from "../engine/game";
+import { type GameTimestamps, timestampsOf } from "../engine/gameTimes";
 import { HINT_COUNT } from "../engine/hints";
 import type { GraphVersion, KommunCode } from "../graph/graphVersion";
 import { routeCost } from "../graph/routes";
 
 /** A finished game as a submission item carries it: what was played, never its outcome. */
-export interface SubmittedGame {
+export interface SubmittedGame extends GameTimestamps {
   guesses: readonly KommunCode[];
   /** How many hints were taken; counted, never checked. */
   hints: number;
   givenUp: boolean;
-  startedAt?: number;
-  wonAt?: number;
-  guessedAt?: readonly number[];
-  endedAt?: number;
 }
 
 /**
@@ -38,10 +35,7 @@ export function replayGame(
     rules,
     guesses,
     ...(givenUp && { givenUp: true }),
-    ...(submitted.startedAt !== undefined && { startedAt: submitted.startedAt }),
-    ...(submitted.wonAt !== undefined && { wonAt: submitted.wonAt }),
-    ...(submitted.guessedAt !== undefined && { guessedAt: submitted.guessedAt }),
-    ...(submitted.endedAt !== undefined && { endedAt: submitted.endedAt }),
+    ...timestampsOf(submitted),
   });
   if (review.status === "playing") return undefined;
   if (review.limit !== undefined && review.cards.length > review.limit) return undefined;

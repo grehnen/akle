@@ -1,4 +1,5 @@
 import { type Game, giveUp, type Trip, newGame, reviewGame, type TakenHints } from "../engine/game";
+import { type GameTimestamps, timestampsOf } from "../engine/gameTimes";
 import { stampThinkingTime, startTime, stopTimeAtWin } from "../engine/tripTime";
 import type { GraphVersion, KommunCode } from "../graph/graphVersion";
 import { restoreGame } from "../progress/savedGame";
@@ -14,23 +15,14 @@ export type StoredGame = {
   guesses: KommunCode[];
   hints?: TakenHints;
   givenUp?: true;
-  /** Timestamps in milliseconds: when Starta was pressed, and when the winning guess was made. */
-  startedAt?: number;
-  wonAt?: number;
-  /** Timestamps of a timed trip: each counted guess, in order, and the end once it's over. */
-  guessedAt?: number[];
-  endedAt?: number;
-};
+} & GameTimestamps;
 
 export function storeGame(game: Game): StoredGame {
   return {
     guesses: [...game.guesses],
     ...(game.hints && { hints: game.hints }),
     ...(game.givenUp && { givenUp: true }),
-    ...(game.startedAt !== undefined && { startedAt: game.startedAt }),
-    ...(game.wonAt !== undefined && { wonAt: game.wonAt }),
-    ...(game.guessedAt !== undefined && { guessedAt: [...game.guessedAt] }),
-    ...(game.endedAt !== undefined && { endedAt: game.endedAt }),
+    ...timestampsOf(game),
   };
 }
 
