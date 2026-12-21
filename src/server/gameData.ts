@@ -15,6 +15,8 @@ export interface GameData {
   epoch(): Promise<string>;
   /** A daily trip and the graph version it's played on, or undefined when it isn't scheduled. */
   dailyTrip(tripNumber: number): Promise<{ trip: ScheduledTrip; graph: GraphVersion } | undefined>;
+  /** A daily trip's distance from the schedule alone, or undefined when it isn't scheduled. */
+  tripDistance(tripNumber: number): Promise<number | undefined>;
   /**
    * The graph version a free-play link pins by its ordinal (its place among versions ordered by
    * start trip, ADR 0007), once it has started by `latestTripNumber`; undefined otherwise.
@@ -38,16 +40,21 @@ export function gameDataFrom(source: DailyTripSource): GameData {
       return csv === undefined ? undefined : parseScheduleChunk(csv);
     });
 
+  const scheduledTrip = async (tripNumber: number) => {
+    const rows = await chunk(scheduleChunkFor(tripNumber));
+    return rows && findScheduledTrip(rows, tripNumber);
+  };
+
   return {
     epoch: async () => (await config()).epoch,
     async dailyTrip(tripNumber) {
-      const rows = await chunk(scheduleChunkFor(tripNumber));
-      const trip = rows && findScheduledTrip(rows, tripNumber);
+      const trip = await scheduledTrip(tripNumber);
       const header = graphVersionFor(await headers(), tripNumber);
       if (!trip || !header) return undefined;
       const graph = await kept(graphs, header.id, () => loadGraphVersion(source, header));
       return { trip, graph };
     },
+    tripDistance: async (tripNumber) => (await scheduledTrip(tripNumber))?.n,
     async pinnedVersion(ordinal, latestTripNumber) {
       const byStart = [...(await headers())].sort((a, b) => a.startsAtTrip - b.startsAtTrip);
       const header = byStart[ordinal];

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { DailyOutcome, DailyPool } from "../api/contract";
-import { isLoss } from "../api/dailyOutcome";
+import { isLoss, possibleRows } from "../api/dailyOutcome";
 import { percent } from "../progress/stats";
 import "./PoolChart.css";
 
@@ -57,9 +57,9 @@ function tickPosition(tick: number, top: number): CSSProperties {
 }
 
 /**
- * A daily pool as vertical columns, one per outcome from Perfekt to 3+ ifrån, against a count
- * axis with a few round ticks. Each column's results with hints are its base, drawn like hint
- * outlines on the map. The player's column is drawn in its row colour, with `marker` (such as
+ * A daily pool as vertical columns, one per outcome its trip can have from Perfekt to 3+ ifrån,
+ * against a count axis with a few round ticks. Each column's results with hints are its base,
+ * drawn like hint outlines on the map. The player's column is drawn in its row colour, with `marker` (such as
  * _Du_) and `markerNote` (such as _topp 30 %_) pointing down at it. Heights move smoothly as the
  * pool changes, so stepping between trips animates rather than redraws.
  */
@@ -77,14 +77,15 @@ export function PoolChart({
   marker?: string;
   markerNote?: string;
 }) {
-  const most = Math.max(0, ...pool.rows.map((row) => row.results));
+  const rows = possibleRows(pool);
+  const most = Math.max(0, ...rows.map((row) => row.results));
   const ticks = countTicks(most);
   const top = ticks.at(-1) ?? 1;
   const widestTick = ticks
     .map(tickLabel)
     .reduce((widest, tick) => (tick.length > widest.length ? tick : widest));
-  const anyHints = pool.rows.some((row) => row.withHints > 0);
-  const lossColumns = pool.rows.filter((row) => isLoss(row.outcome)).length;
+  const anyHints = rows.some((row) => row.withHints > 0);
+  const lossColumns = rows.filter((row) => isLoss(row.outcome)).length;
   return (
     <div className="pool-chart">
       <div className="pool-chart-plot">
@@ -114,12 +115,12 @@ export function PoolChart({
         <ol
           className="pool-chart-columns"
           aria-label={label}
-          style={{ "--columns": pool.rows.length } as CSSProperties}
+          style={{ "--columns": rows.length } as CSSProperties}
         >
-          {pool.rows.map((row, index) => {
+          {rows.map((row, index) => {
             const isCurrent = row.outcome === current;
             const share = percent(row.results, pool.players);
-            const edge = edgeOf(index, pool.rows.length);
+            const edge = edgeOf(index, rows.length);
             const spoken = [
               `${row.outcome}: ${row.results.toLocaleString("sv-SE")} spelare, ${share} %`,
               row.withHints > 0 && `varav ${row.withHints.toLocaleString("sv-SE")} med ledtrådar`,
@@ -173,9 +174,9 @@ export function PoolChart({
           <div
             className="pool-chart-groups"
             aria-hidden="true"
-            style={{ "--columns": pool.rows.length } as CSSProperties}
+            style={{ "--columns": rows.length } as CSSProperties}
           >
-            <span style={{ gridColumn: `${pool.rows.length - lossColumns + 1} / -1` }}>ifrån</span>
+            <span style={{ gridColumn: `${rows.length - lossColumns + 1} / -1` }}>ifrån</span>
           </div>
         )}
       </div>

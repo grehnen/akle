@@ -33,6 +33,8 @@ export interface DailyPool {
   wins: number;
   /** Every outcome in `DAILY_OUTCOMES` order, with how many results it holds and how many of those used hints. */
   rows: { outcome: DailyOutcome; results: number; withHints: number }[];
+  /** The trip's distance, which rules out outcomes it can't have; absent for an unscheduled trip. */
+  distance?: number;
 }
 
 /** The submission item format the app sends today; the server keeps a decoder per released one. */

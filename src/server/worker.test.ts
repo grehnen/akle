@@ -85,6 +85,12 @@ describe("GET /api/daily/<number>", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toStartWith("application/json");
+    expect(await response.json()).toEqual({ players: 0, wins: 0, rows: EMPTY_ROWS, distance: 4 });
+  });
+
+  test("leaves out the distance of a trip the schedule doesn't have", async () => {
+    const response = await api().get("/api/daily/500");
+
     expect(await response.json()).toEqual({ players: 0, wins: 0, rows: EMPTY_ROWS });
   });
 });
@@ -171,7 +177,7 @@ describe("the player ID header", () => {
     const response = await get("/api/daily/12", { [PLAYER_ID_HEADER]: PLAYER_ID });
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ players: 0, wins: 0, rows: EMPTY_ROWS });
+    expect(await response.json()).toEqual({ players: 0, wins: 0, rows: EMPTY_ROWS, distance: 4 });
     expect(sqlite.query("SELECT * FROM players").all()).toEqual([]);
   });
 

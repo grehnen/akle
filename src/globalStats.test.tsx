@@ -547,15 +547,18 @@ describe("the pool's chart", () => {
     ],
   };
 
-  async function render(you: DailyPool["rows"][number]["outcome"] | undefined) {
+  async function render(you: DailyPool["rows"][number]["outcome"] | undefined, shown = pool) {
     const container = document.createElement("div");
     document.body.append(container);
     mounted = createRoot(container);
     await act(async () =>
-      mounted?.render(<DailyPoolView tripNumber={tripNumber} pool={pool} you={you} />),
+      mounted?.render(<DailyPoolView tripNumber={tripNumber} pool={shown} you={you} />),
     );
     return container;
   }
+
+  const columnLabels = (container: HTMLElement) =>
+    [...container.querySelectorAll(".pool-column-label")].map((label) => label.textContent);
 
   test("reads out every outcome's players, share and hinted results, and marks Du", async () => {
     const container = await render("+0");
@@ -581,10 +584,7 @@ describe("the pool's chart", () => {
   test("labels the columns Perfekt, +0 … +8 and 1, 2, 3+ under one ifrån", async () => {
     const container = await render(undefined);
 
-    const labels = [...container.querySelectorAll(".pool-column-label")].map(
-      (label) => label.textContent,
-    );
-    expect(labels).toEqual([
+    expect(columnLabels(container)).toEqual([
       "Perfekt",
       ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((extra) => `+${extra}`),
       "1",
@@ -598,6 +598,26 @@ describe("the pool's chart", () => {
     expect(ticks).toEqual(["0", "5", "10"]);
     expect(container.textContent).toContain("Med ledtrådar");
     expect(markedColumn(container)).toBeUndefined();
+  });
+
+  test("shows only the outcomes the trip's distance allows", async () => {
+    const twoAway = pool.rows.map((row) =>
+      row.outcome === "3+ ifrån" ? { ...row, results: 0, withHints: 0 } : row,
+    );
+    const container = await render(undefined, {
+      ...pool,
+      players: 19,
+      rows: twoAway,
+      distance: 2,
+    });
+
+    expect(columnLabels(container)).toEqual([
+      "Perfekt",
+      ...[0, 1, 2, 3, 4].map((extra) => `+${extra}`),
+      "1",
+      "2",
+    ]);
+    expect(container.querySelector(".pool-chart-groups")?.textContent).toBe("ifrån");
   });
 });
 
