@@ -6,6 +6,7 @@ import { App } from "./App";
 import type { DailyTripItem } from "./api/contract";
 import { type DailyTripLoad, loadDailyTrip } from "./daily/loadDailyTrip";
 import type { ApiFetch } from "./globalStats/apiClient";
+import { globalStatsOver } from "./globalStats/globalStats";
 import { saveGame } from "./progress/savedGame";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
 import { api, DEC_20, testSource } from "./server/testApi";
@@ -113,8 +114,7 @@ async function mount({
           storage={storage}
           sessionStorage={memoryStorage()}
           now={today}
-          fetch={fetch}
-          globalStatsOpen={globalStatsOpen}
+          globalStats={globalStatsOpen ? globalStatsOver(storage, fetch) : undefined}
         />
       </PacingContext>,
     ),
