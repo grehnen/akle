@@ -1,9 +1,11 @@
 import type { CSSProperties } from "react";
+import type { DailyOutcome } from "../api/contract";
+import { isLoss } from "../api/dailyOutcome";
 import "./StatsPanel.css";
 
 /** One bar of a distribution: Perfekt, +0 … +8, 1 ifrån, 2 ifrån or 3+ ifrån. */
 export type ChartRow = {
-  label: string;
+  label: DailyOutcome;
   /** Every result in the row, with and without hints. */
   count: number;
   /** The results in the row that used hints. */
@@ -76,7 +78,7 @@ function hintShare(count: number, withHints: number): "some" | "all" | undefined
   return withHints === count ? "all" : "some";
 }
 
-function rowClass(label: string): string {
+function rowClass(label: DailyOutcome): string {
   if (label === "Perfekt") return "row-perfect";
-  return label.endsWith("ifrån") ? "row-loss" : "row-win";
+  return isLoss(label) ? "row-loss" : "row-win";
 }

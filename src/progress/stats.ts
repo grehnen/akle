@@ -1,12 +1,11 @@
+import { DAILY_OUTCOMES, type DailyOutcome } from "../api/contract";
+import { dailyOutcome } from "../api/dailyOutcome";
+import { onRouteGuesses } from "../engine/emojiLine";
 import type { History, HistoryEntry } from "./history";
-import { classifyOutcome } from "./outcome";
-
-/** The largest possible extra: a win on the last guess of the longest guess limit. */
-export const MAX_EXTRA = 8;
 
 /** One row of the distribution: Perfekt, +0 … +8, 1 ifrån, 2 ifrån or 3+ ifrån. */
 export type DistributionRow = {
-  label: string;
+  label: DailyOutcome;
   /** All games in the row, with and without hints. */
   games: number;
   /** The games in the row that used hints; always 0 for Perfekt. */
@@ -69,39 +68,22 @@ function lastTenWinPercent(history: History): number {
   return percent(recent.filter((tripNumber) => wonTrip(history, tripNumber)).length, recent.length);
 }
 
-/** Losses this many away or more share the last loss row. */
-const FARTHEST_AWAY_ROW = 3;
-
-const ROW_LABELS = [
-  "Perfekt",
-  ...Array.from({ length: MAX_EXTRA + 1 }, (_, extra) => `+${extra}`),
-  ...Array.from({ length: FARTHEST_AWAY_ROW }, (_, index) => awayLabel(index + 1)),
-];
-
-function awayLabel(away: number): string {
-  return away >= FARTHEST_AWAY_ROW ? `${FARTHEST_AWAY_ROW}+ ifrån` : `${away} ifrån`;
-}
-
 /** A loss's away: its distance less the guesses that were on a cheapest route. */
-function lossAway(emojiLine: string, distance: number): number {
-  const onRoute = Array.from(emojiLine).filter((mark) => mark === "✅" || mark === "🟩").length;
-  return Math.max(1, distance - onRoute);
-}
+const lossAway = (emojiLine: string, distance: number): number =>
+  Math.max(1, distance - onRouteGuesses(Array.from(emojiLine)));
 
 /**
  * The distribution row a finished daily trip lands in, as the personal and the pool charts label
  * it; a loss whose trip distance isn't known has none.
  */
-export function rowLabel(entry: HistoryEntry, distance: number | undefined): string | undefined {
-  const outcome = classifyOutcome(entry);
-  switch (outcome.kind) {
-    case "perfect":
-      return "Perfekt";
-    case "won":
-      return `+${outcome.extra}`;
-    case "lost":
-      return distance === undefined ? undefined : awayLabel(lossAway(entry.emojiLine, distance));
-  }
+export function rowLabel(
+  entry: HistoryEntry,
+  distance: number | undefined,
+): DailyOutcome | undefined {
+  const { won, perfect } = entry;
+  if (won) return dailyOutcome({ won, perfect, extra: entry.extra ?? 0 });
+  if (distance === undefined) return undefined;
+  return dailyOutcome({ won, perfect, away: lossAway(entry.emojiLine, distance) });
 }
 
 function distribution(
@@ -115,7 +97,7 @@ function distribution(
   }));
   const todayEntry = history[today];
   const todayLabel = todayEntry && rowLabel(todayEntry, distances[today]);
-  return ROW_LABELS.map((label) => {
+  return DAILY_OUTCOMES.map((label) => {
     const games = labelled.filter((game) => game.label === label).map((game) => game.entry);
     return {
       label,

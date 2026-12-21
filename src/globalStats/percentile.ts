@@ -1,9 +1,8 @@
 import { DAILY_OUTCOMES, type DailyOutcome, type DailyPool } from "../api/contract";
+import { isLoss } from "../api/dailyOutcome";
 
 /** Below this many players a pool shows no topp X %, as it would mislead. */
 export const MIN_PLAYERS_FOR_PERCENTILE = 10;
-
-const isLoss = (outcome: DailyOutcome) => outcome.endsWith("ifrån");
 
 /**
  * A result's topp X % in a daily pool: the share of its players whose result is as good or
