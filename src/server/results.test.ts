@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Database } from "bun:sqlite";
 import { gameDataFrom } from "./gameData";
-import { MAX_GUESSES_PER_ITEM } from "./results";
+import { MAX_GUESSES_PER_ITEM } from "../api/contract";
 import { api, DEC_20, PLAYER_HASH, PLAYER_ID, testSource } from "./testApi";
 
 const OTHER_PLAYER_ID = "0b9a8f7e-6d5c-4b2a-9e4f-d7a1e8c2b3f4";

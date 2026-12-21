@@ -13,9 +13,7 @@ import { calendarDay, type Player } from "./player";
 import { decodeItem, guessCount } from "./resultFormats";
 import { insertItineraryResult, replayItinerary } from "./itineraryResult";
 import { insertTripResult, replayTripGame } from "./tripResult";
-import type { RequestContext } from "./worker";
-
-export { MAX_GUESSES_PER_ITEM };
+import type { RequestContext } from "./requestContext";
 
 /** An item that replayed and can count: the insert that stores it, unless it's a duplicate. */
 type ReplayedItem = {

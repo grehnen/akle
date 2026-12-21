@@ -1,27 +1,16 @@
 import type { Clock } from "../engine/clock";
-import type { D1Database } from "./d1";
 import { readDailyPool } from "./dailyPool";
 import type { Env } from "./env";
 import type { GameData } from "./gameData";
 import { emptyAnswer, json } from "./http";
-import { calendarDay, expiryCutoff, markSeen, playerFromRequest, type Player } from "./player";
+import { calendarDay, expiryCutoff, markSeen, playerFromRequest } from "./player";
 import { PLAYER_LIMIT_PERIOD_SECONDS, withinPlayerLimit } from "./playerLimit";
 import { ITINERARY_BOARD, readItineraryLink } from "./itineraryResult";
 import { readLeaderboard } from "./leaderboard";
 import { deletePlayer, deletePlayersLastSeenBefore, exportPlayer } from "./playerData";
+import type { RequestContext } from "./requestContext";
 import { submitResults } from "./results";
 import { readTripLink, TRIP_BOARD } from "./tripResult";
-
-/** What a route handler gets: the request, the database, the time it arrived and the caller. */
-export interface RequestContext {
-  request: Request;
-  db: D1Database;
-  receivedAt: number;
-  /** Set when the request carries a well-formed player ID; the player may not have a row yet. */
-  player: Player | undefined;
-  /** The schedule and graph versions bundled into this deploy, for replaying games. */
-  gameData: GameData;
-}
 
 interface Route {
   method: "GET" | "POST" | "PUT" | "DELETE";
