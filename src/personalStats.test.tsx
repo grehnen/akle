@@ -82,6 +82,7 @@ async function mountApp(history: object, appSource = source): Promise<HTMLElemen
   await act(async () =>
     mounted?.render(
       <App
+        globalStatsOpen={false}
         source={appSource}
         now={() => new Date(2026, 10, 3, 12, 0)}
         storage={storage}

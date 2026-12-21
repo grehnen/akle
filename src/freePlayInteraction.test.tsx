@@ -177,6 +177,7 @@ async function mountApp(
   await act(async () =>
     root.render(
       <App
+        globalStatsOpen={false}
         source={source}
         now={() => new Date(clockTime)}
         storage={storage}

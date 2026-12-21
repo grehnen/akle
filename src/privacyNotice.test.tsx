@@ -61,6 +61,7 @@ async function mountApp(path: string, source: DailyTripSource = neverLoads) {
   await act(async () =>
     root.render(
       <App
+        globalStatsOpen={false}
         source={source}
         now={() => new Date(DEC_20)}
         storage={memoryStorage()}

@@ -158,6 +158,7 @@ async function mountApp(path: string, storage: KeyValueStorage = memoryStorage()
   await act(async () =>
     root.render(
       <App
+        globalStatsOpen={false}
         source={source}
         now={() => new Date(clockTime)}
         storage={storage}
