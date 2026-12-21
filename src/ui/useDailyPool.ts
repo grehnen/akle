@@ -70,13 +70,18 @@ export function useDailyPool({
     };
   }, [cache, tripNumber, today, playerId, sending, reload]);
 
+  // A failure holds only while its request does: asked again later, the pool loads anew.
+  if (failed && !sameRequest(failed, request)) setFailed(undefined);
+
   if (!playerId) return { kind: "not-joined" };
-  if (failed && sameRequest(failed, request)) return { kind: "unavailable" };
   if (shown && sameRequest(shown.request, request)) {
     return { kind: "loaded", tripNumber, pool: shown.pool, updating: false };
   }
+  if (failed && sameRequest(failed, request)) return { kind: "unavailable" };
   const cached = cache.peek(tripNumber);
-  if (cached) return { kind: "loaded", tripNumber, pool: cached.pool, updating: false };
+  // The shown trip asked for again keeps its pool until the fresh one is in.
+  const reloading = shown?.tripNumber === tripNumber;
+  if (cached) return { kind: "loaded", tripNumber, pool: cached.pool, updating: reloading };
   if (shown)
     return { kind: "loaded", tripNumber: shown.tripNumber, pool: shown.pool, updating: true };
   return { kind: "loading" };
