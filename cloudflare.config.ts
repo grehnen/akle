@@ -19,6 +19,9 @@ export default defineConfig({
     entrypoint: "./src/server/index.ts",
     // Only the API runs Worker code; pages and assets are served without invoking it.
     assets: { runWorkerFirst: ["/api/*"] },
+    // A ceiling on CPU per request, so a runaway request can't run up the Workers Paid bill. The
+    // largest itinerary replays in about 60 ms, and a full body of guesses in a few hundred.
+    limits: { cpuMs: 1000 },
     env: {
       // All PR previews share one database, apart from production's.
       DB: bindings.d1({ id: isPreview ? DATABASE_IDS.preview : DATABASE_IDS.production }),
