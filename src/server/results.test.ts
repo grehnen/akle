@@ -275,6 +275,38 @@ describe("the whole request", () => {
     expect(response.status).toBe(200);
   });
 
+  test("whose items together hold more guesses than the cap is refused whole, unreplayed", async () => {
+    const world = gameDataFrom(testSource());
+    const replayedTrips: number[] = [];
+    const { submit, sqlite } = api(DEC_20, {
+      ...world,
+      dailyTrip: (trip) => {
+        replayedTrips.push(trip);
+        return world.dailyTrip(trip);
+      },
+    });
+    const overHalf = (trip: number) =>
+      daily(
+        Array.from({ length: MAX_GUESSES_PER_ITEM / 2 + 1 }, (_, index) => `G${index}`),
+        { trip },
+      );
+
+    const response = await submit([overHalf(40), overHalf(41), daily(["B", "C", "D", "E"])]);
+
+    expect(response.status).toBe(400);
+    expect(replayedTrips).toEqual([]);
+    expect(storedResults(sqlite)).toEqual([]);
+  });
+
+  test("whose items together hold exactly the cap is answered item by item", async () => {
+    const { submit } = api();
+    const rest = Array.from({ length: MAX_GUESSES_PER_ITEM - 4 }, (_, index) => `G${index}`);
+
+    const response = await submit([daily(["B", "C", "D", "E"], { trip: 40 }), daily(rest)]);
+
+    expect(await response.json()).toEqual({ answers: ["accepted", "rejected"] });
+  });
+
   test("with more than 50 items is refused whole", async () => {
     const { submit, sqlite } = api();
     const items = Array.from({ length: 51 }, (_, index) =>

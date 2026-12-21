@@ -29,6 +29,7 @@ export async function submitResults(context: RequestContext): Promise<Response> 
   if (body === undefined) return emptyAnswer(413);
   const items = parseItems(body);
   if (!items || items.length > MAX_RESULTS_PER_REQUEST) return emptyAnswer(400);
+  if (replayedGuesses(items) > MAX_GUESSES_PER_ITEM) return emptyAnswer(400);
 
   const results: (ReplayedItem | undefined)[] = [];
   for (const item of items) results.push(await replayItem(gameData, receivedAt, item));
@@ -85,6 +86,17 @@ async function replayItem(
         )
       : await replayDailyGame(data, receivedAt, decoded.trip, decoded.game);
   return result && { insert: (db, player, at) => insertDailyResult(db, player, result, at) };
+}
+
+/**
+ * The guesses a request would replay: every item's but those over the cap, which are rejected
+ * unreplayed. Kept under the cap too, so no request costs more than one item at it.
+ */
+function replayedGuesses(items: unknown[]): number {
+  return items
+    .map(guessCount)
+    .filter((count) => count <= MAX_GUESSES_PER_ITEM)
+    .reduce((total, count) => total + count, 0);
 }
 
 function parseItems(body: string): unknown[] | undefined {

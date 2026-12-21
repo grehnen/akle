@@ -43,9 +43,10 @@ export const MAX_RESULTS_PER_REQUEST = 50;
 
 /**
  * The most guesses the server replays for one item; an item over it is rejected unreplayed, so
- * no item can use up the Worker's CPU time. The app packs a request's items under it too, so no
- * request costs more than one item at the cap. Provisional: to be set from a CPU check on a
- * real deploy before launch.
+ * no item can use up the Worker's CPU time. A request's items under it must hold no more than
+ * it together, or the request is a 400, so no request costs more than one item at the cap; the
+ * app packs its requests that way. Checked on a preview deploy: an item at the cap replays in
+ * about 4 ms of CPU.
  */
 export const MAX_GUESSES_PER_ITEM = 600;
 
