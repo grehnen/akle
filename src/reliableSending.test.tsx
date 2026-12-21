@@ -574,8 +574,9 @@ describe("backfill", () => {
     await play(container, PERFECT);
     const panel = await openGlobalTab(container);
     expect(panel.textContent).toContain(
-      "Dina resultat, även dina 3 tidigare, skickas pseudonymiserade",
+      "Dina resultat skickas pseudonymiserade till Åkles server.",
     );
+    expect(panel.textContent).not.toContain("tidigare");
 
     await click(buttonNamed(panel, "Gå med"));
 
@@ -637,29 +638,6 @@ describe("backfill", () => {
 
     const sentTrips = stub.sends.flat().map((item) => ("trip" in item ? item.trip : -1));
     expect(sentTrips.sort()).toEqual([tripNumber - 2, tripNumber - 1, tripNumber]);
-  });
-
-  test("the Gå med card counts the earlier results not yet sent", async () => {
-    const server = api();
-    const storage = memoryStorage();
-    playedEarlier(storage, {
-      [tripNumber - 4]: ["✅✅✅✅", 0],
-      [tripNumber - 3]: ["✅✅✅✅", 0],
-      [tripNumber - 2]: ["✅✅✅✅", 0],
-      [tripNumber - 1]: ["✅✅✅✅", 0],
-    });
-    const history = JSON.parse(storage.getItem("akle:history") ?? "{}");
-    history[tripNumber - 4].sent = { answer: "accepted" };
-    history[tripNumber - 3].sent = { answer: "rejected", version: 1 };
-    storage.setItem("akle:history", JSON.stringify(history));
-    const container = await mountApp(storage, stubFetch(server).fetch);
-    await play(container, PERFECT);
-
-    const panel = await openGlobalTab(container);
-
-    expect(panel.textContent).toContain(
-      "Dina resultat, även dina 2 tidigare, skickas pseudonymiserade",
-    );
   });
 });
 

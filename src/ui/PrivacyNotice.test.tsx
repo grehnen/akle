@@ -56,6 +56,12 @@ describe("the privacy notice", () => {
     );
   });
 
+  test("says joining also sends what was already played on the device", () => {
+    expect(text(renderToStaticMarkup(<PrivacyNotice />))).toContain(
+      "Den skickar då också resultaten av allt du redan har spelat klart på enheten: dagliga resor och sparade fria resor och resplaner.",
+    );
+  });
+
   test("says no IP addresses or cookies are stored, and that calls are limited per hashed ID", () => {
     const notice = text(renderToStaticMarkup(<PrivacyNotice />));
 
