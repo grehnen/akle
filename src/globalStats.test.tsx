@@ -270,7 +270,7 @@ describe("Global statistik", () => {
 
     expect(storage.getItem(PLAYER_KEY)).toBeNull();
     const panel = globalPanel(container) as HTMLElement;
-    expect(panel.textContent).toContain("Dina resultat skickas anonymt till Åkles server");
+    expect(panel.textContent).toContain("Dina resultat skickas pseudonymiserade till Åkles server");
     expect(panel.querySelector('a[href="/integritet"]')).not.toBeNull();
   });
 
@@ -280,7 +280,7 @@ describe("Global statistik", () => {
     await click(buttonNamed(container, "Global statistik"));
 
     const panel = globalPanel(container) as HTMLElement;
-    expect(panel.textContent).toContain("Dina resultat skickas anonymt till Åkles server");
+    expect(panel.textContent).toContain("Dina resultat skickas pseudonymiserade till Åkles server");
     expect(panel.querySelector('a[href="/integritet"]')).not.toBeNull();
   });
 

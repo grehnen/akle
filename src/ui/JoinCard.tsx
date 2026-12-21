@@ -38,8 +38,8 @@ export function JoinCard({
       <p>
         Gå med i Åkles globala statistik för att se hur andra spelade.{" "}
         {earlierResults > 0
-          ? `Dina resultat, även dina ${earlierResults} tidigare, skickas anonymt till Åkles server.`
-          : "Dina resultat skickas anonymt till Åkles server."}{" "}
+          ? `Dina resultat, även dina ${earlierResults} tidigare, skickas pseudonymiserade till Åkles server.`
+          : "Dina resultat skickas pseudonymiserade till Åkles server."}{" "}
         <AppLink href={PRIVACY_PATH}>Så hanteras din data</AppLink>
       </p>
       <div className="join-actions">
