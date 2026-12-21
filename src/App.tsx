@@ -105,6 +105,10 @@ export function App({
         ),
     }),
   );
+  const globalStats = useMemo(
+    () => (globalStatsOpen ? { fetch: apiFetch, sender } : undefined),
+    [globalStatsOpen, apiFetch, sender],
+  );
   // A joined player's unsent results go out on load and on coming back online; no timer.
   useEffect(() => {
     if (!globalStatsOpen) return;
@@ -261,9 +265,7 @@ export function App({
                 storage={progressStorage}
                 sessionStorage={sessionStorage}
                 clock={clock}
-                fetch={apiFetch}
-                globalStatsOpen={globalStatsOpen}
-                sender={sender}
+                globalStats={globalStats}
               />
             ) : itinerary ? (
               <ItineraryView
@@ -276,22 +278,18 @@ export function App({
                 storage={progressStorage}
                 sessionStorage={sessionStorage}
                 clock={clock}
-                fetch={apiFetch}
-                globalStatsOpen={globalStatsOpen}
-                sender={sender}
+                globalStats={globalStats}
               />
             ) : failed ? (
               <p role="alert">Kunde inte ladda dagens resa. Försök igen senare.</p>
             ) : (
               <DailyTripView
                 daily={daily}
-                pastDistances={pastDistances}
+                distances={distances}
                 storage={progressStorage}
                 sessionStorage={sessionStorage}
                 now={openedAt}
-                fetch={apiFetch}
-                globalStatsOpen={globalStatsOpen}
-                sender={sender}
+                globalStats={globalStats}
               />
             )}
             {!privacy && (

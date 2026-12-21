@@ -10,6 +10,7 @@ import { encodeLinkPayload, type LinkedTrip } from "./freePlay/linkPayload";
 import { freePlayRules } from "./freePlay/modeRules";
 import { saveTrip } from "./freePlay/tripSaves";
 import type { ApiFetch } from "./globalStats/apiClient";
+import { globalStatsOver } from "./globalStats/globalStats";
 import { saveGame } from "./progress/savedGame";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
 import { api, DEC_20, FREE_PLAY_WASTED as WASTED, PLAYER_ID, testSource } from "./server/testApi";
@@ -107,8 +108,7 @@ async function mountFreePlay({
           linkPayload={LINK}
           storage={storage}
           sessionStorage={memoryStorage()}
-          fetch={fetch}
-          globalStatsOpen
+          globalStats={globalStatsOver(storage, fetch)}
         />
       </PacingContext>,
     ),

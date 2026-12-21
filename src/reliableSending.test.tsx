@@ -6,6 +6,7 @@ import { App } from "./App";
 import type { ResultItem } from "./api/contract";
 import { type DailyTripLoad, loadDailyTrip } from "./daily/loadDailyTrip";
 import type { ApiFetch } from "./globalStats/apiClient";
+import { globalStatsOver } from "./globalStats/globalStats";
 import type { SweepLocks } from "./globalStats/resultSender";
 import { recordFinishedGame } from "./progress/history";
 import { loadSavedGame, saveGame } from "./progress/savedGame";
@@ -136,8 +137,7 @@ const mountDaily = (storage: KeyValueStorage, fetch: ApiFetch) =>
       storage={storage}
       sessionStorage={memoryStorage()}
       now={today}
-      fetch={fetch}
-      globalStatsOpen
+      globalStats={globalStatsOver(storage, fetch)}
     />,
   );
 

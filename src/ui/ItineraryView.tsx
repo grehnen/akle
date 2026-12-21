@@ -23,16 +23,13 @@ import {
   unfinishedItinerary,
 } from "../freePlay/itinerarySaves";
 import type { ItinerarySummary } from "../freePlay/itinerarySummary";
-import { type ApiFetch, browserFetch } from "../globalStats/apiClient";
+import type { GlobalStats } from "../globalStats/globalStats";
 import {
   itineraryGuesses,
   itineraryLinkPayload,
   itineraryResultKey,
 } from "../globalStats/itineraryResults";
-import { globalStatsShown } from "../globalStats/launch";
 import { joinGlobalStats, readPlayerId } from "../globalStats/playerId";
-import { createResultSender, type ResultSender } from "../globalStats/resultSender";
-import { RESULT_SOURCES } from "../globalStats/resultSources";
 import { sendStatus } from "../globalStats/sentMarker";
 import { browserSessionStorage, browserStorage, type KeyValueStorage } from "../progress/storage";
 import { FreePlayLinkError } from "./FreePlayLinkError";
@@ -57,12 +54,8 @@ type ItineraryViewProps = {
   sessionStorage?: KeyValueStorage;
   /** What a trip's time is read from; the system clock by default. */
   clock?: Clock;
-  /** How the results API is reached; the browser's `fetch` by default. */
-  fetch?: ApiFetch;
-  /** The launch switch: whether the Topplista shows; on in development and PR previews only. */
-  globalStatsOpen?: boolean;
-  /** Sends results, shared with the app's sweeps; one of its own over `fetch` by default. */
-  sender?: ResultSender;
+  /** Shows a finished itinerary's Topplista; absent while the launch switch is off. */
+  globalStats?: GlobalStats;
 };
 
 type Loaded =
@@ -93,15 +86,10 @@ export function ItineraryView({
   storage,
   sessionStorage,
   clock,
-  fetch = browserFetch,
-  globalStatsOpen = globalStatsShown(),
-  sender: givenSender,
+  globalStats,
 }: ItineraryViewProps) {
   const [savesStorage] = useState(() => storage ?? browserStorage());
-  const [fallbackSender] = useState(() =>
-    createResultSender({ storage: savesStorage, fetch, sources: RESULT_SOURCES }),
-  );
-  const sender = globalStatsOpen ? (givenSender ?? fallbackSender) : undefined;
+  const sender = globalStats?.sender;
   const [playerId, setPlayerId] = useState(() => readPlayerId(savesStorage));
   const [sending, setSending] = useState<Promise<unknown>>();
   // Read afresh whenever a send is answered or fails, here or in a sweep, for its sent marker.
@@ -153,6 +141,7 @@ export function ItineraryView({
   );
 
   const leaderboard =
+    globalStats &&
     sender &&
     identity &&
     ((summary: ItinerarySummary, play: ItineraryPlay) => {
@@ -170,7 +159,7 @@ export function ItineraryView({
             // The result on screen goes first; once it's answered, the sweep follows it.
             if (!sendAtOnce()) void sender.sweep("join");
           }}
-          fetch={fetch}
+          fetch={globalStats.fetch}
           sending={sending}
           earlierResults={sender.unsent().filter((result) => result.key !== ownKey).length}
           onRetry={sendAtOnce}
