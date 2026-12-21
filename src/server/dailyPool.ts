@@ -1,10 +1,7 @@
 import { DAILY_OUTCOMES, type DailyPool } from "../api/contract";
+import { isLoss } from "../api/dailyOutcome";
 import type { D1Database } from "./d1";
 import { SCORING_VERSION } from "./scoringVersion";
-
-const WINNING_OUTCOMES: ReadonlySet<string> = new Set(
-  DAILY_OUTCOMES.filter((outcome) => !outcome.endsWith("ifrån")),
-);
 
 /** A daily trip's pool, read from its pre-counted histogram so the cost doesn't grow with it. */
 export async function readDailyPool(db: D1Database, tripNumber: number): Promise<DailyPool> {
@@ -24,7 +21,7 @@ export async function readDailyPool(db: D1Database, tripNumber: number): Promise
   const sum = (selected: typeof rows) => selected.reduce((total, row) => total + row.results, 0);
   return {
     players: sum(rows),
-    wins: sum(rows.filter((row) => WINNING_OUTCOMES.has(row.outcome))),
+    wins: sum(rows.filter((row) => !isLoss(row.outcome))),
     rows,
   };
 }

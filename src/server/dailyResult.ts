@@ -1,5 +1,6 @@
 import { latestPlayedTripNumber } from "../daily/tripNumber";
 import { DAILY_RULES } from "../engine/game";
+import { onlyFeedback, onRouteGuesses } from "../engine/emojiLine";
 import { guessLimit } from "../engine/guessLimit";
 import type { D1PreparedStatement, D1Database } from "./d1";
 import type { GameData } from "./gameData";
@@ -66,8 +67,8 @@ export async function deriveBackfilledDaily(
   const distance = daily.trip.n;
   const feedback = Array.from(emojiLine);
   if (feedback.length === 0 || feedback.length > guessLimit(distance)) return undefined;
-  if (!feedback.every((emoji) => FEEDBACK.has(emoji))) return undefined;
-  const onRoute = feedback.filter((emoji) => emoji === "✅" || emoji === "🟩").length;
+  if (!onlyFeedback(feedback)) return undefined;
+  const onRoute = onRouteGuesses(feedback);
   if (onRoute > distance) return undefined;
   const won = onRoute === distance;
   const extra = feedback.length - distance;
@@ -80,8 +81,6 @@ export async function deriveBackfilledDaily(
     backfilled: true,
   };
 }
-
-const FEEDBACK = new Set(["✅", "🟩", "🟧", "🟥"]);
 
 /**
  * A daily trip that has opened somewhere (today's number in the earliest time zone is the

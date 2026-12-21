@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { DAILY_OUTCOMES, type DailyOutcome, type DailyPool } from "../api/contract";
+import type { DailyOutcome, DailyPool } from "../api/contract";
+import { isLoss } from "../api/dailyOutcome";
 import { type ApiFetch, loadDailyPool } from "../globalStats/apiClient";
 import { MIN_PLAYERS_FOR_PERCENTILE, poolPercentile } from "../globalStats/percentile";
 import { sendStatus } from "../globalStats/sentMarker";
@@ -61,8 +62,7 @@ export function GlobalStatsPanel({
   const [attempt, setAttempt] = useState(0);
   // The pool loads again once the trip's own result is answered, here or by a sweep.
   const state = useDailyPool(fetch, playerId, tripNumber, sending, `${status}:${attempt}`);
-  const label = entry && rowLabel(entry, distances[tripNumber]);
-  const you = DAILY_OUTCOMES.find((outcome) => outcome === label);
+  const you = entry && rowLabel(entry, distances[tripNumber]);
   return (
     <section className="global-stats" aria-label="Global statistik">
       <TripStepper tripNumber={tripNumber} today={today} onStep={setTripNumber} />
@@ -186,7 +186,7 @@ export function DailyPoolView({ pool, you }: { pool: DailyPool; you: DailyOutcom
           current: row.outcome === you,
         }))}
       />
-      {pool.players < MIN_PLAYERS_FOR_PERCENTILE && you !== undefined && !you.endsWith("ifrån") && (
+      {pool.players < MIN_PLAYERS_FOR_PERCENTILE && you !== undefined && !isLoss(you) && (
         <p className="global-stats-note">
           topp X % visas när minst {MIN_PLAYERS_FOR_PERCENTILE} har spelat
         </p>
