@@ -249,6 +249,22 @@ describe("Global statistik", () => {
     expect(pool.players).toBe(0);
   });
 
+  test("after Inte nu, Gå med reopens the card instead of joining unseen", async () => {
+    const server = api();
+    const storage = memoryStorage();
+    const container = await mount({ storage, fetch: serverFetch(server) });
+    await play(container, "B", "C", "D", "E");
+    await click(buttonNamed(container, "Global statistik"));
+    await click(buttonNamed(container, "Inte nu"));
+
+    await click(buttonNamed(container, "Gå med"));
+
+    expect(storage.getItem(PLAYER_KEY)).toBeNull();
+    const panel = globalPanel(container) as HTMLElement;
+    expect(panel.textContent).toContain("Dina resultat skickas anonymt till Åkles server");
+    expect(panel.querySelector('a[href="/integritet"]')).not.toBeNull();
+  });
+
   test("the Gå med card says what's sent and links the privacy notice", async () => {
     const container = await mount({ fetch: serverFetch(api()) });
     await play(container, "B", "C", "D", "E");
