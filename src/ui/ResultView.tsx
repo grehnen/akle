@@ -19,6 +19,7 @@ import { CloseIcon } from "./CloseIcon";
 import { countdownToMidnight } from "./countdown";
 import { resultOutcome } from "./messages";
 import { StatsPanel } from "./StatsPanel";
+import { useScrollingTabRow } from "./useScrollingTabRow";
 import "./ResultView.css";
 
 /**
@@ -242,7 +243,8 @@ export const resultPanelId = (tab: ResultTab) => `result-panel-${tab}`;
 
 /**
  * The tab row, following the WAI-ARIA tabs pattern: arrow keys, Home and End move between tabs.
- * Each tab controls the panel with the id `resultPanelId(tab)`.
+ * Each tab controls the panel with the id `resultPanelId(tab)`. Where the tabs don't fit, as on a
+ * phone, the row scrolls sideways, keeps the selected tab in view and fades the ends hiding more.
  */
 export function ResultTabs({
   tabs,
@@ -257,12 +259,20 @@ export function ResultTabs({
   label?: string;
 }) {
   const list = useRef<HTMLDivElement>(null);
+  const hiddenEnds = useScrollingTabRow(
+    list,
+    resultTabId(selected),
+    tabs.map(({ id }) => resultTabId(id)),
+  );
   const moveTo = (index: number) => {
     const count = tabs.length;
     const target = tabs[(index + count) % count];
     if (!target) return;
     onSelect(target.id);
-    list.current?.querySelector<HTMLElement>(`#${resultTabId(target.id)}`)?.focus();
+    // The row scrolls the tab into view itself, without moving the page.
+    list.current
+      ?.querySelector<HTMLElement>(`#${resultTabId(target.id)}`)
+      ?.focus({ preventScroll: true });
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const current = tabs.findIndex(({ id }) => id === selected);
@@ -278,7 +288,19 @@ export function ResultTabs({
   };
 
   return (
-    <div ref={list} role="tablist" aria-label={label} className="result-tabs" onKeyDown={onKeyDown}>
+    <div
+      ref={list}
+      role="tablist"
+      aria-label={label}
+      className={[
+        "result-tabs",
+        hiddenEnds.start && "result-tabs--more-before",
+        hiddenEnds.end && "result-tabs--more-after",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      onKeyDown={onKeyDown}
+    >
       {tabs.map(({ id, name }) => (
         <button
           key={id}
@@ -288,6 +310,7 @@ export function ResultTabs({
           aria-selected={id === selected}
           aria-controls={resultPanelId(id)}
           tabIndex={id === selected ? 0 : -1}
+          data-label={name}
           onClick={() => onSelect(id)}
         >
           {name}
