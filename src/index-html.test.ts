@@ -29,3 +29,14 @@ describe.each(pages)("%s", (file, title) => {
     expect(settings).not.toContain("user-scalable=no");
   });
 });
+
+describe("integritet.html", () => {
+  const html = Bun.file(new URL("../integritet.html", import.meta.url)).text();
+
+  test("without JavaScript says to turn it on, never giving the contact address", async () => {
+    const fallback = (await html).match(/<noscript>([\s\S]*?)<\/noscript>/)?.[1] ?? "";
+
+    expect(fallback).toContain("Aktivera JavaScript för att läsa sidan och se e-postadressen.");
+    expect(await html).not.toContain("@");
+  });
+});
