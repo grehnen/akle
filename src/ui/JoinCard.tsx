@@ -3,7 +3,7 @@ import type { DailyPool } from "../api/contract";
 import { AppLink } from "./AppLink";
 import { PoolChart } from "./PoolChart";
 import { outcomeColumns } from "./poolColumns";
-import { PRIVACY_PATH } from "./PrivacyNotice";
+import { PRIVACY_PATH } from "./paths";
 import "./JoinCard.css";
 import "./Leaderboard.css";
 

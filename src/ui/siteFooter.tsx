@@ -1,6 +1,6 @@
 import { createContext, useContext, useLayoutEffect } from "react";
 import { AppLink } from "./AppLink";
-import { PRIVACY_PATH } from "./PrivacyNotice";
+import { PRIVACY_PATH } from "./paths";
 
 /**
  * Lets a screen's own footer take over the privacy link from the page's footer line: calling it
