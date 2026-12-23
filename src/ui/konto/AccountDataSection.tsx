@@ -51,7 +51,12 @@ export function AccountDataSection({
       {setAside && (
         <p>Enhetens egen statistik är undansparad och kommer tillbaka när du loggar ut.</p>
       )}
-      <p>Exportera allt som Åkles server har sparat om ditt konto, eller radera kontot.</p>
+      <p>Exportera det som Åkles server har sparat om ditt konto, eller radera kontot.</p>
+      <p>
+        Det här är inte med i exporten: hashen av kakan som håller dig inloggad, uppgifterna om
+        mejlade koder, påbörjade försök att lägga till en passkey och vänförfrågningar du har tagit
+        tillbaka.
+      </p>
       <div className="account-actions">
         <button
           type="button"

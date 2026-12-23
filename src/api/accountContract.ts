@@ -193,17 +193,40 @@ export interface SyncResponse {
   entries?: SyncedHistoryEntry[];
 }
 
-/** `GET /api/account/export`: everything the server holds for the account. */
+/**
+ * `GET /api/account/export`: everything the server holds for the account, but for the hashes of its
+ * session cookies, its login codes, an attempt to add a passkey that is under way, and a request
+ * the player took back, which stays stored if the other player had declined it. `/konto`, the
+ * privacy notice and the runbook name the same exceptions. Times are ISO 8601, as in the rest of
+ * the export.
+ */
 export interface AccountExport extends PlayerExport {
   account: AccountName & {
+    /** The username's folded form, which is what must be unique. */
+    usernameKey: string;
     createdAt: string;
     noticeDate: string;
     /** The SHA-256 of the email address; the address isn't stored. */
     emailHash: string;
+    /** How many times an entry of `history` was added or replaced. */
+    historyRevision: number;
   };
-  /** Times here are ISO 8601, as in the rest of the export. */
-  passkeys: { id: string; createdAt: string; lastUsedAt: string | null }[];
-  sessions: { createdAt: string; expiresAt: string }[];
+  passkeys: {
+    id: string;
+    publicKey: string;
+    counter: number;
+    /** How the browser said it can be reached, such as `internal` or `usb`. */
+    transports: string[];
+    createdAt: string;
+    lastUsedAt: string | null;
+  }[];
+  sessions: {
+    createdAt: string;
+    authenticatedAt: string;
+    /** The day (YYYY-MM-DD, UTC) it was last renewed. */
+    renewedOn: string;
+    expiresAt: string;
+  }[];
   /** The ID hashes of the players merged into the account, as `player.idHash` was in their exports. */
   claimedPlayers: string[];
   history: (SyncedHistoryEntry & { away: number | null })[];
@@ -212,7 +235,10 @@ export interface AccountExport extends PlayerExport {
     /** A request the other player declined reads as waiting, here as everywhere. */
     sent: { username: string; sentAt: string }[];
     received: { username: string; sentAt: string }[];
+    /** Those this player declined; `sentAt` is null once the sender has taken the request back. */
+    declined: { username: string; sentAt: string | null; declinedAt: string }[];
   };
+  /** The invite link, also one that has expired but isn't cleaned up yet. */
   invite: { token: string; expiresAt: string } | null;
 }
 

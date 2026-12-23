@@ -79,8 +79,7 @@ export const accountRoutes: Route[] = [
     method: "GET",
     path: /^\/api\/account\/export$/,
     access: "session",
-    handle: async ({ db, session, player, receivedAt }) =>
-      json(await exportAccount(db, session, player, receivedAt)),
+    handle: async ({ db, session, player }) => json(await exportAccount(db, session, player)),
   },
   { method: "DELETE", path: /^\/api\/account\/session$/, access: "open", handle: signOut },
   {

@@ -106,7 +106,11 @@ describe("the privacy notice", () => {
       ["the invite link", `Länken gäller i ${INVITE_DAYS} dagar`],
       ["the codes' cleanup", "Uppgifterna om en kod raderas inom tre dagar."],
       ["expiry", "Har du inte använt det på 12 månader raderas det automatiskt"],
-      ["what the export leaves out", "Några uppgifter är inte med i exporten"],
+      [
+        "what the export leaves out",
+        "utom det här: hashen av kakans innehåll, uppgifterna om mejlade koder, påbörjade försök att lägga till en passkey och vänförfrågningar du har tagit tillbaka.",
+      ],
+      ["that a declined request reads as waiting", "står den som väntande i exporten"],
       ["how an emailed request is confirmed", "skriver först till kontots adress och väntar"],
     ])("tells %s", (_, wording) => {
       expect(notice).toContain(wording);

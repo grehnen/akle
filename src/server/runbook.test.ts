@@ -217,6 +217,23 @@ describe("the maintainer runbook", () => {
     ]);
     expect(sent).toEqual([{ created_at: DEC_20, username: "Ed" }]);
     expect(invites).toHaveLength(1);
+
+    const own = await (await get("/api/account/export", ada.accountHeaders)).json();
+    expect(own).toMatchObject({
+      passkeys: [{ publicKey: "public key", counter: 3, transports: ["internal"] }],
+      friendRequests: {
+        sent: [{ username: "Ed" }],
+        received: [{ username: "Di" }],
+        declined: [{ username: "Cy" }],
+      },
+      invite: { token: invites![0]!.token },
+    });
+    const secrets = sqlite
+      .query<{ hash: string }, []>(
+        "SELECT token_hash AS hash FROM sessions UNION SELECT login_hash FROM login_codes",
+      )
+      .all();
+    for (const { hash } of secrets) expect(JSON.stringify(lists)).not.toContain(`"${hash}"`);
   });
 
   test.each(["Delete", "Removing an abusive player"])(

@@ -179,20 +179,19 @@ export async function changeUsername(
 
 const isoTime = (value: unknown) => new Date(Number(value)).toISOString();
 
-/** Everything stored for the account, its player's results included. */
+/** The account's data, its player's results included; `AccountExport` says what is left out. */
 export async function exportAccount(
   db: D1Database,
   session: Session,
   player: Player,
-  now: number,
 ): Promise<AccountExport> {
   const usernameOf = (column: string) =>
     `(SELECT nickname FROM accounts JOIN players ON players.id_hash = accounts.player_hash
       WHERE accounts.id = ${column}) AS username`;
   const [stored, results] = await Promise.all([
-    db.batch<Record<string, unknown>>([
-      ...[
-        "SELECT created_at, notice_date, email_hash FROM accounts WHERE id = ?1",
+    db.batch<Record<string, unknown>>(
+      [
+        "SELECT * FROM accounts WHERE id = ?1",
         "SELECT * FROM passkeys WHERE account_id = ?1 ORDER BY created_at, credential_id",
         "SELECT * FROM sessions WHERE account_id = ?1 ORDER BY created_at, token_hash",
         "SELECT player_hash FROM claimed_players WHERE account_id = ?1 ORDER BY player_hash",
@@ -204,17 +203,25 @@ export async function exportAccount(
          WHERE from_id = ?1 AND created_at > 0 ORDER BY created_at, to_id`,
         `SELECT created_at, ${usernameOf("from_id")} FROM friend_requests
          WHERE to_id = ?1 AND declined_at IS NULL ORDER BY created_at, from_id`,
+        `SELECT created_at, declined_at, ${usernameOf("from_id")} FROM friend_requests
+         WHERE to_id = ?1 AND declined_at IS NOT NULL ORDER BY declined_at, from_id`,
+        "SELECT token, expires_at FROM friend_invites WHERE account_id = ?1",
       ].map((query) => db.prepare(query).bind(session.accountId)),
-      db
-        .prepare(
-          "SELECT token, expires_at FROM friend_invites WHERE account_id = ?1 AND expires_at > ?2",
-        )
-        .bind(session.accountId, now),
-    ]),
+    ),
     exportPlayer(db, player),
   ]);
-  const [accounts, passkeys, sessions, claimed, history, friends, sent, received, invites] =
-    stored.map((each) => each.results);
+  const [
+    accounts,
+    passkeys,
+    sessions,
+    claimed,
+    history,
+    friends,
+    sent,
+    received,
+    declined,
+    invites,
+  ] = stored.map((each) => each.results);
   const account = accounts![0]!;
   const invite = invites![0];
   const requests = (rows: Record<string, unknown>[]) =>
@@ -223,17 +230,24 @@ export async function exportAccount(
     account: {
       id: session.accountId,
       username: session.username,
+      usernameKey: String(account.username_key),
       createdAt: isoTime(account.created_at),
       noticeDate: String(account.notice_date),
       emailHash: String(account.email_hash),
+      historyRevision: Number(account.history_revision),
     },
     passkeys: passkeys!.map((row) => ({
       id: String(row.credential_id),
+      publicKey: String(row.public_key),
+      counter: Number(row.counter),
+      transports: JSON.parse(String(row.transports)) as string[],
       createdAt: isoTime(row.created_at),
       lastUsedAt: row.last_used_at === null ? null : isoTime(row.last_used_at),
     })),
     sessions: sessions!.map((row) => ({
       createdAt: isoTime(row.created_at),
+      authenticatedAt: isoTime(row.authenticated_at),
+      renewedOn: String(row.renewed_on),
       expiresAt: isoTime(row.expires_at),
     })),
     claimedPlayers: claimed!.map((row) => String(row.player_hash)),
@@ -250,7 +264,15 @@ export async function exportAccount(
       username: String(row.username),
       since: isoTime(row.created_at),
     })),
-    friendRequests: { sent: requests(sent!), received: requests(received!) },
+    friendRequests: {
+      sent: requests(sent!),
+      received: requests(received!),
+      declined: declined!.map((row) => ({
+        username: String(row.username),
+        sentAt: row.created_at === 0 ? null : isoTime(row.created_at),
+        declinedAt: isoTime(row.declined_at),
+      })),
+    },
     invite: invite ? { token: String(invite.token), expiresAt: isoTime(invite.expires_at) } : null,
     ...results,
   };

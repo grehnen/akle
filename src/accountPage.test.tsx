@@ -527,6 +527,9 @@ describe("the account", () => {
     const saved: { name: string; contents: string }[] = [];
     const { tab } = await asAda({ saveFile: (name, contents) => saved.push({ name, contents }) });
 
+    expect(tab.textContent).toContain(
+      "Det här är inte med i exporten: hashen av kakan som håller dig inloggad, uppgifterna om mejlade koder, påbörjade försök att lägga till en passkey och vänförfrågningar du har tagit tillbaka.",
+    );
     await click(buttonNamed(tab, "Exportera"));
 
     expect(saved.map(({ name }) => name)).toEqual(["akle-konto.json"]);
