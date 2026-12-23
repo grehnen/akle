@@ -21,6 +21,10 @@
   Cache-Control: no-cache
 /integritet.html
   Cache-Control: no-cache
+/konto
+  Cache-Control: no-cache
+/konto.html
+  Cache-Control: no-cache
 
 # Previews (and the Worker's own workers.dev URL) must stay out of search results.
 https://:preview.:subdomain.workers.dev/*
