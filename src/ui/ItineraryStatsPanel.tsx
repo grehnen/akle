@@ -26,7 +26,7 @@ export function ItineraryStatsPanel({
 }) {
   return (
     <section className="link-stats" aria-label="Global statistik">
-      <StatsViews joined={session.playerId !== undefined} defaultView="leaderboard">
+      <StatsViews joined={session.caller !== undefined} defaultView="leaderboard">
         {(view) =>
           view === "leaderboard" ? (
             <ItineraryLeaderboardPanel
