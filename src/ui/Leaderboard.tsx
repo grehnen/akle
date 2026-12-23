@@ -1,13 +1,22 @@
 import { type ReactNode, useCallback, useState } from "react";
 import type { Leaderboard as Board, LeaderboardRowBase } from "../api/contract";
+import { loadFriends } from "../accounts/accountClient";
 import {
   type ApiFetch,
   type ApiReply,
+  type BoardOptions,
   clearNickname,
   saveNickname,
 } from "../globalStats/apiClient";
-import { type Caller, isAccountCaller } from "../globalStats/caller";
+import { accountIdOf, type Caller } from "../globalStats/caller";
 import type { SendStatus } from "../globalStats/sentMarker";
+import {
+  type BoardScope,
+  BoardScopeSwitch,
+  keepBoardScope,
+  type NoFriendsShown,
+  readBoardScope,
+} from "./BoardScope";
 import { boardName } from "./boardName";
 import { JoinCard } from "./JoinCard";
 import {
@@ -22,15 +31,21 @@ import { NicknameField, UsernameLine } from "./NicknameField";
 import { SignedOutNote } from "./SignedOutNote";
 import "./Leaderboard.css";
 
-/** A board as its Topplista shows it: its rows, and whether they're all of them. */
-export type ShownBoard<Row extends LeaderboardRowBase> = { board: Board<Row>; all: boolean };
+/** A board as its Topplista shows it. */
+export type ShownBoard<Row extends LeaderboardRowBase> = {
+  board: Board<Row>;
+  /** Whether its rows are all of them. */
+  all: boolean;
+  /** Set for a board among friends that has no friend on it. */
+  noFriendsShown?: NoFriendsShown;
+};
 
-/** Loads a board, every row when `all`; the same for every kind of play. */
+/** Loads a board; the same for every kind of play. */
 export type LoadBoard<Row extends LeaderboardRowBase> = (
   fetch: ApiFetch,
   caller: Caller | undefined,
   boardKey: string,
-  options: { all: boolean },
+  options: BoardOptions,
 ) => Promise<ApiReply<Board<Row>>>;
 
 type LeaderboardPanelProps<Row extends LeaderboardRowBase> = {
@@ -56,6 +71,7 @@ type LeaderboardPanelProps<Row extends LeaderboardRowBase> = {
  * A pool's Topplista, as every kind of play shares it: the board loads each time
  * the view opens, and again once the result on screen is answered, here or by a sweep, on
  * _Försök igen_, or once the Smeknamn is saved or cleared, so its rows show the new name.
+ * An account chooses between Alla and Vänner, which the device keeps for every board.
  */
 export function LeaderboardPanel<Row extends LeaderboardRowBase>({
   className,
@@ -68,14 +84,26 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
   unrankedNote,
   renderCells,
 }: LeaderboardPanelProps<Row>) {
-  const { fetch, caller, sending, onJoin, onRetry } = session;
+  const { fetch, caller, storage, sending, onJoin, onRetry } = session;
+  const accountId = accountIdOf(caller);
   const [attempt, setAttempt] = useState(0);
   const [all, setAll] = useState(false);
+  const [scope, setScope] = useState(() => readBoardScope(storage));
+  const friends = accountId !== undefined && scope === "friends";
   const [nicknameChanges, setNicknameChanges] = useState(0);
   const load = useCallback(async (): Promise<ApiReply<ShownBoard<Row>>> => {
-    const reply = await loadBoard(fetch, caller, boardKey, { all });
-    return reply.kind === "ok" ? { kind: "ok", value: { board: reply.value, all } } : reply;
-  }, [loadBoard, fetch, caller, boardKey, all]);
+    const reply = await loadBoard(fetch, caller, boardKey, { all, friends });
+    if (reply.kind !== "ok") return reply;
+    const board = reply.value;
+    if (!friends || board.players > (board.own ? 1 : 0)) {
+      return { kind: "ok", value: { board, all } };
+    }
+    // The board can't tell having no friends from none of them having played.
+    const known = await loadFriends(fetch, accountId);
+    if (known.kind !== "ok") return known;
+    const noFriendsShown = known.value.friends.length === 0 ? "no-friends" : "none-played";
+    return { kind: "ok", value: { board, all, noFriendsShown } };
+  }, [loadBoard, fetch, caller, accountId, boardKey, all, friends]);
   // A Smeknamn change refreshes the board in place, so its line keeps focus where it was.
   const state = useJoinedLoad(load, {
     caller,
@@ -84,8 +112,20 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
     refresh: nicknameChanges,
   });
   const own = state.kind === "loaded" ? state.loaded.board.own : null;
+  const chooseScope = (chosen: BoardScope) => {
+    keepBoardScope(storage, chosen);
+    setScope(chosen);
+    setAll(false);
+  };
   return (
     <section className={className} aria-label="Topplista">
+      {accountId !== undefined && (
+        <BoardScopeSwitch
+          scope={scope}
+          onChoose={chooseScope}
+          noFriendsShown={state.kind === "loaded" ? state.loaded.noFriendsShown : undefined}
+        />
+      )}
       <LeaderboardTab
         state={state}
         ownResult={status === "counted" ? undefined : status}
@@ -102,7 +142,7 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
         renderCells={renderCells}
         renderNickname={(nickname) =>
           caller &&
-          (isAccountCaller(caller) ? (
+          (accountId !== undefined ? (
             <UsernameLine username={nickname} />
           ) : (
             <NicknameField
@@ -168,22 +208,26 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
         </div>
       );
     case "loaded": {
-      const { board, all } = state.loaded;
+      const { board, all, noFriendsShown } = state.loaded;
       return (
         <div className="leaderboard">
-          <p className="leaderboard-players">{board.players.toLocaleString("sv-SE")} spelare</p>
-          <LeaderboardRows
-            board={board}
-            hideYou={ownResult !== undefined}
-            renderCells={renderCells}
-          />
+          {noFriendsShown !== "no-friends" && (
+            <>
+              <p className="leaderboard-players">{board.players.toLocaleString("sv-SE")} spelare</p>
+              <LeaderboardRows
+                board={board}
+                hideYou={ownResult !== undefined}
+                renderCells={renderCells}
+              />
+            </>
+          )}
           {!all && board.players > board.rows.length && (
             <button type="button" className="leaderboard-all" onClick={onShowAll}>
               Visa alla {board.players.toLocaleString("sv-SE")}
             </button>
           )}
           {ownResult && <p className="leaderboard-note">{OWN_RESULT_NOTES[ownResult]}</p>}
-          {!ownResult && otherResultCounted && (
+          {!ownResult && otherResultCounted && noFriendsShown !== "no-friends" && (
             <p className="leaderboard-note">Topplistan räknar ditt {otherResultCounted} resultat</p>
           )}
           {unrankedNote && <p className="leaderboard-note">{unrankedNote}</p>}

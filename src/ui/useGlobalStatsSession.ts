@@ -10,6 +10,8 @@ export type GlobalStatsSession = {
   /** Who the player is on the server: their account, or their player once joined. */
   caller: Caller | undefined;
   fetch: ApiFetch;
+  /** Where the device keeps the player's choices, such as Alla / Vänner. */
+  storage: KeyValueStorage;
   /** The player's own result on its way to the server; the tab loads once it's answered. */
   sending: Promise<unknown> | undefined;
   /** _Gå med_: joins, sends the result on screen first, and the sweep follows once it's answered. */
@@ -65,6 +67,7 @@ export function useGlobalStatsSession({
   const session: GlobalStatsSession | undefined = globalStats && {
     caller,
     fetch: globalStats.fetch,
+    storage,
     sending,
     onJoin: () => {
       const playerId = joinGlobalStats(storage);
