@@ -112,8 +112,6 @@ CREATE TABLE friend_requests (
   created_at INTEGER NOT NULL,
   -- Kept once declined, so asking again never reaches the other player.
   declined_at INTEGER,
-  -- Set when the sender takes back a request that was declined, without learning that it was.
-  withdrawn INTEGER NOT NULL DEFAULT 0 CHECK (withdrawn IN (0, 1)),
   PRIMARY KEY (from_id, to_id),
   CHECK (from_id <> to_id)
 ) STRICT;
