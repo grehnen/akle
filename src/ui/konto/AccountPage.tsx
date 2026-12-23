@@ -232,7 +232,26 @@ function OpenAccountPage({
   };
 
   const setAside = isAnythingParked(storage);
-  const endedAccount = readSignedInAccount(storage)?.username;
+  const onDevice = readSignedInAccount(storage);
+  const endedAccount = onDevice?.username;
+  const withoutAccount = (onDevice !== undefined || setAside) && (
+    <WithoutAccount
+      device={device}
+      setAside={setAside}
+      losing={
+        !onDevice?.deleted && (losesResults(device) || (setAside && hasRefusedTrips(storage)))
+      }
+      onNowLosing={() => void checkAgain()}
+      onContinued={() =>
+        void checkAgain(
+          // What was set aside may be another account's, whose session is over.
+          readSignedInAccount(storage)
+            ? "Enheten visar sin egen statistik igen."
+            : "Du spelar nu utan konto.",
+        )
+      }
+    />
+  );
 
   function content() {
     switch (step.kind) {
@@ -249,6 +268,18 @@ function OpenAccountPage({
           </>
         );
       case "log-in":
+        if (onDevice?.deleted) {
+          return (
+            <>
+              <StepHeading>Kontot är raderat</StepHeading>
+              <p>
+                Webbläsaren hade inte plats för att ta bort kontot från den här enheten också.
+                Frigör utrymme och välj <em>Fortsätt utan konto</em>.
+              </p>
+              {withoutAccount}
+            </>
+          );
+        }
         return (
           <LogIn
             fetch={fetch}
@@ -260,22 +291,7 @@ function OpenAccountPage({
             }}
             invite={inviteFor(undefined, step)}
           >
-            {(endedAccount !== undefined || setAside) && (
-              <WithoutAccount
-                device={device}
-                setAside={setAside}
-                losing={losesResults(device) || (setAside && hasRefusedTrips(storage))}
-                onNowLosing={() => void checkAgain()}
-                onContinued={() =>
-                  void checkAgain(
-                    // What was set aside may be another account's, whose session is over.
-                    readSignedInAccount(storage)
-                      ? "Enheten visar sin egen statistik igen."
-                      : "Du spelar nu utan konto.",
-                  )
-                }
-              />
-            )}
+            {withoutAccount}
           </LogIn>
         );
       case "code":

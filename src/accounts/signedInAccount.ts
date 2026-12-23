@@ -8,6 +8,8 @@ export type SignedInAccount = AccountName & {
   historyRevision: number | null;
   /** Random and new for each sign-in, for `storedSignIn`; nothing on the server knows it. */
   signInId?: string;
+  /** Set when the account is deleted but the browser had no room to make the device one without. */
+  deleted?: true;
 };
 
 /**
@@ -19,12 +21,15 @@ export function readSignedInAccount(storage: KeyValueStorage): SignedInAccount |
   const stored = readJson(storage, SIGNED_IN_ACCOUNT_KEY);
   if (!isAccountName(stored)) return undefined;
   const { id, username } = stored;
-  const { historyRevision, signInId } = stored as { historyRevision?: unknown; signInId?: unknown };
+  const { historyRevision, signInId, deleted } = stored as Partial<
+    Record<keyof SignedInAccount, unknown>
+  >;
   return {
     id,
     username,
     historyRevision: isRevision(historyRevision) ? historyRevision : null,
     ...(typeof signInId === "string" && { signInId }),
+    ...(deleted === true && { deleted }),
   };
 }
 
@@ -54,8 +59,10 @@ const LAST_ACCOUNT_KEY = "akle:last-account";
 /** The account the device last had; once that is deleted only that there was one. */
 export type LastAccount = AccountName | { deleted: true };
 
-export const isDeleted = (account: LastAccount): account is { deleted: true } =>
-  "deleted" in account;
+export const isDeleted = (
+  account: LastAccount | SignedInAccount,
+): account is { deleted: true } | (SignedInAccount & { deleted: true }) =>
+  "deleted" in account && account.deleted === true;
 
 export function readLastAccount(storage: KeyValueStorage): LastAccount | undefined {
   const stored = readJson(storage, LAST_ACCOUNT_KEY);

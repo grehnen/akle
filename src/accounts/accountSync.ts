@@ -79,7 +79,9 @@ export function createAccountSync({
   };
   /** The sign-in the server said was over, as `storedSignIn`. */
   let overSignIn: string | undefined;
-  const isOver = () => overSignIn !== undefined && storedSignIn(storage) === overSignIn;
+  const isOver = () =>
+    readSignedInAccount(storage)?.deleted === true ||
+    (overSignIn !== undefined && storedSignIn(storage) === overSignIn);
   let friendRequests = { accountId: "", waiting: 0 };
 
   /** Whether the device still has the account a request was made for: else its reply is dropped. */

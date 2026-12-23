@@ -82,7 +82,14 @@ export function SignedIn({
         clock={clock}
         saveFile={saveFile}
         setAside={setAside}
-        onDeleted={() => onLeft(`Kontot är raderat. ${statisticsNow}`)}
+        onDeleted={() =>
+          // Without room to take it off the device, the page says so itself.
+          onLeft(
+            readSignedInAccount(device.storage)?.deleted
+              ? ""
+              : `Kontot är raderat. ${statisticsNow}`,
+          )
+        }
         onSessionOver={onSessionOver}
       />
     </>

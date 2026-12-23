@@ -704,6 +704,29 @@ describe("the account", () => {
     expect(server.sqlite.query("SELECT COUNT(*) AS n FROM accounts").get()).toEqual({ n: 0 });
   });
 
+  test("deleted without room on the device, the page says so and lets the player finish", async () => {
+    const { storage, tab, server } = await asAda();
+    const { setItem } = storage;
+    storage.setItem = (key, value) => {
+      if (key === "akle:last-account") throw new Error("QuotaExceededError");
+      setItem(key, value);
+    };
+
+    await click(buttonNamed(tab, "Radera kontot"));
+    await click(buttonNamed(dialog(tab), "Radera kontot"));
+
+    expect(server.sqlite.query("SELECT COUNT(*) AS n FROM accounts").get()).toEqual({ n: 0 });
+    expect(heading(tab)).toBe("Kontot är raderat");
+    expect(notice(tab)).toBe("");
+    expect(tab.textContent).toContain(
+      "Webbläsaren hade inte plats för att ta bort kontot från den här enheten också. Frigör utrymme och välj Fortsätt utan konto.",
+    );
+    storage.setItem = setItem;
+    await click(buttonNamed(tab, "Fortsätt utan konto"));
+    expect(heading(tab)).toBe("Logga in eller skapa konto");
+    expect(storage.getItem("akle:account")).toBeNull();
+  });
+
   test("later it needs a code to the account's own address", async () => {
     const { tab, server } = await asAda();
     await accountOf(server, "Bo");
