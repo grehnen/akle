@@ -133,6 +133,16 @@ describe("PUT /api/account/username", () => {
     expect(own).toMatchObject({ username: "Ada" });
   });
 
+  test.each(["Ada 😀\u200D", "Ada 😀\u{E0061}"])(
+    "refuses a name that only looks free, by an invisible character: %j",
+    async (lookalike) => {
+      const server = api();
+      await server.signIn("Ada 😀");
+
+      expect((await rename(server, await server.signIn("Bo"), lookalike)).status).toBe(409);
+    },
+  );
+
   test("lets the player respell their own name", async () => {
     const server = api();
     const ada = await server.signIn("Ada");
