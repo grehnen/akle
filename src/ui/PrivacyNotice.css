@@ -33,6 +33,11 @@
   font-size: 1.1rem;
 }
 
+.privacy-section h4 {
+  margin: 1rem 0 0.35rem;
+  font-size: 1rem;
+}
+
 .privacy-section p,
 .privacy-section ul {
   margin: 0 0 0.5rem;
