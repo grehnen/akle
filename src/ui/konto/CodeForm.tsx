@@ -140,7 +140,7 @@ export function CodeForm({
           </button>
         ) : (
           <p className="account-note account-resend-wait">
-            Ingen kod? Du kan skicka en ny om {Math.ceil(waitMs / 1000)} s.
+            Ingen kod? Du kan skicka en ny om {Math.ceil(waitMs / 1000)}&nbsp;s.
           </p>
         )}
         <button

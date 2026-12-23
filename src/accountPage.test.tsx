@@ -325,7 +325,7 @@ describe("giving the code", () => {
       now: () => new Date(now),
     });
     await submit(tab, "ada@example.com");
-    expect(tab.textContent).toContain("Du kan skicka en ny om 30 s.");
+    expect(tab.textContent).toContain("Du kan skicka en ny om 30\u00a0s.");
 
     now += 30_000;
     await settle();
@@ -570,6 +570,30 @@ describe("the account", () => {
       server.sqlite.query("SELECT COUNT(*) AS n FROM accounts WHERE username_key = 'bo'").get(),
     ).toEqual({ n: 1 });
   });
+});
+
+test("closing the dialog while the code is checked deletes nothing", async () => {
+  const server = api();
+  const ada = await accountOf(server, "Ada");
+  const recorder = recordingFetch(server, { cookie: ada.cookie });
+  const tab = await openAccountPage(recorder, signedInTo(ada));
+  server.passTime(11 * MINUTE);
+  await click(buttonNamed(tab, "Radera kontot"));
+  await click(buttonNamed(tab.querySelector("dialog")!, "Radera kontot"));
+  await submit(tab, "ada@example.com");
+  let checkCode = () => {};
+  recorder.intercept = ({ path }) =>
+    path === "/api/login/verify"
+      ? new Promise((resolve) => (checkCode = () => resolve(undefined)))
+      : undefined;
+  await submit(tab, lastCode(server));
+
+  await click(tab.querySelector<HTMLElement>('dialog [aria-label="Stäng"]')!);
+  checkCode();
+  await settle();
+
+  expect(heading(tab)).toBe("Konto");
+  expect(server.sqlite.query("SELECT COUNT(*) AS n FROM accounts").get()).toEqual({ n: 1 });
 });
 
 describe("once the session is over", () => {

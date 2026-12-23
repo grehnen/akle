@@ -80,6 +80,7 @@ export function UsernameSection({
           onSubmit={(event) => void submit(event)}
         >
           <UsernameField
+            label="Nytt användarnamn"
             value={draft}
             error={error}
             busy={busy}

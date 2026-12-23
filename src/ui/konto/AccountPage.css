@@ -147,6 +147,7 @@
 .account-dialog h2 {
   padding-right: 2.5rem;
   font-size: 1.2rem;
+  text-align: left;
 }
 
 .account-dialog .modal-footer {
