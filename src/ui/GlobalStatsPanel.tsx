@@ -88,7 +88,7 @@ function DailyDistribution({
   distances,
   session,
 }: GlobalStatsPanelProps & { today: number }) {
-  const { caller, fetch, sending, onJoin, onRetry } = session;
+  const { caller, signIn, fetch, sending, onJoin, onRetry } = session;
   const status = history[tripNumber] && sendStatus(history[tripNumber]);
   const [attempt, setAttempt] = useState(0);
   // The pool loads again once the trip's own result is answered, here or by a sweep.
@@ -97,6 +97,7 @@ function DailyDistribution({
     tripNumber,
     today,
     caller,
+    signIn,
     sending,
     reload: `${status}:${attempt}`,
   });

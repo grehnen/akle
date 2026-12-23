@@ -1,4 +1,5 @@
 import { MAX_RESULTS_BODY_BYTES, MAX_RESULTS_PER_REQUEST, type ResultItem } from "../api/contract";
+import { storedSignIn } from "../accounts/signedInAccount";
 import { type KeyValueStorage, readJson, removeKey, writeJson } from "../progress/storage";
 import { type ApiFetch, type ApiReply, sendResults } from "./apiClient";
 import { type Caller, isAccountCaller, readCaller } from "./caller";
@@ -110,7 +111,10 @@ export function createResultSender({
   let stops = 0;
   let inFlight: Promise<unknown> = Promise.resolve();
   /** The caller the server no longer knows as signed in: nothing more is sent as them. */
-  let signedOutCaller: Caller | undefined;
+  let signedOut: { caller: Caller; signIn: string | null } | undefined;
+  const isSignedOut = (caller: Caller) =>
+    // Written anew, the account has been signed in to again, here or in another tab.
+    caller === signedOut?.caller && storedSignIn(storage) === signedOut.signIn;
   const unsent = () => sources.flatMap((source) => source(storage));
 
   /**
@@ -120,7 +124,7 @@ export function createResultSender({
   async function send(results: UnsentResult[]): Promise<"answered" | "failed" | "moved-on"> {
     // Read afresh for every request, so sending stops as soon as the player withdraws in any tab.
     const caller = readCaller(storage);
-    if (!caller || stops > 0 || results.length === 0 || caller === signedOutCaller) {
+    if (!caller || stops > 0 || results.length === 0 || isSignedOut(caller)) {
       return "failed";
     }
     const sending = sendResults(
@@ -134,7 +138,7 @@ export function createResultSender({
     if (callerNow !== caller && (isAccountCaller(callerNow) || isAccountCaller(caller))) {
       return "moved-on";
     }
-    if (reply.kind === "signed-out") signedOutCaller = caller;
+    if (reply.kind === "signed-out") signedOut = { caller, signIn: storedSignIn(storage) };
     else record(results, reply);
     for (const listener of listeners) listener();
     return reply.kind === "ok" ? "answered" : "failed";
@@ -238,7 +242,7 @@ export function createResultSender({
         // land after `task`; its next request reads the caller afresh and finds it gone.
         return await (locks ? locks.request(SWEEP_LOCK, {}, task) : task());
       } finally {
-        signedOutCaller = undefined;
+        signedOut = undefined;
         stops--;
       }
     },
