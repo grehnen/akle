@@ -153,6 +153,11 @@ export const removePasskey = (fetch: ApiFetch, accountId: string, passkeyId: str
 
 // Friends
 
+/*
+ * A `friendId` here is an `id` from `loadFriends`: made for this viewer alone, for these paths only.
+ * It isn't an account ID, so never compare it with the account on the device.
+ */
+
 export const loadFriends = (fetch: ApiFetch, accountId: string) =>
   request<FriendsResponse>(fetch, accountCaller(accountId), "GET", "/api/friends");
 
@@ -161,15 +166,15 @@ export const askToBeFriends = (fetch: ApiFetch, accountId: string, username: str
     username,
   } satisfies FriendRequestRequest);
 
-const friendRequestPath = (otherId: string) =>
-  `/api/friends/requests/${encodeURIComponent(otherId)}`;
+const friendRequestPath = (friendId: string) =>
+  `/api/friends/requests/${encodeURIComponent(friendId)}`;
 
-export const acceptFriendRequest = (fetch: ApiFetch, accountId: string, fromId: string) =>
-  act(fetch, accountCaller(accountId), "PUT", friendRequestPath(fromId));
+export const acceptFriendRequest = (fetch: ApiFetch, accountId: string, friendId: string) =>
+  act(fetch, accountCaller(accountId), "PUT", friendRequestPath(friendId));
 
 /** Declines the other player's friend request, or takes back one's own. */
-export const dropFriendRequest = (fetch: ApiFetch, accountId: string, otherId: string) =>
-  act(fetch, accountCaller(accountId), "DELETE", friendRequestPath(otherId));
+export const dropFriendRequest = (fetch: ApiFetch, accountId: string, friendId: string) =>
+  act(fetch, accountCaller(accountId), "DELETE", friendRequestPath(friendId));
 
 export const removeFriend = (fetch: ApiFetch, accountId: string, friendId: string) =>
   act(fetch, accountCaller(accountId), "DELETE", `/api/friends/${encodeURIComponent(friendId)}`);
