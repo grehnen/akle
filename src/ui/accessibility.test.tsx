@@ -458,7 +458,7 @@ describe("automated accessibility check", () => {
     }
   });
 
-  test("an itinerary's summary with its Sammanfattning / Topplista tab pair", async () => {
+  test("an itinerary's summary with its Global statistik / Sammanfattning tab pair", async () => {
     const board: ItineraryLeaderboard = {
       players: 3,
       rows: [
@@ -495,7 +495,7 @@ describe("automated accessibility check", () => {
           standing: { tripsWon: 1, score: -1, tieBreakerTime: 95 },
         }}
         link="/resplan?namn=Fredagsresan&r=EIYFoKAAoAUMXhQwBgdq"
-        leaderboard={
+        globalStats={
           <LeaderboardTab
             state={{ kind: "loaded", loaded: { board, all: false } }}
             onJoin={() => {}}

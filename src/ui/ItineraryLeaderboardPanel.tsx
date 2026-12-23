@@ -11,7 +11,7 @@ export type DeviceItineraryResult = Pick<
   "tripsWon" | "score" | "tieBreakerTime"
 >;
 
-/** An itinerary's Topplista tab: its link's board by Standing. */
+/** An itinerary's Topplista: its link's board by Standing. */
 export function ItineraryLeaderboardPanel({
   linkPayload,
   device,
@@ -29,7 +29,7 @@ export function ItineraryLeaderboardPanel({
     <LeaderboardPanel
       className="itinerary-leaderboard"
       loadBoard={loadItineraryLeaderboard}
-      linkPayload={linkPayload}
+      boardKey={linkPayload}
       session={session}
       status={status}
       isDeviceResult={(own) => sameResult(own, device)}

@@ -51,8 +51,8 @@ type ItineraryScreenProps = {
   onPlayChange?: (play: ItineraryPlay) => void;
   /** Told the moment the player finishes the itinerary here, with its finished play. */
   onFinish?: (play: ItineraryPlay) => void;
-  /** The itinerary's Topplista, in a tab beside its summary once finished; none without it. */
-  leaderboard?: (summary: ItinerarySummary) => ReactNode;
+  /** The itinerary's Global statistik, in a tab beside its summary once finished; none without it. */
+  globalStats?: (summary: ItinerarySummary) => ReactNode;
 };
 
 /**
@@ -72,7 +72,7 @@ export function ItineraryScreen({
   initialPlay = NEW_ITINERARY_PLAY,
   onPlayChange,
   onFinish,
-  leaderboard,
+  globalStats,
 }: ItineraryScreenProps) {
   const [play, setPlay] = useState<ItineraryPlay>(initialPlay);
   const { arrivedInApp } = useNavigation();
@@ -106,7 +106,7 @@ export function ItineraryScreen({
         title={title}
         summary={summary}
         link={link}
-        leaderboard={leaderboard?.(summary)}
+        globalStats={globalStats?.(summary)}
       />
     );
   }

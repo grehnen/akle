@@ -168,9 +168,9 @@ describe("a Smeknamn", () => {
 
     const trip = await mountFreePlay(storage, fetch);
     await play(trip, "0102", "0103", "0104");
-    await click(buttonNamed(trip, "Topplista"));
+    await click(buttonNamed(trip, "Global statistik"));
     await click(buttonNamed(trip, "Gå med"));
-    const tripBoard = trip.querySelector<HTMLElement>("#result-panel-leaderboard")!;
+    const tripBoard = trip.querySelector<HTMLElement>("#result-panel-global")!;
     expect(shownAs(tripBoard)).toEqual({ row: "Anonym", line: "Anonym" });
 
     const itinerary = await mountItinerary(storage, fetch);
@@ -179,7 +179,7 @@ describe("a Smeknamn", () => {
     await click(buttonNamed(itinerary, "Nästa resa"));
     await play(itinerary, "0104", "0103", "0102");
     await click(buttonNamed(itinerary, "Visa sammanfattning →"));
-    await click(buttonNamed(itinerary, "Topplista"));
+    await click(buttonNamed(itinerary, "Global statistik"));
     const itineraryBoard = () => itinerary.querySelector<HTMLElement>(".itinerary-leaderboard")!;
     expect(shownAs(itineraryBoard())).toEqual({ row: "Anonym", line: "Anonym" });
 
@@ -221,11 +221,11 @@ describe("a Smeknamn", () => {
     /** A tab's board loads each time it opens: away and back shows what the server holds now. */
     async function reopenItineraryBoard() {
       await click(buttonNamed(itinerary, "Sammanfattning"));
-      await click(buttonNamed(itinerary, "Topplista"));
+      await click(buttonNamed(itinerary, "Global statistik"));
     }
     async function reopenTripBoard() {
       await click(buttonNamed(trip, "Min rutt"));
-      await click(buttonNamed(trip, "Topplista"));
+      await click(buttonNamed(trip, "Global statistik"));
     }
   });
 });

@@ -23,7 +23,7 @@ import { useScrollingTabRow } from "./useScrollingTabRow";
 import "./ResultView.css";
 
 /**
- * A tab that the screen around the board supplies, such as Global statistik or Topplista. It goes
+ * A tab that the screen around the board supplies, such as Global statistik. It goes
  * after the route tabs and Min statistik, unless `leading`. Its content renders only while it's
  * chosen.
  */
@@ -32,8 +32,8 @@ export type ExtraResultTab = {
   name: string;
   content: ReactNode;
   /**
-   * Goes first, before Min rutt, and is the tab a game finished just now opens on, as the daily
-   * trip's Global statistik is. It's also the default while the session remembers no tab.
+   * Goes first, before Min rutt, and is the tab a game finished just now opens on, as Global
+   * statistik is. It's also the default while the session remembers no tab.
    */
   leading?: boolean;
 };

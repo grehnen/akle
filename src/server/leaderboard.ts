@@ -10,12 +10,14 @@ export type RowFields<Row extends LeaderboardRowBase> = Omit<Row, keyof Leaderbo
 export type StoredField<Fields> = { field: keyof Fields & string; column: string; flag?: true };
 
 /**
- * A results table a leaderboard is read from. Every such table has `pool_key`,
- * `scoring_version`, `player_hash` and `received_at`, and an index on
- * (pool_key, scoring_version, ...ranking, received_at) that serves the board in order.
+ * A results table a leaderboard is read from. Every such table has its pool's column (`pool_key`
+ * unless `poolColumn` names another), `scoring_version`, `player_hash` and `received_at`, and an
+ * index on (pool, scoring_version, ...ranking, received_at) that serves the board in order.
  */
 export type BoardTable<Fields> = {
   table: string;
+  /** The column holding a result's pool; `pool_key` by default. */
+  poolColumn?: string;
   /** The columns that rank a result, best first; results equal in all of them tie. */
   ranking: { column: string; direction: "ASC" | "DESC" }[];
   /** Every field a result stores besides those every such table has, in column order. */
@@ -71,21 +73,24 @@ export function insertResult<Fields>(
 export async function readLeaderboard<Fields>(
   db: D1Database,
   board: BoardTable<Fields>,
-  poolKey: string,
+  poolKey: string | number,
   player: Player | undefined,
   { all = false } = {},
 ): Promise<Board<Fields>> {
   const { table, ranking } = board;
+  // A board that ranks by the time received has it in its ranking already.
   const order = [
     ...ranking.map(({ column, direction }) => `${column} ${direction}`),
-    "received_at ASC",
+    ...(ranking.some(({ column }) => column === "received_at") ? [] : ["received_at ASC"]),
   ].join(", ");
   const selected = [...ranking.map(({ column }) => column), ...board.fields.map((f) => f.column)]
     .filter((column, index, columns) => columns.indexOf(column) === index)
     .map((column) => `results.${column} AS ${column}`)
     .join(", ");
   const ownHash: D1Value = player?.idHash ?? null;
-  const pool = `results.pool_key = ?1 AND results.scoring_version = ?2`;
+  const inPool = (alias: string) =>
+    `${alias}.${board.poolColumn ?? "pool_key"} = ?1 AND ${alias}.scoring_version = ?2`;
+  const pool = inPool("results");
 
   const [counted, listed, owned, caller] = await db.batch([
     db
@@ -102,7 +107,7 @@ export async function readLeaderboard<Fields>(
       .prepare(
         `SELECT ${selected}, players.nickname AS name, 1 AS you,
            (SELECT COUNT(*) FROM ${table} AS better
-            WHERE better.pool_key = ?1 AND better.scoring_version = ?2
+            WHERE ${inPool("better")}
               AND (${betterThanOwn(ranking)})) + 1 AS rank
          FROM ${table} AS results JOIN players ON players.id_hash = results.player_hash
          WHERE ${pool} AND results.player_hash = ?3`,

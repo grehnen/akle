@@ -1,5 +1,11 @@
 import { guessLimit } from "../engine/guessLimit";
-import { DAILY_OUTCOMES, type DailyOutcome, type DailyPool } from "./contract";
+import {
+  DAILY_OUTCOMES,
+  type DailyOutcome,
+  type DailyPool,
+  type TripOutcome,
+  type TripPool,
+} from "./contract";
 
 /** Losses this many away or more share the last loss row. */
 const FARTHEST_AWAY_ROW = 3;
@@ -29,24 +35,33 @@ export function dailyOutcome({ won, perfect, extra, away }: PlacedDailyResult): 
   ) as DailyOutcome;
 }
 
-const LOSSES: ReadonlySet<DailyOutcome> = new Set(
+/** The most extra a win can have and still get a distribution row of its own. */
+const MOST_EXTRA_ROW = 8;
+
+/** The distribution row a finished free-play trip lands in: a daily trip's, or +9 eller mer. */
+export function tripOutcome(result: PlacedDailyResult): TripOutcome {
+  return result.won && (result.extra ?? 0) > MOST_EXTRA_ROW ? "+9 eller mer" : dailyOutcome(result);
+}
+
+const LOSSES: ReadonlySet<TripOutcome> = new Set(
   DAILY_OUTCOMES.filter((outcome) => outcome.endsWith("ifrån")),
 );
 
 /** Whether a distribution row holds losses. */
-export const isLoss = (outcome: DailyOutcome): boolean => LOSSES.has(outcome);
+export const isLoss = (outcome: TripOutcome): boolean => LOSSES.has(outcome);
 
 /**
  * The outcomes a daily trip of `distance` can have: wins up to the guesses its guess limit leaves
  * over the distance, and losses no farther away than the distance.
  */
 export function possibleOutcomes(distance: number): DailyOutcome[] {
-  const mostExtra = guessLimit(distance) - distance;
-  return DAILY_OUTCOMES.filter((outcome) => {
-    if (outcome === "Perfekt") return true;
-    if (outcome.startsWith("+")) return Number(outcome.slice(1)) <= mostExtra;
-    return Number.parseInt(outcome, 10) <= distance;
-  });
+  return DAILY_OUTCOMES.filter((outcome) => isPossible(outcome, distance, false));
+}
+
+function isPossible(outcome: TripOutcome, distance: number, unlimited: boolean): boolean {
+  if (outcome === "Perfekt") return true;
+  if (isLoss(outcome)) return Number.parseInt(outcome, 10) <= distance;
+  return unlimited || Number.parseInt(outcome, 10) <= guessLimit(distance) - distance;
 }
 
 /**
@@ -57,4 +72,15 @@ export function possibleRows(pool: DailyPool): DailyPool["rows"] {
   if (pool.distance === undefined) return pool.rows;
   const possible = new Set(possibleOutcomes(pool.distance));
   return pool.rows.filter((row) => possible.has(row.outcome) || row.results > 0);
+}
+
+/**
+ * A free-play trip pool's rows its trip can have, by its distance and whether its mode has a guess
+ * limit. As in a daily pool, a row holding results always stays.
+ */
+export function possibleTripRows(
+  pool: TripPool,
+  { distance, unlimited }: { distance: number; unlimited: boolean },
+): TripPool["rows"] {
+  return pool.rows.filter((row) => isPossible(row.outcome, distance, unlimited) || row.results > 0);
 }

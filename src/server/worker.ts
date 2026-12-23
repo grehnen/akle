@@ -1,11 +1,14 @@
 import type { Clock } from "../engine/clock";
+import type { D1Database } from "./d1";
 import { readDailyPool } from "./dailyPool";
+import { DAILY_BOARD } from "./dailyResult";
 import type { Env } from "./env";
 import type { GameData } from "./gameData";
 import { emptyAnswer, json } from "./http";
-import { calendarDay, expiryCutoff, markSeen, playerFromRequest } from "./player";
+import { calendarDay, expiryCutoff, markSeen, type Player, playerFromRequest } from "./player";
 import { ITINERARY_BOARD, readItineraryLink } from "./itineraryResult";
 import { type BoardTable, readLeaderboard } from "./leaderboard";
+import { readItineraryPool, readTripPool } from "./linkPools";
 import { clearNickname, saveNickname } from "./nickname";
 import { deletePlayer, deletePlayersLastSeenBefore, exportPlayer } from "./playerData";
 import type { RequestContext } from "./requestContext";
@@ -18,6 +21,10 @@ interface Route {
   path: RegExp;
   handle(context: RequestContext, params: string[]): Promise<Response>;
 }
+
+const LONGEST_TRIP_PAYLOAD = 64;
+/** At most 20 trips of up to 36 bits each, with the header and check: 124 characters. */
+const LONGEST_ITINERARY_PAYLOAD = 128;
 
 const ROUTES: Route[] = [
   {
@@ -37,9 +44,16 @@ const ROUTES: Route[] = [
     path: /^\/api\/results$/,
     handle: submitResults,
   },
-  boardRoute("trip", 64, readTripLink, TRIP_BOARD),
-  // At most 20 trips of up to 36 bits each, with the header and check: 124 characters.
-  boardRoute("itinerary", 128, readItineraryLink, ITINERARY_BOARD),
+  {
+    method: "GET",
+    path: /^\/api\/boards\/daily\/([1-9]\d{0,8})(\/all)?$/,
+    handle: async ({ db, player }, [tripNumber, all]) =>
+      json(await readLeaderboard(db, DAILY_BOARD, Number(tripNumber), player, { all: !!all })),
+  },
+  boardRoute("trip", LONGEST_TRIP_PAYLOAD, readTripLink, TRIP_BOARD),
+  boardRoute("itinerary", LONGEST_ITINERARY_PAYLOAD, readItineraryLink, ITINERARY_BOARD),
+  poolRoute("trip", LONGEST_TRIP_PAYLOAD, readTripLink, readTripPool),
+  poolRoute("itinerary", LONGEST_ITINERARY_PAYLOAD, readItineraryLink, readItineraryPool),
   {
     method: "GET",
     path: /^\/api\/player$/,
@@ -76,6 +90,26 @@ function boardRoute<Fields>(
       const link = readLink(payload!);
       if (!link) return emptyAnswer(404);
       return json(await readLeaderboard(db, board, link.poolKey, player, { all: !!all }));
+    },
+  };
+}
+
+/**
+ * `GET /api/pools/<kind>/<payload>`: how a link's results spread, read by its pool key; a 404 for a
+ * payload that isn't such a link.
+ */
+function poolRoute<Link>(
+  kind: string,
+  longestPayload: number,
+  readLink: (payload: string) => Link | undefined,
+  readPool: (db: D1Database, link: Link, player: Player | undefined) => Promise<unknown>,
+): Route {
+  return {
+    method: "GET",
+    path: new RegExp(`^/api/pools/${kind}/([\\w-]{1,${longestPayload}})$`),
+    handle: async ({ db, player }, [payload]) => {
+      const link = readLink(payload!);
+      return link ? json(await readPool(db, link, player)) : emptyAnswer(404);
     },
   };
 }

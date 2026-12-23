@@ -1,8 +1,7 @@
 import { type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { type Clock, systemClock } from "../engine/clock";
 import { type Game, newGame, reviewGame, type Trip } from "../engine/game";
-import { tripScore } from "../engine/score";
-import { stampThinkingTime, startTime, stopTimeAtWin, tripTime } from "../engine/tripTime";
+import { stampThinkingTime, startTime, stopTimeAtWin } from "../engine/tripTime";
 import { type DistanceRange, drawTrip, largestDistance, tripPairs } from "../freePlay/draw";
 import type { LinkedTrip, ModeSetting } from "../freePlay/linkPayload";
 import { freePlayRules, opensAtStarta } from "../freePlay/modeRules";
@@ -32,7 +31,7 @@ import { distanceRangeText, guessesSoFar, modeName } from "./messages";
 import { useNavigation } from "./navigation";
 import { ResumeLink } from "./ResumeLink";
 import type { TripChoiceTab } from "./TripChoice";
-import { TripLeaderboardPanel } from "./TripLeaderboardPanel";
+import { TripStatsPanel } from "./TripStatsPanel";
 import { TripSetup } from "./TripSetup";
 import { useGlobalStatsSession } from "./useGlobalStatsSession";
 import "./FreePlayScreen.css";
@@ -73,7 +72,7 @@ type FreePlayScreenProps = {
   /** What a trip's time is read from; the system clock by default. */
   clock?: Clock;
   /**
-   * Shows the trip link's Topplista, reached through this `fetch`, with results sent by
+   * Shows the trip link's Global statistik, reached through this `fetch`, with results sent by
    * `sender`; absent while the launch switch is off.
    */
   globalStats?: GlobalStats;
@@ -232,23 +231,19 @@ export function FreePlayScreen({
     );
   }
   const label = <p className="trip-number">Fri resa · {modeName(played.trip.mode)}</p>;
-  // Only a finished trip has a Topplista, read again on each render as sends are answered.
+  // Only a finished trip has Global statistik, read again on each render as sends are answered.
   const sendState = finished ? tripSendState(storage, ordinal, played.trip) : undefined;
-  const leaderboardTab = session &&
+  const globalStatsTab = session &&
     finished &&
     review && {
-      id: "leaderboard",
-      name: "Topplista",
+      id: "global",
+      name: "Global statistik",
       leading: true,
       content: (
-        <TripLeaderboardPanel
+        <TripStatsPanel
           linkPayload={tripLinkPayload(ordinal, played.trip)}
-          keepsTime={played.game.rules.keepsTime}
-          device={{
-            won: review.status === "won",
-            score: tripScore(review) ?? 0,
-            time: tripTime(played.game) ?? null,
-          }}
+          game={played.game}
+          review={review}
           status={sendState && sendStatus(sendState)}
           session={session}
         />
@@ -297,7 +292,7 @@ export function FreePlayScreen({
         setPlayed({ ...played, game: stamped });
       }}
       sessionStorage={sessionStorage}
-      extraResultTab={leaderboardTab || undefined}
+      extraResultTab={globalStatsTab || undefined}
       resultActions={
         <>
           <button

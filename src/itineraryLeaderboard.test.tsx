@@ -194,19 +194,19 @@ const boardRows = (panel: HTMLElement) =>
     text: row.textContent,
   }));
 
-describe("Topplista on an itinerary's summary", () => {
-  test("finish → Topplista / Sammanfattning → Gå med → the board with the player's own row", async () => {
+describe("Global statistik on an itinerary's summary", () => {
+  test("finish → Global statistik / Sammanfattning → Gå med → the board with the player's own row", async () => {
     const server = api();
     await seedBoard(server, [0, 2]);
     const storage = memoryStorage();
     const container = await mountItinerary({ storage, fetch: serverFetch(server) });
 
     await playThrough(container);
-    expect(tabNames(container)).toEqual(["Topplista", "Sammanfattning"]);
+    expect(tabNames(container)).toEqual(["Global statistik", "Sammanfattning"]);
     expect(boardPanel(container)?.textContent).toContain("Jämför dig med alla");
     await click(buttonNamed(container, "Sammanfattning"));
     expect(container.textContent).toContain("Totalt");
-    await click(buttonNamed(container, "Topplista"));
+    await click(buttonNamed(container, "Global statistik"));
     await click(buttonNamed(container, "Gå med"));
 
     const panel = boardPanel(container)!;
@@ -221,8 +221,8 @@ describe("Topplista on an itinerary's summary", () => {
   });
 });
 
-describe("Topplista inside an itinerary", () => {
-  test("a trip's own result has no Topplista: only the itinerary as a whole is ranked", async () => {
+describe("Global statistik inside an itinerary", () => {
+  test("a trip's own result has no Global statistik: only the itinerary as a whole is ranked", async () => {
     const server = api();
     const storage = memoryStorage();
     storage.setItem(PLAYER_KEY, JSON.stringify(PLAYER_ID));
@@ -236,7 +236,26 @@ describe("Topplista inside an itinerary", () => {
     });
 
     expect(firstTripTabs).toEqual(["Min rutt", "Kortaste rutt"]);
-    expect(tabNames(container)).toEqual(["Topplista", "Sammanfattning"]);
+    expect(tabNames(container)).toEqual(["Global statistik", "Sammanfattning"]);
+  });
+
+  test("Fördelning shows how many trips the players won, with Du", async () => {
+    const server = api();
+    await seedBoard(server, [0, 2]);
+    const storage = memoryStorage();
+    storage.setItem(PLAYER_KEY, JSON.stringify(PLAYER_ID));
+    const container = await mountItinerary({ storage, fetch: serverFetch(server) });
+    await playThrough(container);
+
+    await click(buttonNamed(container, "Fördelning"));
+
+    const chart = container.querySelector('[aria-label="Alla spelares fördelning"]')!;
+    expect([...chart.querySelectorAll("li .visually-hidden")].map((li) => li.textContent)).toEqual([
+      "2 av 2 resor vunna: 3 spelare, 100 %, Du",
+      "1 av 2 resor vunna: 0 spelare, 0 %",
+      "0 av 2 resor vunna: 0 spelare, 0 %",
+    ]);
+    expect(boardPanel(container)).toBeNull();
   });
 
   test("a joined player's finish is sent at once and ranked", async () => {
@@ -247,7 +266,7 @@ describe("Topplista inside an itinerary", () => {
     const container = await mountItinerary({ storage, fetch: serverFetch(server) });
 
     await playThrough(container);
-    await click(buttonNamed(container, "Topplista"));
+    await click(buttonNamed(container, "Global statistik"));
 
     const panel = boardPanel(container)!;
     expect(boardRows(panel)).toMatchObject([
@@ -304,7 +323,7 @@ describe("a long itinerary", () => {
       link,
     });
 
-    await click(buttonNamed(container, "Topplista"));
+    await click(buttonNamed(container, "Global statistik"));
 
     const panel = boardPanel(container)!;
     expect(boardRows(panel)).toMatchObject([{ rank: "1", you: true }]);

@@ -26,7 +26,7 @@ type FreePlayViewProps = {
   sessionStorage?: KeyValueStorage;
   /** What a trip's time is read from; the system clock by default. */
   clock?: Clock;
-  /** Shows a finished trip's Topplista; absent while the launch switch is off. */
+  /** Shows a finished trip's Global statistik; absent while the launch switch is off. */
   globalStats?: GlobalStats;
 };
 

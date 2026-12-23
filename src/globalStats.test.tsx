@@ -411,6 +411,81 @@ describe("the ‹ Resa #n › stepper", () => {
     expect(panel.textContent).not.toContain("topp X % visas");
   });
 
+  /** The board's rows as read: rank, whether it's the player's, and the outcome. */
+  const boardRows = (panel: HTMLElement) =>
+    [...panel.querySelectorAll<HTMLElement>(".leaderboard-row")].map((row) => [
+      row.querySelector(".leaderboard-rank")?.textContent,
+      row.getAttribute("aria-current") === "true",
+      row.querySelector(".leaderboard-outcome")?.textContent,
+    ]);
+
+  test("opens on Fördelning, and Topplista stays chosen while stepping", async () => {
+    const server = api();
+    await seedPool(server, [[1], [0]]);
+    server.passTime(1000);
+    await server.submit(otherPlayer(0)[0], PLAYER_ID);
+    await seedPool(server, [[2]], yesterday);
+    const storage = memoryStorage();
+    storage.setItem(
+      "akle:history",
+      JSON.stringify({
+        [tripNumber]: {
+          won: true,
+          extra: 0,
+          perfect: true,
+          hintsUsed: 0,
+          emojiLine: "✅✅✅✅",
+          sent: { answer: "accepted" },
+        },
+      }),
+    );
+    const container = await openTab(server, storage);
+    const panel = globalPanel(container) as HTMLElement;
+    expect(buttonNamed(panel, "Fördelning").getAttribute("aria-pressed")).toBe("true");
+    expect(panel.querySelector(".pool-chart")).not.toBeNull();
+
+    await click(buttonNamed(panel, "Topplista"));
+    expect(boardRows(panel)).toEqual([
+      ["1", false, "Perfekt"],
+      ["2", true, "Perfekt"],
+      ["3", false, "+1"],
+    ]);
+
+    await click(stepButton(container, "Föregående resa"));
+    expect(boardRows(panel)).toEqual([["1", false, "+2"]]);
+    expect(panel.textContent).toContain("Du spelade inte den här resan");
+  });
+
+  test("a result from before leaving and rejoining says it counts only in Fördelning", async () => {
+    const server = api();
+    await server.submit(otherPlayer(0, 0, 0, yesterday)[0], PLAYER_ID);
+    // Leaving deletes the row but keeps the count and the device's sent marker.
+    await server.send("DELETE", "/api/player", { headers: { [PLAYER_ID_HEADER]: PLAYER_ID } });
+    const storage = memoryStorage();
+    storage.setItem(
+      "akle:history",
+      JSON.stringify({
+        [yesterday]: {
+          won: true,
+          extra: 0,
+          perfect: true,
+          hintsUsed: 0,
+          emojiLine: "✅✅✅✅",
+          sent: { answer: "accepted" },
+        },
+      }),
+    );
+    const container = await openTab(server, storage);
+    const panel = globalPanel(container) as HTMLElement;
+    await click(stepButton(container, "Föregående resa"));
+    expect(figures(panel)).toEqual({ Spelare: "1", "Vinst %": "100" });
+
+    await click(buttonNamed(panel, "Topplista"));
+
+    expect(boardRows(panel)).toEqual([]);
+    expect(panel.textContent).toContain("Ditt resultat räknas bara i fördelningen");
+  });
+
   test("stepping forward stops at today", async () => {
     const container = await openTab(api());
     const next = stepButton(container, "Nästa resa");
