@@ -4,8 +4,8 @@ export type MergeAnswer = "merge" | "keep-apart" | "cancel";
 
 /**
  * Asked when the device's statistics are from another account than the one signing in. Merging
- * moves the daily trips' history; what the other account already has on the leaderboards stays
- * there, under its name.
+ * moves the daily trips' history and the results not yet sent; what the other account already has
+ * on the leaderboards stays there, under its name.
  */
 export function MergeQuestion({
   username,
@@ -15,23 +15,37 @@ export function MergeQuestion({
   onAnswer,
 }: {
   username: string;
-  previousUsername: string;
+  /** Null for an account that is deleted. */
+  previousUsername: string | null;
   busy: boolean;
   error: string | undefined;
   onAnswer: (answer: MergeAnswer) => void;
 }) {
   const next = <strong>{username}</strong>;
-  const previous = <strong>{previousUsername}</strong>;
+  const previous = previousUsername !== null && <strong>{previousUsername}</strong>;
   const answer = (choice: MergeAnswer) => () => !busy && onAnswer(choice);
   return (
     <div className="account-form">
       <p>
-        Den här enheten har statistik från {previous}. Vill du lägga ihop den med {next}?
+        Den här enheten har statistik från {previous || "ett konto som är raderat"}. Vill du lägga
+        ihop den med {next}?
       </p>
       <Choice name="Slå ihop" primary busy={busy} onChoose={answer("merge")}>
         Dagliga resor du har spelat klart på enheten läggs till i statistiken för {next}, och bästa
-        resultatet gäller. Resultat som redan räknats för {previous} ligger kvar på topplistorna
-        under det namnet. Det går inte att ångra.
+        resultatet gäller.{" "}
+        {previous ? (
+          <>
+            Resultat som inte har skickats än, även från fria resor och resplaner, räknas för {next}
+            . Resultat som redan räknats för {previous} ligger kvar på topplistorna under det
+            namnet.
+          </>
+        ) : (
+          <>
+            Resultat från fria resor och resplaner på enheten räknas också för {next}, om de inte
+            hör till ett annat konto.
+          </>
+        )}{" "}
+        Det går inte att ångra.
       </Choice>
       <Choice name="Håll isär" busy={busy} onChoose={answer("keep-apart")}>
         Enheten visar statistiken för {next} så länge du är inloggad. Enhetens egen statistik sparas

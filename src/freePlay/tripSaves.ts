@@ -6,13 +6,14 @@ import type { PinnedVersion } from "./currentVersion";
 import type { DistanceRange } from "./draw";
 import type { LinkedTrip } from "./linkPayload";
 import {
-  changeEverySendState,
   forgetCountedSends,
   keptSendState,
   markPlayed,
   putSave,
   readSaves,
+  rewriteSaves,
   type SavedGameKind,
+  type SaveList,
   saveSendState,
   updateSave,
   updateSaveSendState,
@@ -238,8 +239,10 @@ function readTripSave(stored: unknown): StoredTripSave | undefined {
 export const forgetCountedTripSends = (storage: KeyValueStorage) =>
   forgetCountedSends(storage, TRIP_SAVES);
 
-/** Replaces every trip save's send state with `change` of it, told which save it is. */
-export const changeEveryTripSendState = (
-  storage: KeyValueStorage,
-  change: (state: SendState, save: StoredTripSave) => SendState,
-) => changeEverySendState(storage, TRIP_SAVES, change);
+/** The trip saves as a whole, for changing who the device is. */
+export const tripSaveList: SaveList<StoredTripSave> = {
+  rewrite: (storage, change) => rewriteSaves(storage, TRIP_SAVES, change),
+  isSameLink: (one, other) => isSaveOf(one, other.versionOrdinal, other.trip),
+  /** Also one from before saves said whether they were finished, as it may turn out to be. */
+  isFinished: (save: StoredTripSave) => save.finished !== false,
+};
