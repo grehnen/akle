@@ -12,6 +12,7 @@ import { loadPinnedVersion } from "./freePlay/currentVersion";
 import { FREE_PLAY_PATH } from "./freePlay/tripLink";
 import { flagFinishedTripSaves } from "./freePlay/tripSaves";
 import { type LoadMapLibre, loadMapLibre, MapLibreLoaderContext } from "./map/mapLibreLoader";
+import { INVITE_PARAMETER } from "./accounts/pendingInvite";
 import { AccountIcon } from "./ui/AccountIcon";
 import { AppLink } from "./ui/AppLink";
 import { NavigationContext } from "./ui/navigation";
@@ -82,6 +83,11 @@ const PAGE_TITLES: Record<Page, string> = {
   privacy: "Åkle – Integritetspolicy",
   account: "Åkle – Konto",
 };
+
+function accountLinkLabel(friendRequests: number): string {
+  if (friendRequests === 0) return "Konto";
+  return `Konto, ${friendRequests} ${friendRequests === 1 ? "vänförfrågan" : "vänförfrågningar"}`;
+}
 
 /** The page at a path, however the server or the dev server spells it; today's trip otherwise. */
 function pageAt(path: string): Page {
@@ -185,6 +191,8 @@ export function App({
   // Whether this visit came by a link within the app, rather than loading the page or Back.
   const [arrivedInApp, setArrivedInApp] = useState(false);
   const page = pageAt(path);
+  const friendRequests = accountSync.signedOut() ? 0 : accountSync.friendRequests();
+  const accountLabel = accountLinkLabel(friendRequests);
   // Without today's trip (still loading, or no trip today) there is no streak to keep alive.
   const today = daily?.kind === "trip" ? daily.trip.number : Number.POSITIVE_INFINITY;
   const distances: TripDistances = useMemo(
@@ -239,6 +247,12 @@ export function App({
     }
   }, []);
 
+  // The page has the token by now, and the link must work once only: not on a reload or Back.
+  const forgetInviteLink = useCallback(() => {
+    window.history.replaceState(window.history.state, "", ACCOUNT_PATH);
+    setSearch("");
+  }, []);
+
   function pageContent() {
     switch (page) {
       case "privacy":
@@ -261,6 +275,8 @@ export function App({
             session={accountSession}
             clock={clock}
             saveFile={saveFile}
+            inviteToken={new URLSearchParams(search).get(INVITE_PARAMETER) ?? undefined}
+            onInviteTaken={forgetInviteLink}
           />
         );
       case "free-play":
@@ -368,11 +384,11 @@ export function App({
                   <AppLink
                     href={ACCOUNT_PATH}
                     className="header-button account-open"
-                    aria-label="Konto"
-                    title="Konto"
+                    aria-label={accountLabel}
+                    title={accountLabel}
                     aria-current={page === "account" ? "page" : undefined}
                   >
-                    <AccountIcon />
+                    <AccountIcon dot={friendRequests > 0} />
                   </AppLink>
                 )}
               </header>
