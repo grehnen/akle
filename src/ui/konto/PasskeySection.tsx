@@ -7,10 +7,9 @@ import type { Clock } from "../../engine/clock";
 import { Modal } from "../Modal";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ConfirmLogin } from "./ConfirmLogin";
+import { dateAndTime } from "./dateAndTime";
 import { useFocusNext, useReturnFocus } from "./focus";
 import { passkeyAddError } from "./messages";
-
-const dateAndTime = new Intl.DateTimeFormat("sv-SE", { dateStyle: "long", timeStyle: "short" });
 
 /**
  * The account's passkeys, to add to or remove from. In a browser without support it only lists

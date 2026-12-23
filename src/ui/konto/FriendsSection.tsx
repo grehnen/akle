@@ -19,13 +19,12 @@ import {
 import { NICKNAME_MAX_CODE_UNITS } from "../../engine/nickname";
 import type { ApiReply } from "../../globalStats/apiClient";
 import { CopyLinkButton } from "../CopyLinkButton";
-import { ACCOUNT_PATH } from "../SignedOutNote";
+import { ACCOUNT_PATH } from "../paths";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Field, useFieldError } from "./Field";
+import { dateAndTime } from "./dateAndTime";
 import { useFocusNext } from "./focus";
 import { checkUsername, friendRequestError, friendshipError } from "./messages";
-
-const dateAndTime = new Intl.DateTimeFormat("sv-SE", { dateStyle: "long", timeStyle: "short" });
 
 /** The link to send, to this deployment: another one knows nothing of the invite. */
 const inviteUrl = (token: string): string =>

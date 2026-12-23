@@ -1,6 +1,6 @@
 import { type KeyValueStorage, readJson, writeJson } from "../progress/storage";
 import { AppLink } from "./AppLink";
-import { ACCOUNT_PATH } from "./SignedOutNote";
+import { ACCOUNT_PATH } from "./paths";
 import { ViewSwitch } from "./ViewSwitch";
 import "./BoardScope.css";
 
