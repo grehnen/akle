@@ -32,15 +32,28 @@ import {
 /** This tab's way to the device and the server; a view's `GlobalStats` with the storage. */
 export type AccountDevice = GlobalStats & { storage: KeyValueStorage };
 
+/** What there is to ask about before signing in. */
+export type MergeQuestion = {
+  /** The account the device last had; a deleted one has no username any more, so it is null. */
+  previousUsername: string | null;
+};
+
+/** The player's answer, with the question it was given to, for `completeSignIn` to check. */
+export type MergeAnswer = { how: "merge" | "keep-apart"; question: MergeQuestion | undefined };
+
+export const isSameQuestion = (
+  one: MergeQuestion | undefined,
+  other: MergeQuestion | undefined,
+): boolean => one?.previousUsername === other?.previousUsername;
+
 /**
  * Whether signing in to `account` must first ask _Slå ihop_, _Håll isär_ or _Avbryt_: only when the
- * device last had another account, and has finished games to mix up. A deleted account has no
- * username any more, so it is null.
+ * device last had another account, and has finished games to mix up.
  */
 export function mergeQuestion(
   storage: KeyValueStorage,
   account: AccountName,
-): { previousUsername: string | null } | undefined {
+): MergeQuestion | undefined {
   const previous = readSignedInAccount(storage) ?? readLastAccount(storage);
   if (!previous || (!isDeleted(previous) && previous.id === account.id)) return undefined;
   const hasFinishedGames =
@@ -55,17 +68,27 @@ export function mergeQuestion(
  * Signs the device in, once the browser has the account's session: after a login or a sign-up, and
  * after `mergeQuestion` is answered. `merge` brings the device's player and history into the
  * account, `keep-apart` (_Håll isär_) sets them aside until sign-out. Settles once a first sync has
- * been tried; what that didn't manage, the next one does. False when the browser had no room to
- * keep it, and then nothing has changed on the device: offer to try again, or `cancelSignIn`.
+ * been tried; what that didn't manage, the next one does.
+ *
+ * All but `signed-in` leave the device as it was. `ask-again`: another tab has ended the login or
+ * changed the device since `mergeQuestion`, so the answer may be about someone else's
+ * statistics; start over from `checkSession`. `unreachable`: the server couldn't say whether the
+ * login still holds, and merging can't be undone. `no-room`: the browser couldn't keep the account.
+ * After either, offer to try again, or `cancelSignIn`.
  */
 export async function completeSignIn(
   device: AccountDevice,
   { id, username }: AccountName,
-  how: "merge" | "keep-apart" = "merge",
-): Promise<boolean> {
-  const { storage, sender, accountSync } = device;
-  const signedIn = await changeIdentity(device, async () =>
-    allOrNothing(storage, (kept) => {
+  { how, question }: MergeAnswer = { how: "merge", question: undefined },
+): Promise<"signed-in" | "ask-again" | "unreachable" | "no-room"> {
+  const { storage, fetch, sender, accountSync } = device;
+  const outcome = await changeIdentity(device, async () => {
+    const session = await loadAccount(fetch, id);
+    const questionNow = mergeQuestion(storage, { id, username });
+    if (session.kind === "signed-out" || !isSameQuestion(questionNow, question)) return "ask-again";
+    // With nothing asked, a player who lost the connection just after the login is still let in.
+    if (session.kind !== "ok" && question) return "unreachable";
+    const signedIn = allOrNothing(storage, (kept) => {
       const ended = readSignedInAccount(kept);
       if (how === "keep-apart") parkDevice(kept);
       // What has counted for the account that was here stays there, and only that.
@@ -80,11 +103,12 @@ export async function completeSignIn(
         historyRevision: null,
         signInId: crypto.randomUUID(),
       });
-    }),
-  );
-  if (!signedIn) return false;
+    });
+    return signedIn ? "signed-in" : "no-room";
+  });
+  if (outcome !== "signed-in") return outcome;
   if ((await accountSync.sync("sign-in")) !== "signed-out") void sender.sweep("join");
-  return true;
+  return outcome;
 }
 
 /** _Avbryt_ on the merge question: ends the new session. False when the server wasn't reached. */

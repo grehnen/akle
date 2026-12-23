@@ -100,7 +100,7 @@ describe("signing in", () => {
       throw new TypeError("Failed to fetch");
     };
 
-    expect(await completeSignIn(device, ada)).toBe(true);
+    expect(await completeSignIn(device, ada)).toBe("signed-in");
     expect(read(device.storage, "akle:player")).toBe(PLAYER_ID);
     expect(readCaller(device.storage)).toBe(`account:${ada.id}`);
 
@@ -137,7 +137,7 @@ describe("signing in", () => {
       setItem(key, value);
     };
 
-    expect(await completeSignIn(device, ada, "keep-apart")).toBe(false);
+    expect(await completeSignIn(device, ada)).toBe("no-room");
 
     expect(device.everything()).toEqual(before);
   });
@@ -199,6 +199,88 @@ describe("the merge question", () => {
 
     expect(tab.everything()).toEqual(before);
     expect(await checkSession(tab)).toEqual({ kind: "signed-out" });
+  });
+});
+
+describe("an answer to a merge question that no longer holds", () => {
+  /** The device last had Ada's account, and a tab asks about her statistics for Bo. */
+  async function askedForBo() {
+    const server = api();
+    const device = browser(server, { history: { 41: PERFEKT } });
+    await signIn(server, device, "Ada");
+    await signOut(device);
+    const bo = await logIn(server, device, "Bo");
+    const question = mergeQuestion(device.storage, bo)!;
+    expect(question).toMatchObject({ previousUsername: "Ada" });
+    return { server, device, bo, question };
+  }
+  const historyOf = (server: Server, { id }: { id: string }) =>
+    server.sqlite.query("SELECT trip_number FROM history_entries WHERE account_id = ?").all(id);
+
+  test.each(["merge", "keep-apart"] as const)(
+    "%s: another account has signed in, in another tab",
+    async (how) => {
+      const { server, device, bo, question } = await askedForBo();
+      await cancelSignIn(device, bo);
+      await signIn(server, device, "Cia", "keep-apart");
+      keep(device.storage, "akle:history", { 45: PERFEKT });
+      await device.accountSync.sync("finish");
+      const before = device.everything();
+
+      expect(await completeSignIn(device, bo, { how, question })).toBe("ask-again");
+
+      expect(device.everything()).toEqual(before);
+      // With Bo's session back the question is another one, and Cia's game isn't in it.
+      await logIn(server, device, "Bo");
+      expect(await completeSignIn(device, bo, { how, question })).toBe("ask-again");
+      expect(device.everything()).toEqual(before);
+      expect(historyOf(server, bo)).toEqual([]);
+      expect(mergeQuestion(device.storage, bo)).toMatchObject({ previousUsername: "Cia" });
+    },
+  );
+
+  test("the login was only cancelled in another tab", async () => {
+    const { device, bo, question } = await askedForBo();
+    finishTrip(device.storage);
+    await cancelSignIn(device, bo);
+    const before = device.everything();
+
+    expect(await completeSignIn(device, bo, { how: "merge", question })).toBe("ask-again");
+
+    expect(device.everything()).toEqual(before);
+  });
+
+  test("another tab has signed the same account in already", async () => {
+    const { server, device, bo, question } = await askedForBo();
+    await signIn(server, device, "Bo", "keep-apart");
+    const before = device.everything();
+
+    expect(await completeSignIn(device, bo, { how: "merge", question })).toBe("ask-again");
+
+    expect(device.everything()).toEqual(before);
+  });
+
+  test("without the server nothing is merged, as nothing says that the login still holds", async () => {
+    const { device, bo, question } = await askedForBo();
+    const before = device.everything();
+    device.recorder.intercept = () => {
+      throw new TypeError("Failed to fetch");
+    };
+
+    expect(await completeSignIn(device, bo, { how: "merge", question })).toBe("unreachable");
+
+    expect(device.everything()).toEqual(before);
+  });
+
+  test("a device that got something to ask about while the login was checked asks", async () => {
+    const server = api();
+    const device = browser(server);
+    const bo = await logIn(server, device, "Bo");
+    expect(mergeQuestion(device.storage, bo)).toBeUndefined();
+    keep(device.storage, "akle:last-account", { id: "ada", username: "Ada" });
+    keep(device.storage, "akle:history", { 41: PERFEKT });
+
+    expect(await completeSignIn(device, bo)).toBe("ask-again");
   });
 });
 
@@ -632,8 +714,11 @@ describe("Håll isär", () => {
     const adaSyncs = otherTab.accountSync.sync("load");
     const bo = await logIn(server, device, "Bo");
 
-    await completeSignIn(device, bo, "keep-apart");
+    const question = mergeQuestion(device.storage, bo);
+    const signedIn = completeSignIn(device, bo, { how: "keep-apart", question });
     await adaSyncs;
+    // What Ada's sync brought in may have changed the question; it hasn't here.
+    expect(await signedIn).toBe("signed-in");
     await otherTab.accountSync.sync("online");
     await settle();
 
@@ -657,7 +742,8 @@ describe("Håll isär", () => {
       setItem(key, value);
     };
 
-    expect(await completeSignIn(device, bo, "keep-apart")).toBe(false);
+    const question = mergeQuestion(device.storage, bo);
+    expect(await completeSignIn(device, bo, { how: "keep-apart", question })).toBe("no-room");
 
     expect(device.everything()).toEqual(before);
   });
