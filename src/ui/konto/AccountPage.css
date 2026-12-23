@@ -209,3 +209,11 @@
   border-radius: 8px;
   background: var(--surface);
 }
+
+.account-copy-fallback {
+  align-self: stretch;
+}
+
+.account-copy-fallback:empty {
+  display: none;
+}

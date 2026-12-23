@@ -63,6 +63,8 @@ export function FriendsSection({
   const focusHeading = useFocusNext(heading);
   const linkHeading = useRef<HTMLHeadingElement>(null);
   const focusLinkHeading = useFocusNext(linkHeading);
+  /** Below the link's buttons, where the link to copy by hand has room. */
+  const [copyFallback, setCopyFallback] = useState<HTMLElement | null>(null);
   /** Counts the loads, as only the latest one's answer is right. */
   const loads = useRef(0);
 
@@ -192,7 +194,7 @@ export function FriendsSection({
                 >
                   Bli vänner
                 </button>
-                {ask("decline", player, "Avböj", `Avböj förfrågan från ${player.username}`)}
+                {ask("decline", player, "Neka", `Neka förfrågan från ${player.username}`)}
               </>
             )}
           </PlayerList>
@@ -233,7 +235,7 @@ export function FriendsSection({
               {dateAndTime.format(invite.expiresAt)}. Alla som har den kan bli din vän.
             </p>
             <div className="account-actions">
-              <CopyLinkButton url={inviteUrl(invite.token)} />
+              <CopyLinkButton url={inviteUrl(invite.token)} fallbackTarget={copyFallback} />
               <button
                 type="button"
                 className="account-secondary"
@@ -245,6 +247,7 @@ export function FriendsSection({
                 Stäng länken
               </button>
             </div>
+            <div ref={setCopyFallback} className="account-copy-fallback" />
           </>
         ) : (
           <>
@@ -313,17 +316,17 @@ export function FriendsSection({
 
 const QUESTIONS: Record<Question["kind"], (username: string) => string> = {
   remove: (username) => `Ta bort ${username} som vän?`,
-  decline: (username) => `Avböj förfrågan från ${username}?`,
+  decline: (username) => `Neka förfrågan från ${username}?`,
   "take-back": (username) => `Ta tillbaka förfrågan till ${username}?`,
 };
 const CONFIRM: Record<Question["kind"], string> = {
   remove: "Ta bort vän",
-  decline: "Avböj",
+  decline: "Neka",
   "take-back": "Ta tillbaka",
 };
 const DONE: Record<Question["kind"], (username: string) => string> = {
   remove: (username) => `${username} är inte längre din vän.`,
-  decline: (username) => `Förfrågan från ${username} är avböjd.`,
+  decline: (username) => `Förfrågan från ${username} är nekad.`,
   "take-back": (username) => `Förfrågan till ${username} är tillbakatagen.`,
 };
 
@@ -337,7 +340,7 @@ function Consequences({ question, linkIsOpen }: { question: Question; linkIsOpen
       <p>
         {question.kind === "remove"
           ? `Ni syns inte längre under Vänner på varandras topplistor. ${username} får inget meddelande.`
-          : `${username} får inte veta att du har avböjt, och kan inte fråga dig igen. Du kan själv skicka en förfrågan senare.`}
+          : `${username} får inte veta att du har sagt nej, och kan inte fråga dig igen. Du kan själv skicka en förfrågan senare.`}
       </p>
       {linkIsOpen && (
         <p>Din vänlänk stängs, så att den inte kan användas för att bli din vän ändå.</p>
