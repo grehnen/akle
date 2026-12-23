@@ -1,10 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AppLink } from "./AppLink";
-import { ACCOUNT_PATH } from "./SignedOutNote";
+import { ACCOUNT_PATH } from "./paths";
 import { YourData, type YourDataDevice } from "./YourData";
 import "./PrivacyNotice.css";
-
-export const PRIVACY_PATH = "/integritet";
 
 /** When the notice's wording last changed: bump both with every change to the text. */
 export const LAST_CHANGED = { date: "2026-12-23", text: "23 december 2026" };

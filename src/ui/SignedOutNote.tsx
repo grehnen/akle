@@ -1,7 +1,5 @@
 import { AppLink } from "./AppLink";
-
-/** Where the account is: the page at `/konto`. */
-export const ACCOUNT_PATH = "/konto";
+import { ACCOUNT_PATH } from "./paths";
 
 /** Shown instead of a pool or board once the server says this device is no longer signed in. */
 export function SignedOutNote({ className }: { className: string }) {

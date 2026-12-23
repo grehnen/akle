@@ -9,7 +9,7 @@ import type { KeyValueStorage } from "../progress/storage";
 import { AppLink } from "./AppLink";
 import { Modal } from "./Modal";
 import type { SaveFile } from "./saveFile";
-import { ACCOUNT_PATH } from "./SignedOutNote";
+import { ACCOUNT_PATH } from "./paths";
 import { useCopyToast } from "./useCopyToast";
 import "./YourData.css";
 
