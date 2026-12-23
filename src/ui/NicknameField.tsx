@@ -10,7 +10,7 @@ import { randomNickname } from "../engine/randomNickname";
 import type { ApiReply } from "../globalStats/apiClient";
 import { AppLink } from "./AppLink";
 import { boardName } from "./boardName";
-import { ACCOUNT_PATH } from "./SignedOutNote";
+import { ACCOUNT_PATH } from "./paths";
 
 /** What the line and its form do with a Smeknamn. */
 type NicknameActions = {

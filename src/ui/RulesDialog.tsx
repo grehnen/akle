@@ -8,7 +8,7 @@ import {
 } from "./messages";
 import { AppLink } from "./AppLink";
 import { Modal } from "./Modal";
-import { PRIVACY_PATH } from "./PrivacyNotice";
+import { PRIVACY_PATH } from "./paths";
 import { ScoreExplanation } from "./ScoreExplanation";
 import "./RulesDialog.css";
 
