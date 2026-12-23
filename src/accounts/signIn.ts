@@ -1,8 +1,14 @@
 import type { AccountName, AccountResponse } from "../api/accountContract";
-import { finishedItinerarySaves, forgetCountedItinerarySends } from "../freePlay/itinerarySaves";
-import { finishedTripSaves, forgetCountedTripSends } from "../freePlay/tripSaves";
+import {
+  finishedItinerarySaves,
+  forgetCountedItinerarySends,
+  itinerarySaveList,
+} from "../freePlay/itinerarySaves";
+import { type SaveList, withSendState } from "../freePlay/savedGames";
+import { finishedTripSaves, forgetCountedTripSends, tripSaveList } from "../freePlay/tripSaves";
 import type { GlobalStats } from "../globalStats/globalStats";
-import { isDailyResultKey } from "../globalStats/dailyResults";
+import { type SendState, sendStateOf, sendStatus, settled } from "../globalStats/sentMarker";
+import { allOrNothing } from "../progress/allOrNothing";
 import { readHistory, writeHistory } from "../progress/history";
 import type { KeyValueStorage } from "../progress/storage";
 import { endSession, eraseAccount, loadAccount } from "./accountClient";
@@ -10,6 +16,7 @@ import { unsyncedTrips } from "./accountSync";
 import { isAnythingParked, parkDevice, unparkDevice } from "./parkedDevice";
 import {
   forgetSignedInAccount,
+  isDeleted,
   keepLastAccount,
   keepSignedInAccount,
   readLastAccount,
@@ -27,19 +34,21 @@ export type AccountDevice = GlobalStats & { storage: KeyValueStorage };
 
 /**
  * Whether signing in to `account` must first ask _Slå ihop_, _Håll isär_ or _Avbryt_: only when the
- * device last had another account, and has finished games to mix up.
+ * device last had another account, and has finished games to mix up. A deleted account has no
+ * username any more, so it is null.
  */
 export function mergeQuestion(
   storage: KeyValueStorage,
   account: AccountName,
-): { previousUsername: string } | undefined {
+): { previousUsername: string | null } | undefined {
   const previous = readSignedInAccount(storage) ?? readLastAccount(storage);
-  if (!previous || previous.id === account.id) return undefined;
+  if (!previous || (!isDeleted(previous) && previous.id === account.id)) return undefined;
   const hasFinishedGames =
     Object.keys(readHistory(storage)).length > 0 ||
     finishedTripSaves(storage).length > 0 ||
     finishedItinerarySaves(storage).length > 0;
-  return hasFinishedGames ? { previousUsername: previous.username } : undefined;
+  if (!hasFinishedGames) return undefined;
+  return { previousUsername: isDeleted(previous) ? null : previous.username };
 }
 
 /**
@@ -55,17 +64,19 @@ export async function completeSignIn(
   how: "merge" | "keep-apart" = "merge",
 ): Promise<boolean> {
   const { storage, sender, accountSync } = device;
-  const signedIn = await changeIdentity(device, async () => {
-    if (how === "keep-apart" && !parkDevice(storage)) return false;
-    if (!keepSignedInAccount(storage, { id, username, historyRevision: null })) {
-      if (how === "keep-apart") unparkDevice(storage);
-      return false;
-    }
-    // The player ID, if there is one, is merged by the sync, however often it takes.
-    keepLastAccount(storage, undefined);
-    forgetSyncMarks(storage);
-    return true;
-  });
+  const signedIn = await changeIdentity(device, async () =>
+    allOrNothing(storage, (kept) => {
+      const ended = readSignedInAccount(kept);
+      if (how === "keep-apart") parkDevice(kept);
+      // What has counted for the account that was here stays there, and only that.
+      else if (ended && ended.id !== id)
+        settleSaves(kept, (save) => sendStatus(save) === "counted");
+      // The player ID, if there is one, is merged by the sync, however often it takes.
+      keepLastAccount(kept, undefined);
+      forgetSyncMarks(kept);
+      keepSignedInAccount(kept, { id, username, historyRevision: null });
+    }),
+  );
   if (!signedIn) return false;
   if ((await accountSync.sync("sign-in")) !== "signed-out") void sender.sweep("join");
   return true;
@@ -99,20 +110,24 @@ export async function checkSession({ fetch, storage }: AccountDevice): Promise<S
 }
 
 /**
- * Signs out. The history stays, unless the device's own was set aside: then that comes back, once
- * all that was finished as the account has reached the server. `failed` leaves the device signed in.
+ * Signs out, once all that was finished as the account has reached the server: the results can't
+ * be sent as anyone else. The history stays, unless the device's own was set aside: then that comes
+ * back. `failed` leaves the device signed in, and so does `session-over`: the server has ended the
+ * session with results still unsent, which only signing in again saves (`losesResults`).
  */
-export async function signOut(device: AccountDevice): Promise<"signed-out" | "failed"> {
+export async function signOut(
+  device: AccountDevice,
+): Promise<"signed-out" | "session-over" | "failed"> {
   const { storage, fetch, sender, accountSync } = device;
   return accountSync.whileChangingIdentity(async (syncNow) => {
-    if (isAnythingParked(storage)) {
-      const synced = await syncNow();
-      if (synced !== "synced" && synced !== "signed-out") return "failed";
-      if (synced === "synced" && !(await sendDailyResults(device))) return "failed";
-    }
+    const synced = await syncNow();
+    if (synced === "not-signed-in") return "signed-out";
+    if (synced !== "synced" && synced !== "signed-out") return "failed";
+    if (synced === "synced") await sendUnsentResults(device);
     return sender.whileStopped(async () => {
       const account = readSignedInAccount(storage);
       if (!account) return "signed-out";
+      if (losesResults(device)) return synced === "synced" ? "failed" : "session-over";
       const reply = await endSession(fetch, account.id);
       // A 401: the browser is no longer signed in to this account, which is as good.
       if (reply.kind !== "ok" && reply.kind !== "signed-out") return "failed";
@@ -122,15 +137,34 @@ export async function signOut(device: AccountDevice): Promise<"signed-out" | "fa
 }
 
 /**
+ * Whether leaving the account now would lose results that signing in to it again would save: those
+ * not yet sent, and, when the device's own statistics are to take their place, daily trips not
+ * yet synced.
+ */
+export function losesResults({ storage, sender }: AccountDevice): boolean {
+  if (!readSignedInAccount(storage)) return false;
+  const unsynced = isAnythingParked(storage) && unsyncedTrips(readHistory(storage)).length > 0;
+  return unsynced || sender.unsent().length > 0;
+}
+
+/**
+ * Whether the account's history here has trips the server wouldn't take, so that they are nowhere
+ * else and go when the device's own statistics come back.
+ */
+export const hasRefusedTrips = (storage: KeyValueStorage): boolean =>
+  Object.values(readHistory(storage)).some((entry) => entry?.synced === "refused");
+
+/**
  * _Fortsätt utan konto_, once the session has ended: leaves the account as signing out does, without
- * the server. It also brings back what is still set aside on a device that is already signed out.
- * False when the browser had no room for that.
+ * the server, so say first when it `losesResults`. It also brings back what is still set aside
+ * on a device that has no account. False when the browser had no room for that.
  */
 export const continueWithoutAccount = (device: AccountDevice): Promise<boolean> =>
   changeIdentity(device, async () => leaveAccount(device.storage));
 
 /**
- * Deletes the account and everything the server holds for it; the device's statistics stay.
+ * Deletes the account and everything the server holds for it. The device's statistics stay, or
+ * those set aside come back, and then the account's go, synced or not.
  * `login-needed`: only a recent login may, so confirm who is there first.
  */
 export async function deleteAccount(
@@ -152,38 +186,72 @@ export async function deleteAccount(
 const changeIdentity = <T>({ accountSync, sender }: AccountDevice, change: () => Promise<T>) =>
   accountSync.whileChangingIdentity(() => sender.whileStopped(change));
 
-/**
- * Sends the daily results still unsent, which signing out would take off the device with the
- * account's history. True once none is left.
- */
-async function sendDailyResults({ sender }: AccountDevice): Promise<boolean> {
-  const unsent = () => sender.unsent().filter(({ key }) => isDailyResultKey(key));
-  const [first] = unsent();
+/** Sends the results still unsent, of every kind, as far as the server takes them. */
+async function sendUnsentResults({ sender }: AccountDevice): Promise<void> {
+  const [first] = sender.unsent();
   // The rest follow in a sweep, which packs them into as many requests as it takes.
   if (first) await sender.sendNow([first]);
-  return unsent().length === 0;
 }
 
 /**
  * Makes the device one without an account: as it was if that was set aside, else with the history
- * it has. False when there was no room to bring it back, and then nothing has changed.
+ * it has. No result finished as the account can then be sent as anyone else, unless the account is
+ * `erased` with nothing set aside: what is on the device is then all its own, as on _Lämna global
+ * statistik_. False when there was no room, and then nothing has changed.
  */
 function leaveAccount(storage: KeyValueStorage, { erased = false } = {}): boolean {
-  const account = readSignedInAccount(storage);
-  if (isAnythingParked(storage)) {
-    if (!unparkDevice(storage)) return false;
-  } else if (account) {
-    forgetSyncMarks(storage);
-    keepLastAccount(storage, erased ? undefined : account);
-    if (erased) {
-      // As on _Lämna global statistik_: a later _Gå med_ sends them again. Daily results keep their
-      // marks, as the counts they are in remain.
-      forgetCountedTripSends(storage);
-      forgetCountedItinerarySends(storage);
+  return allOrNothing(storage, (kept) => {
+    if (isAnythingParked(kept)) {
+      unparkDevice(kept);
+      return;
     }
-  }
-  forgetSignedInAccount(storage);
-  return true;
+    const account = readSignedInAccount(kept);
+    if (!account) return;
+    forgetSyncMarks(kept);
+    if (erased) {
+      keepLastAccount(kept, { deleted: true });
+      // A later _Gå med_ sends them again. Daily results keep their marks, as the counts they are
+      // in remain.
+      forgetCountedTripSends(kept);
+      forgetCountedItinerarySends(kept);
+    } else {
+      keepLastAccount(kept, account);
+      settleDailyResults(kept);
+      settleSaves(kept);
+    }
+    forgetSignedInAccount(kept);
+  });
+}
+
+/** Settles the free-play trips and resplans finished on the device, or those that `which` says. */
+function settleSaves(storage: KeyValueStorage, which: (save: SendState) => boolean = () => true) {
+  const settleList = <Save extends SendState>(list: SaveList<Save>) =>
+    list.rewrite(storage, (saves) =>
+      saves.map((save) =>
+        list.isFinished(save) && which(save)
+          ? withSendState(save, settled(sendStateOf(save)))
+          : save,
+      ),
+    );
+  settleList(tripSaveList);
+  settleList(itinerarySaveList);
+}
+
+/** Settles the daily results that never counted; nothing makes a counted one unsent. */
+function settleDailyResults(storage: KeyValueStorage): void {
+  const history = Object.entries(readHistory(storage));
+  if (history.every(([, entry]) => !entry || sendStatus(entry) === "counted")) return;
+  writeHistory(
+    storage,
+    Object.fromEntries(
+      history.map(([trip, entry]) => [
+        trip,
+        !entry || sendStatus(entry) === "counted"
+          ? entry
+          : withSendState(entry, settled(sendStateOf(entry))),
+      ]),
+    ),
+  );
 }
 
 /** Forgets what the last account's history had: the next account, or sign-in, has yet to say. */

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { endOtherSessions } from "../../accounts/accountClient";
-import { type AccountDevice, signOut } from "../../accounts/signIn";
+import { type AccountDevice, hasRefusedTrips, signOut } from "../../accounts/signIn";
 
 const NOT_SIGNED_OUT =
   "Det gick inte att logga ut just nu, så du är fortfarande inloggad. Försök igen.";
@@ -34,6 +34,7 @@ export function DevicesSection({
     const outcome = await signOut(device);
     setBusy(false);
     if (outcome === "signed-out") onSignedOut();
+    else if (outcome === "session-over") onSessionOver();
     else setError(NOT_SIGNED_OUT);
   };
 
@@ -56,9 +57,15 @@ export function DevicesSection({
       <p>
         {whereSignedIn(otherSessions)}{" "}
         {setAside
-          ? "När du loggar ut visar enheten sin egen statistik igen."
+          ? "När du loggar ut visar enheten sin egen statistik igen, och en daglig resa som du har börjat på försvinner."
           : "Statistiken på enheten finns kvar när du loggar ut."}
       </p>
+      {setAside && hasRefusedTrips(device.storage) && (
+        <p>
+          Någon av dina dagliga resor har inte kunnat sparas i kontot. Den finns bara här och
+          försvinner också.
+        </p>
+      )}
       <div className="account-actions">
         <button
           type="button"

@@ -39,15 +39,24 @@ export const forgetSignedInAccount = (storage: KeyValueStorage): void =>
 /** Where the device keeps which account it last signed out from. */
 const LAST_ACCOUNT_KEY = "akle:last-account";
 
-export function readLastAccount(storage: KeyValueStorage): AccountName | undefined {
+/** The account the device last had; once that is deleted only that there was one. */
+export type LastAccount = AccountName | { deleted: true };
+
+export const isDeleted = (account: LastAccount): account is { deleted: true } =>
+  "deleted" in account;
+
+export function readLastAccount(storage: KeyValueStorage): LastAccount | undefined {
   const stored = readJson(storage, LAST_ACCOUNT_KEY);
-  return isAccountName(stored) ? { id: stored.id, username: stored.username } : undefined;
+  if (isAccountName(stored)) return { id: stored.id, username: stored.username };
+  const deleted = (stored as { deleted?: unknown } | null | undefined)?.deleted === true;
+  return deleted ? { deleted } : undefined;
 }
 
 /** Keeps the account last signed out from, or forgets it without one. */
-export function keepLastAccount(storage: KeyValueStorage, account: AccountName | undefined): void {
-  if (account) writeJson(storage, LAST_ACCOUNT_KEY, { id: account.id, username: account.username });
-  else removeKey(storage, LAST_ACCOUNT_KEY);
+export function keepLastAccount(storage: KeyValueStorage, account: LastAccount | undefined): void {
+  if (!account) removeKey(storage, LAST_ACCOUNT_KEY);
+  else if (isDeleted(account)) writeJson(storage, LAST_ACCOUNT_KEY, { deleted: true });
+  else writeJson(storage, LAST_ACCOUNT_KEY, { id: account.id, username: account.username });
 }
 
 export function isAccountName(value: unknown): value is AccountName {
