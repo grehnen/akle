@@ -155,26 +155,34 @@ export async function checkSession({ fetch, storage }: AccountDevice): Promise<S
 
 /**
  * Signs out, once all that was finished as the account has reached the server: the results can't
- * be sent as anyone else. The history and an unfinished daily trip stay, unless the device's own was set aside: then that comes
- * back. `failed` leaves the device signed in, and so does `session-over`: the server has ended the
- * session with results still unsent, which only signing in again saves (`losesResults`).
+ * be sent as anyone else. The history and an unfinished daily trip stay, unless the device's own
+ * were set aside: then those come back. The device stays signed in after the rest:
+ *
+ * - `unsent`: leaving now would lose results (`losesResults`). `losing` leaves all the same, once the
+ *   player knows, so that a server that never takes them can't hold anyone.
+ * - `session-over`: the server has ended the session with results still unsent, which only signing
+ *   in again saves.
+ * - `failed`: the server wasn't reached, or the browser had no room for what was to come back.
  */
 export async function signOut(
   device: AccountDevice,
-): Promise<"signed-out" | "session-over" | "failed"> {
+  { losing = false } = {},
+): Promise<"signed-out" | "unsent" | "session-over" | "failed"> {
   const { storage, fetch, sender, accountSync } = device;
   return accountSync.whileChangingIdentity(async (syncNow) => {
     const synced = await syncNow();
     if (synced === "not-signed-in") return "signed-out";
-    if (synced !== "synced" && synced !== "signed-out") return "failed";
-    if (synced === "synced") await sendUnsentResults(device);
+    if (synced !== "signed-out") await sender.sendBeforeLeaving();
     return sender.whileStopped(async () => {
       const account = readSignedInAccount(storage);
       if (!account) return "signed-out";
-      if (losesResults(device)) return synced === "synced" ? "failed" : "session-over";
+      const lost = unsavedResults(device);
+      if (lost.length > 0 && !losing) return synced === "signed-out" ? "session-over" : "unsent";
       const reply = await endSession(fetch, account.id);
       // A 401: the browser is no longer signed in to this account, which is as good.
       if (reply.kind !== "ok" && reply.kind !== "signed-out") return "failed";
+      // Another tab may have finished a game meanwhile, which nobody has been told of.
+      if (unsavedResults(device).some((key) => !lost.includes(key))) return "session-over";
       return leaveAccount(storage) ? "signed-out" : "failed";
     });
   });
@@ -185,10 +193,16 @@ export async function signOut(
  * not yet sent, and, when the device's own statistics are to take their place, daily trips not
  * yet synced.
  */
-export function losesResults({ storage, sender }: AccountDevice): boolean {
-  if (!readSignedInAccount(storage)) return false;
-  const unsynced = isAnythingParked(storage) && unsyncedTrips(readHistory(storage)).length > 0;
-  return unsynced || sender.unsent().length > 0;
+export const losesResults = (device: AccountDevice): boolean => unsavedResults(device).length > 0;
+
+/** The results `losesResults` is about, by key. */
+function unsavedResults({ storage, sender }: AccountDevice): string[] {
+  if (!readSignedInAccount(storage)) return [];
+  const unsynced = isAnythingParked(storage) ? unsyncedTrips(readHistory(storage)) : [];
+  return [
+    ...unsynced.map(({ trip }) => `history:${trip}`),
+    ...sender.unsent().map(({ key }) => key),
+  ];
 }
 
 /**
@@ -200,11 +214,19 @@ export const hasRefusedTrips = (storage: KeyValueStorage): boolean =>
 
 /**
  * _Fortsätt utan konto_, once the session has ended: leaves the account as signing out does, without
- * the server, so say first when it `losesResults`. It also brings back what is still set aside
- * on a device that has no account. False when the browser had no room for that.
+ * the server. It also brings back what is still set aside on a device that has no account.
+ * Otherwise nothing changes. `losing`: it `losesResults`, and the player hasn't been told, which
+ * the option of the same name says they have. `no-room`: the browser had none for what was to
+ * come back.
  */
-export const continueWithoutAccount = (device: AccountDevice): Promise<boolean> =>
-  changeIdentity(device, async () => leaveAccount(device.storage));
+export const continueWithoutAccount = (
+  device: AccountDevice,
+  { losing = false } = {},
+): Promise<"left" | "losing" | "no-room"> =>
+  changeIdentity(device, async () => {
+    if (!losing && losesResults(device)) return "losing";
+    return leaveAccount(device.storage) ? "left" : "no-room";
+  });
 
 /**
  * Deletes the account and everything the server holds for it. The device's statistics stay, or
@@ -229,13 +251,6 @@ export async function deleteAccount(
 
 const changeIdentity = <T>({ accountSync, sender }: AccountDevice, change: () => Promise<T>) =>
   accountSync.whileChangingIdentity(() => sender.whileStopped(change));
-
-/** Sends the results still unsent, of every kind, as far as the server takes them. */
-async function sendUnsentResults({ sender }: AccountDevice): Promise<void> {
-  const [first] = sender.unsent();
-  // The rest follow in a sweep, which packs them into as many requests as it takes.
-  if (first) await sender.sendNow([first]);
-}
 
 /**
  * Makes the device one without an account: as it was if that was set aside, else with the history

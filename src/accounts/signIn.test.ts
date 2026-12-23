@@ -392,13 +392,142 @@ describe("signing out", () => {
     const ada = await signIn(server, device, "Ada");
     device.recorder.requests = [];
 
-    expect(await continueWithoutAccount(device)).toBe(true);
+    expect(await continueWithoutAccount(device, { losing: true })).toBe("left");
 
     expect(device.recorder.requests).toEqual([]);
     expect(device.everything()).toEqual({
       "akle:history": { 55: { ...PERFEKT, ...COUNTED } },
       "akle:last-account": ada,
     });
+  });
+});
+
+describe("signing out when something can't be sent", () => {
+  /** The server answers `path` with a 500 until told otherwise. */
+  const failing = (device: ReturnType<typeof browser>, path: string) => {
+    device.recorder.intercept = (request) =>
+      request.path === path ? new Response(null, { status: 500 }) : undefined;
+  };
+
+  test("however often it's tried, no result is given up without a word", async () => {
+    const server = api();
+    const device = browser(server);
+    await signIn(server, device, "Ada");
+    finishTrip(device.storage);
+    keep(device.storage, "akle:history", { 55: PERFEKT });
+    failing(device, "/api/results");
+
+    for (let press = 0; press < 7; press++) expect(await signOut(device)).toBe("unsent");
+
+    expect(device.sender.unsent()).toHaveLength(2);
+    expect(read(device.storage, "akle:account").username).toBe("Ada");
+    device.recorder.intercept = undefined;
+    expect(await signOut(device)).toBe("signed-out");
+    expect(sentStates(device.storage)).toEqual(["accepted"]);
+    expect(await poolPlayers(server, 55)).toBe(1);
+  });
+
+  test("the player can leave all the same, and then it is sent as nobody", async () => {
+    const server = api();
+    const device = browser(server);
+    await signIn(server, device, "Ada");
+    finishTrip(device.storage);
+    failing(device, "/api/results");
+    expect(await signOut(device)).toBe("unsent");
+
+    expect(await signOut(device, { losing: true })).toBe("signed-out");
+
+    expect(await checkSession(device)).toEqual({ kind: "signed-out" });
+    device.recorder.intercept = undefined;
+    joinGlobalStats(device.storage);
+    await device.openTab().sender.sweep("join");
+    expect(sentStates(device.storage)).toEqual(["given-up"]);
+  });
+
+  test("a history that never syncs holds nobody: it stays, or they choose to lose it", async () => {
+    const server = api();
+    const device = browser(server);
+    await signIn(server, device, "Ada");
+    keep(device.storage, "akle:history", { 55: PERFEKT });
+    failing(device, "/api/account/sync");
+    // Counted, and still on the device: nothing is lost.
+    expect(await signOut(device)).toBe("signed-out");
+    expect(device.history()).toEqual({ 55: { ...PERFEKT, ...COUNTED } });
+
+    device.recorder.intercept = undefined;
+    await signIn(server, device, "Bo", "keep-apart");
+    keep(device.storage, "akle:history", { 54: PLUS_ONE });
+    failing(device, "/api/account/sync");
+    expect(await signOut(device)).toBe("unsent");
+    expect(device.history()[54]).toMatchObject(PLUS_ONE);
+    expect(await signOut(device, { losing: true })).toBe("signed-out");
+    expect(Object.keys(device.history())).toEqual(["55"]);
+  });
+});
+
+describe("a game finished in another tab while this one leaves the account", () => {
+  /** Runs `finish` as the sign-out reaches the server. */
+  const duringSignOut = (device: ReturnType<typeof browser>, finish: () => void) => {
+    device.recorder.intercept = ({ method, path }) => {
+      if (method === "DELETE" && path === "/api/account/session") finish();
+      return undefined;
+    };
+  };
+
+  test.each(["merge", "keep-apart"] as const)(
+    "waits for the player to sign in again, after %s",
+    async (how) => {
+      const server = api();
+      const device = browser(server, { history: { 41: PERFEKT } });
+      await signIn(server, device, "Ada");
+      await signOut(device);
+      await signIn(server, device, "Bo", how);
+      duringSignOut(device, () => {
+        finishTrip(device.storage);
+        keep(device.storage, "akle:history", { ...device.history(), 55: PLUS_ONE });
+      });
+
+      expect(await signOut(device)).toBe("session-over");
+
+      device.recorder.intercept = undefined;
+      expect(await checkSession(device)).toMatchObject({
+        kind: "ended",
+        account: { username: "Bo" },
+      });
+      expect(losesResults(device)).toBe(true);
+      await signIn(server, device, "Bo");
+      expect(sentStates(device.storage)).toEqual(["accepted"]);
+      expect(await poolPlayers(server, 55)).toBe(1);
+      expect(await signOut(device)).toBe("signed-out");
+    },
+  );
+
+  test("isn't lost by leaving what was already said to be lost", async () => {
+    const server = api();
+    const device = browser(server);
+    await signIn(server, device, "Ada");
+    finishTrip(device.storage);
+    device.recorder.intercept = ({ method, path }) => {
+      if (method === "DELETE") finishTrip(device.storage, UNLIMITED);
+      return path === "/api/results" ? new Response(null, { status: 500 }) : undefined;
+    };
+
+    expect(await signOut(device, { losing: true })).toBe("session-over");
+
+    expect(sentStates(device.storage)).toEqual([null, null]);
+  });
+
+  test("is told of before Fortsätt utan konto, if the page didn't know of it", async () => {
+    const server = api();
+    const device = browser(server);
+    await signIn(server, device, "Ada");
+    server.sqlite.run("DELETE FROM sessions");
+    finishTrip(device.storage);
+    const before = device.everything();
+
+    expect(await continueWithoutAccount(device)).toBe("losing");
+
+    expect(device.everything()).toEqual(before);
   });
 });
 
@@ -413,7 +542,7 @@ describe("a daily trip left unfinished with nothing set aside", () => {
     if (leave === "Logga ut") expect(await signOut(device)).toBe("signed-out");
     else {
       server.sqlite.run("DELETE FROM sessions");
-      expect(await continueWithoutAccount(device)).toBe(true);
+      expect(await continueWithoutAccount(device, { losing: true })).toBe("left");
     }
 
     expect(read(device.storage, "akle:game")).toEqual(GAME);
@@ -615,12 +744,12 @@ describe("Håll isär", () => {
     const server = api();
     const { device } = await adasDevice(server);
     await signIn(server, device, "Bo", "keep-apart");
-    keep(device.storage, "akle:history", { ...device.history(), 52: PERFEKT });
     const before = device.everything();
-    for (const failing of ["/api/account/sync", "/api/results"]) {
+    for (const failing of ["/api/results", "/api/account/sync"]) {
       device.recorder.intercept = ({ path }) =>
         path === failing ? new Response(null, { status: 503 }) : undefined;
-      expect(await signOut(device)).toBe("failed");
+      keep(device.storage, "akle:history", { ...device.history(), 52: PERFEKT });
+      expect(await signOut(device)).toBe("unsent");
       expect(read(device.storage, "akle:account").username).toBe("Bo");
       expect(isAnythingParked(device.storage)).toBe(true);
       expect(device.history()[52]).toMatchObject(PERFEKT);
@@ -639,7 +768,7 @@ describe("Håll isär", () => {
     finishTrip(device.storage, UNLIMITED);
     device.recorder.intercept = ({ path }) =>
       path === "/api/results" ? new Response(null, { status: 503 }) : undefined;
-    expect(await signOut(device)).toBe("failed");
+    expect(await signOut(device)).toBe("unsent");
     expect(read(device.storage, "akle:account").username).toBe("Bo");
 
     device.recorder.intercept = undefined;
@@ -678,7 +807,7 @@ describe("Håll isär", () => {
     keep(device.storage, "akle:history", { ...device.history(), 52: PERFEKT, 53: PLUS_ONE });
     expect(losesResults(device)).toBe(true);
 
-    expect(await continueWithoutAccount(device)).toBe(true);
+    expect(await continueWithoutAccount(device, { losing: true })).toBe("left");
 
     expect(device.everything()).toEqual(before);
   });
@@ -751,7 +880,7 @@ describe("Håll isär", () => {
     expect(device.everything()).toEqual(bos);
     expect(isAnythingParked(device.storage)).toBe(true);
 
-    expect(await continueWithoutAccount(device)).toBe(true);
+    expect(await continueWithoutAccount(device, { losing: true })).toBe("left");
     expect(device.everything()).toEqual(adas);
   });
 
@@ -810,7 +939,7 @@ describe("Håll isär", () => {
       setItem(key, value);
     };
 
-    expect(await continueWithoutAccount(device)).toBe(false);
+    expect(await continueWithoutAccount(device)).toBe("no-room");
 
     expect(device.everything()).toEqual(before);
   });
@@ -824,7 +953,7 @@ describe("Håll isär", () => {
     device.storage.removeItem("akle:account");
     keep(device.storage, "akle:history", { 52: PLUS_ONE });
 
-    expect(await continueWithoutAccount(device)).toBe(true);
+    expect(await continueWithoutAccount(device, { losing: true })).toBe("left");
 
     expect(device.history()).toEqual({ ...before["akle:history"], 52: PLUS_ONE });
   });

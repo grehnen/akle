@@ -51,6 +51,12 @@ export type ResultSender = {
    * unexpired `Retry-After`. A failure counts as an attempt and lengthens the wait all the same.
    */
   sendNow(results: UnsentResult[]): Promise<void>;
+  /**
+   * Sends every unsent result once, before the player leaves who they are sent as: waits its turn
+   * after a sweep, and for nothing else but an unexpired `Retry-After`. A failure isn't counted as an
+   * attempt, so trying again and again gives no result up.
+   */
+  sendBeforeLeaving(): Promise<void>;
   /** The unsent results on the device, in send order. */
   unsent(): UnsentResult[];
   /**
@@ -121,7 +127,10 @@ export function createResultSender({
    * Sends one request and records its outcome. `moved-on` means another tab signed in or out
    * meanwhile: nothing is recorded, and what is unsent now must be found afresh.
    */
-  async function send(results: UnsentResult[]): Promise<"answered" | "failed" | "moved-on"> {
+  async function send(
+    results: UnsentResult[],
+    { countFailures = true } = {},
+  ): Promise<"answered" | "failed" | "moved-on"> {
     // Read afresh for every request, so sending stops as soon as the player withdraws in any tab.
     const caller = readCaller(storage);
     if (!caller || stops > 0 || results.length === 0 || isSignedOut(caller)) {
@@ -140,7 +149,7 @@ export function createResultSender({
       return "moved-on";
     }
     if (reply.kind === "signed-out") signedOut = { caller, signIn };
-    else record(results, reply);
+    else record(results, reply, countFailures);
     for (const listener of listeners) listener();
     return reply.kind === "ok" ? "answered" : "failed";
   }
@@ -148,6 +157,7 @@ export function createResultSender({
   function record(
     results: UnsentResult[],
     reply: Exclude<ApiReply<string[]>, { kind: "signed-out" }>,
+    countFailures: boolean,
   ) {
     if (reply.kind === "ok") {
       removeKey(storage, SEND_WAIT_KEY);
@@ -159,7 +169,7 @@ export function createResultSender({
       // Any 4xx but 429 says the request can never succeed as it is.
       for (const result of results) result.record(storage, () => answered("rejected"));
     } else {
-      for (const result of results) result.record(storage, failedOnce);
+      if (countFailures) for (const result of results) result.record(storage, failedOnce);
       lengthenWait(reply);
     }
   }
@@ -187,6 +197,12 @@ export function createResultSender({
       return undefined;
     }
     return stored as SendWait;
+  }
+
+  /** Whether a `Retry-After` hasn't run out, which binds even a live send. */
+  function toldToWait(): boolean {
+    const wait = readWait();
+    return wait?.cause === "retry-after" && clock() < wait.notBefore;
   }
 
   async function sweepUnlocked(): Promise<boolean> {
@@ -221,9 +237,18 @@ export function createResultSender({
       if (sentAny) await sender.sweep("after-send");
     },
     async sendNow(results) {
-      const wait = readWait();
-      if (wait?.cause === "retry-after" && clock() < wait.notBefore) return;
+      if (toldToWait()) return;
       if ((await send(results)) !== "failed") await sender.sweep("after-send");
+    },
+    async sendBeforeLeaving() {
+      if (toldToWait()) return;
+      await beforeSweep?.().catch(() => {});
+      const sendAll = async () => {
+        for (const request of packed(unsent())) {
+          if ((await send(request, { countFailures: false })) !== "answered") return;
+        }
+      };
+      await (locks ? locks.request(SWEEP_LOCK, {}, sendAll) : sendAll());
     },
     unsent,
     subscribe(listener) {
