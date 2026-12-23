@@ -95,18 +95,28 @@ export function insertResult<Fields>(
     .bind(result.poolKey, SCORING_VERSION, player.idHash, ...values, receivedAt);
 }
 
+/** The players of the account whose player is ?3 and of its friends; none without an account. */
+const CALLER_AND_FRIENDS = `
+  SELECT player_hash FROM accounts WHERE player_hash = ?3
+  UNION ALL
+  SELECT friends.player_hash FROM accounts
+    JOIN friendships ON friendships.account_id = accounts.id
+    JOIN accounts AS friends ON friends.id = friendships.friend_id
+  WHERE accounts.player_hash = ?3`;
+
 /**
  * A pool's board: its player count, its top rows (every row with `all`) and the caller's own
  * row, each with its rank, and the caller's saved Smeknamn. Results that tie share a rank and
  * keep the order they were received in. A row's name is its player's Smeknamn, null for a player
- * without one.
+ * without one. With `friendsOnly` the board is the caller's account and its friends, as if nobody
+ * else had played.
  */
 export async function readLeaderboard<Fields>(
   db: D1Database,
   board: BoardTable<Fields>,
   poolKey: string | number,
   player: Player | undefined,
-  { all = false } = {},
+  { all = false, friendsOnly = false } = {},
 ): Promise<Board<Fields>> {
   const { table, ranking } = board;
   // A board that ranks by the time received has it in its ranking already.
@@ -120,13 +130,15 @@ export async function readLeaderboard<Fields>(
     .join(", ");
   const ownHash: D1Value = player?.idHash ?? null;
   const inPool = (alias: string) =>
-    `${alias}.${poolColumnOf(board)} = ?1 AND ${alias}.scoring_version = ?2`;
+    `${alias}.${poolColumnOf(board)} = ?1 AND ${alias}.scoring_version = ?2${
+      friendsOnly ? ` AND ${alias}.player_hash IN (${CALLER_AND_FRIENDS})` : ""
+    }`;
   const pool = inPool("results");
 
   const [counted, listed, owned, caller] = await db.batch([
     db
       .prepare(`SELECT COUNT(*) AS players FROM ${table} AS results WHERE ${pool}`)
-      .bind(poolKey, SCORING_VERSION),
+      .bind(poolKey, SCORING_VERSION, ...(friendsOnly ? [ownHash] : [])),
     db
       .prepare(
         `SELECT ${selected}, players.nickname AS name, results.player_hash = ?3 AS you

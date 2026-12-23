@@ -21,7 +21,7 @@ import { type BoardTable, readLeaderboard } from "./leaderboard";
 import { readItineraryPool, readTripPool } from "./linkPools";
 import { clearNickname, saveNickname } from "./nickname";
 import { deletePlayer, deletePlayersLastSeenBefore, exportPlayer } from "./playerData";
-import { identify, identifyPlayer } from "./requestContext";
+import { type GameContext, identify, identifyPlayer } from "./requestContext";
 import { submitResults } from "./results";
 import type { Route } from "./route";
 import { readTripLink, TRIP_BOARD } from "./tripResult";
@@ -53,10 +53,10 @@ export const ROUTES: Route[] = [
   },
   {
     method: "GET",
-    path: /^\/api\/boards\/daily\/([1-9]\d{0,8})(\/all)?$/,
+    path: /^\/api\/boards\/daily\/([1-9]\d{0,8})(\/friends)?(\/all)?$/,
     access: "game",
-    handle: async ({ db, player }, [tripNumber, all]) =>
-      json(await readLeaderboard(db, DAILY_BOARD, Number(tripNumber), player, { all: !!all })),
+    handle: (context, [tripNumber, friends, all]) =>
+      answerBoard(context, DAILY_BOARD, Number(tripNumber), { friends, all }),
   },
   boardRoute("trip", LONGEST_TRIP_PAYLOAD, readTripLink, TRIP_BOARD),
   boardRoute("itinerary", LONGEST_ITINERARY_PAYLOAD, readItineraryLink, ITINERARY_BOARD),
@@ -104,8 +104,8 @@ export const ROUTES: Route[] = [
 ];
 
 /**
- * `GET /api/boards/<kind>/<payload>`, with `/all` for every row: a link's board, read by its
- * pool key; a 404 for a payload that isn't such a link.
+ * `GET /api/boards/<kind>/<payload>`, then `/friends` for the caller's friends only and `/all` for
+ * every row: a link's board, read by its pool key; a 404 for a payload that isn't such a link.
  */
 function boardRoute<Fields>(
   kind: string,
@@ -115,14 +115,27 @@ function boardRoute<Fields>(
 ): Route {
   return {
     method: "GET",
-    path: new RegExp(`^/api/boards/${kind}/([\\w-]{1,${longestPayload}})(/all)?$`),
+    path: new RegExp(`^/api/boards/${kind}/([\\w-]{1,${longestPayload}})(/friends)?(/all)?$`),
     access: "game",
-    handle: async ({ db, player }, [payload, all]) => {
+    handle: async (context, [payload, friends, all]) => {
       const link = readLink(payload!);
       if (!link) return emptyAnswer(404);
-      return json(await readLeaderboard(db, board, link.poolKey, player, { all: !!all }));
+      return answerBoard(context, board, link.poolKey, { friends, all });
     },
   };
+}
+
+/** A board for everyone, or among the caller's friends: a 401 without an account. */
+async function answerBoard<Fields>(
+  { db, player }: GameContext,
+  board: BoardTable<Fields>,
+  poolKey: string | number,
+  { friends, all }: { friends: string | undefined; all: string | undefined },
+): Promise<Response> {
+  if (friends && player?.accountId === undefined) return emptyAnswer(401);
+  return json(
+    await readLeaderboard(db, board, poolKey, player, { all: !!all, friendsOnly: !!friends }),
+  );
 }
 
 /**
