@@ -60,7 +60,7 @@ const states: Record<string, ReactNode> = {
   ),
   "signed out by the server": (
     <LogIn fetch={fetch} endedAccount="Ada" onSent={nothing} onLoggedIn={nothing}>
-      <WithoutAccount device={device} setAside losing onContinued={nothing} />
+      <WithoutAccount device={device} setAside losing onContinued={nothing} onNowLosing={nothing} />
     </LogIn>
   ),
   "a code just sent": step("Skriv in koden", codeForm(0)),

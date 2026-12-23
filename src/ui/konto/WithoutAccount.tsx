@@ -7,6 +7,7 @@ export function WithoutAccount({
   setAside,
   losing,
   onContinued,
+  onNowLosing,
 }: {
   device: AccountDevice;
   /** Whether statistics of the device's own are set aside, and come back with it. */
@@ -14,6 +15,8 @@ export function WithoutAccount({
   /** Whether results are lost by it that logging in again would save. */
   losing: boolean;
   onContinued: () => void;
+  /** Since this was shown, there are results to lose by it: show it again. */
+  onNowLosing: () => void;
 }) {
   const warning = useId();
   const [busy, setBusy] = useState(false);
@@ -22,9 +25,10 @@ export function WithoutAccount({
     if (busy) return;
     setNoRoom(false);
     setBusy(true);
-    const left = await continueWithoutAccount(device);
+    const outcome = await continueWithoutAccount(device, { losing });
     setBusy(false);
-    if (left) onContinued();
+    if (outcome === "left") onContinued();
+    else if (outcome === "losing") onNowLosing();
     else setNoRoom(true);
   };
   return (

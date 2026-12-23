@@ -191,7 +191,7 @@ const LEAVE = {
   },
   "Fortsätt utan konto": async (server: Server, device: Browser) => {
     endSessions(server);
-    expect(await continueWithoutAccount(device)).toBe(true);
+    expect(await continueWithoutAccount(device, { losing: true })).toBe("left");
   },
   "Radera kontot": async (_server: Server, device: Browser) => {
     expect(await deleteAccount(device)).toBe("deleted");
@@ -200,7 +200,7 @@ const LEAVE = {
 type Leave = keyof typeof LEAVE;
 
 async function join(device: Browser) {
-  if (read(device.storage, "akle:account")) await continueWithoutAccount(device);
+  if (read(device.storage, "akle:account")) await continueWithoutAccount(device, { losing: true });
   joinGlobalStats(device.storage);
   await device.openTab().sender.sweep("join");
 }
