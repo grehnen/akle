@@ -49,6 +49,7 @@ export function useDailyPool({
   const [signIns, noteOver] = useSignInsSinceOver(signIn);
   const reload = `${reloadAsked}:${signIns}`;
   const onSignedOut = useEffectEvent(noteOver);
+  const signInNow = useEffectEvent(() => signIn);
   const [shown, setShown] = useState<{ request: Request; tripNumber: number; pool: DailyPool }>();
   const [failed, setFailed] = useState<{ request: Request; kind: "unavailable" | "signed-out" }>();
   const previous = useRef<Request>(undefined);
@@ -64,10 +65,11 @@ export function useDailyPool({
     let current = true;
     const run = async () => {
       await sending;
+      const signInAsked = signInNow();
       const reply = await cache.load(tripNumber, caller, { fresh });
       if (!current) return;
       if (reply.kind !== "ok") {
-        if (reply.kind === "signed-out") onSignedOut();
+        if (reply.kind === "signed-out") onSignedOut(signInAsked);
         setFailed({
           request: asked,
           kind: reply.kind === "signed-out" ? "signed-out" : "unavailable",

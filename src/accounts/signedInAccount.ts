@@ -6,6 +6,8 @@ import { SIGNED_IN_ACCOUNT_KEY } from "./accountsShown";
 export type SignedInAccount = AccountName & {
   /** The history revision the device last got; null until its first sync after signing in. */
   historyRevision: number | null;
+  /** Random and new for each sign-in, for `storedSignIn`; nothing on the server knows it. */
+  signInId?: string;
 };
 
 /**
@@ -17,24 +19,22 @@ export function readSignedInAccount(storage: KeyValueStorage): SignedInAccount |
   const stored = readJson(storage, SIGNED_IN_ACCOUNT_KEY);
   if (!isAccountName(stored)) return undefined;
   const { id, username } = stored;
-  const { historyRevision } = stored as { historyRevision?: unknown };
+  const { historyRevision, signInId } = stored as { historyRevision?: unknown; signInId?: unknown };
   return {
     id,
     username,
     historyRevision: isRevision(historyRevision) ? historyRevision : null,
+    ...(typeof signInId === "string" && { signInId }),
   };
 }
 
 /**
- * The account as stored, to compare: once the server says its session is over, it is written anew
- * only when the player signs in again, in any tab.
+ * Which sign-in the device's account is from, to compare: another one means that the player has
+ * signed in again, in any tab, since the server said that the session was over.
  */
 export function storedSignIn(storage: KeyValueStorage): string | null {
-  try {
-    return storage.getItem(SIGNED_IN_ACCOUNT_KEY);
-  } catch {
-    return null;
-  }
+  const account = readSignedInAccount(storage);
+  return account ? (account.signInId ?? account.id) : null;
 }
 
 /** A revision as the server takes it: a whole number at least 0. */
