@@ -41,6 +41,22 @@ describe("a device that never joined", () => {
   });
 });
 
+describe("Gå med", () => {
+  test("shows the player as joined for now, even where the browser can't keep the ID", async () => {
+    const { storage } = recordingStorage();
+    const tab = await openTab(storage, recordingFetch(api()).fetch);
+    await play(tab, PERFECT);
+    await click(buttonNamed(tab, "Global statistik"));
+    storage.setItem = () => {
+      throw new Error("QuotaExceededError");
+    };
+
+    await click(buttonNamed(tab, "Gå med"));
+
+    expect(tab.querySelector(".join-card")).toBeNull();
+  });
+});
+
 describe("a joined player without an account", () => {
   test("sends the same requests as ever on load, on a finish and in the board view", async () => {
     const recorder = recordingFetch(api());
