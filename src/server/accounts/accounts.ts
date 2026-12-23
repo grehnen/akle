@@ -1,10 +1,16 @@
-import { type AccountName, type AccountResponse, SIGN_UP_MINUTES } from "../../api/accountContract";
+import {
+  type AccountExport,
+  type AccountName,
+  type AccountResponse,
+  SIGN_UP_MINUTES,
+} from "../../api/accountContract";
 import { cleanNickname } from "../../engine/nickname";
 import { usernameKey } from "../../engine/usernameKey";
 import { randomToken, sha256Hex } from "../crypto";
 import type { D1Database } from "../d1";
 import { isBlockedNickname } from "../nicknameBlocklist";
 import { calendarDay, type Player } from "../player";
+import { exportPlayer, playerDeletion } from "../playerData";
 import { type Session, startSession } from "./sessions";
 
 /** A name that may be a username, if nobody has it. */
@@ -145,4 +151,130 @@ export async function readAccount(
     })),
     otherSessions: Number(sessions!.results[0]!.others),
   };
+}
+
+/** Gives the account another username; false when someone else has it. */
+export async function changeUsername(
+  db: D1Database,
+  accountId: string,
+  { username, key }: Username,
+): Promise<boolean> {
+  const [changed] = await db.batch([
+    db
+      .prepare(
+        `UPDATE accounts SET username_key = ?2 WHERE id = ?1
+           AND NOT EXISTS (SELECT 1 FROM accounts WHERE username_key = ?2 AND id <> ?1)
+         RETURNING id`,
+      )
+      .bind(accountId, key),
+    db
+      .prepare(
+        `UPDATE players SET nickname = ?3
+         WHERE id_hash = (SELECT player_hash FROM accounts WHERE id = ?1 AND username_key = ?2)`,
+      )
+      .bind(accountId, key, username),
+  ]);
+  return changed!.results.length > 0;
+}
+
+const isoTime = (value: unknown) => new Date(Number(value)).toISOString();
+
+/** Everything stored for the account, its player's results included. */
+export async function exportAccount(
+  db: D1Database,
+  session: Session,
+  player: Player,
+  now: number,
+): Promise<AccountExport> {
+  const usernameOf = (column: string) =>
+    `(SELECT nickname FROM accounts JOIN players ON players.id_hash = accounts.player_hash
+      WHERE accounts.id = ${column}) AS username`;
+  const [stored, results] = await Promise.all([
+    db.batch<Record<string, unknown>>([
+      ...[
+        "SELECT created_at, notice_date, email_hash FROM accounts WHERE id = ?1",
+        "SELECT * FROM passkeys WHERE account_id = ?1 ORDER BY created_at, credential_id",
+        "SELECT * FROM sessions WHERE account_id = ?1 ORDER BY created_at, token_hash",
+        "SELECT player_hash FROM claimed_players WHERE account_id = ?1 ORDER BY player_hash",
+        "SELECT * FROM history_entries WHERE account_id = ?1 ORDER BY trip_number",
+        `SELECT created_at, ${usernameOf("friend_id")} FROM friendships
+         WHERE account_id = ?1 ORDER BY created_at, friend_id`,
+        // created_at is 0 for a request that was declined and then taken back.
+        `SELECT created_at, ${usernameOf("to_id")} FROM friend_requests
+         WHERE from_id = ?1 AND created_at > 0 ORDER BY created_at, to_id`,
+        `SELECT created_at, ${usernameOf("from_id")} FROM friend_requests
+         WHERE to_id = ?1 AND declined_at IS NULL ORDER BY created_at, from_id`,
+      ].map((query) => db.prepare(query).bind(session.accountId)),
+      db
+        .prepare(
+          "SELECT token, expires_at FROM friend_invites WHERE account_id = ?1 AND expires_at > ?2",
+        )
+        .bind(session.accountId, now),
+    ]),
+    exportPlayer(db, player),
+  ]);
+  const [accounts, passkeys, sessions, claimed, history, friends, sent, received, invites] =
+    stored.map((each) => each.results);
+  const account = accounts![0]!;
+  const invite = invites![0];
+  const requests = (rows: Record<string, unknown>[]) =>
+    rows.map((row) => ({ username: String(row.username), sentAt: isoTime(row.created_at) }));
+  return {
+    account: {
+      id: session.accountId,
+      username: session.username,
+      createdAt: isoTime(account.created_at),
+      noticeDate: String(account.notice_date),
+      emailHash: String(account.email_hash),
+    },
+    passkeys: passkeys!.map((row) => ({
+      id: String(row.credential_id),
+      createdAt: isoTime(row.created_at),
+      lastUsedAt: row.last_used_at === null ? null : isoTime(row.last_used_at),
+    })),
+    sessions: sessions!.map((row) => ({
+      createdAt: isoTime(row.created_at),
+      expiresAt: isoTime(row.expires_at),
+    })),
+    claimedPlayers: claimed!.map((row) => String(row.player_hash)),
+    history: history!.map((row) => ({
+      trip: Number(row.trip_number),
+      emojiLine: String(row.emoji_line),
+      hints: Number(row.hints_used),
+      won: row.won === 1,
+      extra: row.extra as number | null,
+      away: row.away as number | null,
+      perfect: row.perfect === 1,
+    })),
+    friends: friends!.map((row) => ({
+      username: String(row.username),
+      since: isoTime(row.created_at),
+    })),
+    friendRequests: { sent: requests(sent!), received: requests(received!) },
+    invite: invite ? { token: String(invite.token), expiresAt: isoTime(invite.expires_at) } : null,
+    ...results,
+  };
+}
+
+/**
+ * Erases the account in one transaction: its player and results as `deletePlayer` does, which takes
+ * everything else through foreign keys. Its address's login codes are emptied and used up instead
+ * of deleted, so that they still count towards the caps for everyone: signing up and deleting over
+ * and over would otherwise send mail without end.
+ */
+export async function deleteAccount(
+  db: D1Database,
+  accountId: string,
+  player: Player,
+  now: number,
+): Promise<void> {
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE login_codes SET email_hash = '', used_at = coalesce(used_at, ?2)
+         WHERE email_hash = (SELECT email_hash FROM accounts WHERE id = ?1)`,
+      )
+      .bind(accountId, now),
+    ...playerDeletion(db, player),
+  ]);
 }
