@@ -418,6 +418,66 @@ describe("signing in to another account than the device last had", () => {
     expect(tab.textContent).not.toContain("undansparad");
   });
 
+  describe("a daily trip that Ada left unfinished", () => {
+    const DAY = 24 * 60 * MINUTE;
+
+    /** Bo logs in on a page opened `openedAt`; the trip is that of DEC_20. */
+    async function bosLogin(openedAt: number, history = {}) {
+      const server = api();
+      await accountOf(server, "Bo");
+      const storage = memoryStorage();
+      keep(storage, "akle:last-account", { id: "ada", username: "Ada" });
+      keep(storage, "akle:game", { tripNumber: 56, guesses: ["B"] });
+      keep(storage, "akle:history", history);
+      const recorder = recordingFetch(server);
+      const time = { now: openedAt };
+      const open = () => openAccountPage(recorder, storage, { now: () => new Date(time.now) });
+      const tab = await open();
+      await logIn(tab, server, "bo@example.com");
+      return { tab, time, open };
+    }
+
+    test("on an earlier day isn't asked about, as it can't be finished any more", async () => {
+      const { tab } = await bosLogin(DEC_20 + DAY);
+
+      expect(tab.textContent).toContain("Du syns som Bo på topplistorna.");
+    });
+
+    test("on an earlier day isn't mentioned beside statistics", async () => {
+      const { tab } = await bosLogin(DEC_20 + DAY, { 55: PERFEKT });
+
+      expect(heading(tab)).toBe("Slå ihop statistiken?");
+      expect(tab.textContent).not.toContain("färdigspelad");
+      expect(tab.textContent).not.toContain("den dagliga resan");
+      await click(buttonNamed(tab, "Slå ihop"));
+      expect(tab.textContent).toContain("Du syns som Bo på topplistorna.");
+    });
+
+    test("is still there to finish when midnight passes before the answer", async () => {
+      const { tab, time } = await bosLogin(DEC_20);
+      expect(tab.textContent).toContain("Resan räknas för Bo när den är färdigspelad.");
+      time.now += DAY;
+
+      await click(buttonNamed(tab, "Slå ihop"));
+
+      expect(tab.textContent).toContain("Du syns som Bo på topplistorna.");
+      // An open page keeps the trip of the day it was opened.
+      await click(tab.querySelector<HTMLElement>("h1 a")!);
+      expect(tab.textContent).toContain("Dagens resa #56");
+      expect(tab.textContent).toContain("gissning 2 av");
+    });
+
+    test("is no longer asked about when the page is opened again after midnight", async () => {
+      const { time, open } = await bosLogin(DEC_20);
+      closeTabs();
+      time.now += DAY;
+
+      const tab = await open();
+
+      expect(tab.textContent).toContain("Du syns som Bo på topplistorna.");
+    });
+  });
+
   test("beside statistics, it says where the unfinished trip goes", async () => {
     const { tab, storage } = await asBo();
     expect(tab.textContent).not.toContain("färdigspelad");
