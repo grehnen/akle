@@ -980,6 +980,82 @@ describe("deleting the account", () => {
     expect(server.sqlite.query("SELECT COUNT(*) AS n FROM accounts").get()).toEqual({ n: 0 });
   });
 
+  describe("without room on the device for what comes after", () => {
+    /** Refuses to store `key` until the returned function is called. */
+    function refuseToStore({ storage }: ReturnType<typeof browser>, key: string) {
+      const { setItem } = storage;
+      storage.setItem = (name, value) => {
+        if (name === key) throw new Error("QuotaExceededError");
+        setItem(name, value);
+      };
+      return () => void (storage.setItem = setItem);
+    }
+
+    test("the device knows that the account is gone, and finishes later", async () => {
+      const server = api();
+      const device = browser(server, { history: { 55: PERFEKT } });
+      await signIn(server, device, "Ada");
+      finishTrip(device.storage);
+      const makeRoom = refuseToStore(device, "akle:last-account");
+
+      expect(await deleteAccount(device)).toBe("deleted");
+
+      expect(await checkSession(device)).toMatchObject({
+        kind: "ended",
+        account: { deleted: true },
+      });
+      device.recorder.requests = [];
+      expect(await device.openTab().accountSync.sync("load")).toBe("signed-out");
+      expect(device.recorder.calls()).toEqual([]);
+      // What is on the device becomes its own, so there is nothing to warn about.
+      expect(losesResults(device)).toBe(false);
+      expect(mergeQuestion(device.storage, { id: "bo", username: "Bo" })).toMatchObject({
+        previousUsername: null,
+      });
+      expect(await continueWithoutAccount(device)).toBe("no-room");
+      makeRoom();
+      expect(await continueWithoutAccount(device)).toBe("left");
+      expect(read(device.storage, "akle:account")).toBeNull();
+      expect(read(device.storage, "akle:last-account")).toEqual({ deleted: true });
+      expect(sentStates(device.storage)).toEqual([null]);
+    });
+
+    test("another account that signs in first is asked, and takes over what was there", async () => {
+      const server = api();
+      const device = browser(server);
+      await signIn(server, device, "Ada");
+      finishTrip(device.storage);
+      await device.sender.sweep("load");
+      const makeRoom = refuseToStore(device, "akle:last-account");
+      expect(await deleteAccount(device)).toBe("deleted");
+      makeRoom();
+
+      const bo = await signIn(server, device, "Bo", "merge");
+
+      expect(sentStates(device.storage)).toEqual(["accepted"]);
+      expect(read(device.storage, "akle:account")).toMatchObject(bo);
+      expect(read(device.storage, "akle:account").deleted).toBeUndefined();
+      expect(server.sqlite.query("SELECT COUNT(*) AS n FROM trip_results").get()).toEqual({ n: 1 });
+    });
+
+    test("what was set aside comes back later, and the account's games never join it", async () => {
+      const server = api();
+      const device = browser(server, { playerId: PLAYER_ID, history: { 55: PERFEKT } });
+      keep(device.storage, "akle:last-account", { id: "ada", username: "Ada" });
+      const before = device.everything();
+      await signIn(server, device, "Bo", "keep-apart");
+      keep(device.storage, "akle:history", { 54: PLUS_ONE });
+      const makeRoom = refuseToStore(device, "akle:last-account");
+
+      expect(await deleteAccount(device)).toBe("deleted");
+
+      expect(isAnythingParked(device.storage)).toBe(true);
+      makeRoom();
+      expect(await continueWithoutAccount(device)).toBe("left");
+      expect(device.everything()).toEqual(before);
+    });
+  });
+
   test("needs a recent login, and changes nothing without one", async () => {
     const server = api();
     const device = browser(server, { history: { 55: PERFEKT } });
