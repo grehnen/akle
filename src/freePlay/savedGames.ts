@@ -129,6 +129,18 @@ export function updateSaveSendState<Save extends SendState>(
   });
 }
 
+/** As `updateSaveSendState` for every save, each `change` also told which save it is. */
+export function changeEverySendState<Save extends SendState>(
+  storage: KeyValueStorage,
+  kind: SavedGameKind<Save>,
+  change: (state: SendState, save: Save) => SendState,
+): void {
+  updateEverySave(storage, kind, (save) => {
+    const { sent: _sent, failedSends: _failed, ...rest } = save;
+    return { ...rest, ...change(sendStateOf(save), save) } as Save;
+  });
+}
+
 /**
  * Makes every save the server counted unsent again, for a player who withdrew from global statistik:
  * a later _Gå med_ sends them under the new ID. Rejected and given-up marks stay.
