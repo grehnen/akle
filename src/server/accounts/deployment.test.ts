@@ -105,14 +105,31 @@ describe("login codes in production", () => {
 
   test.each([
     ["E_RECIPIENT_SUPPRESSED", "undeliverable"],
-    ["E_SENDER_DOMAIN_NOT_AVAILABLE", "unavailable"],
-    ["E_DAILY_LIMIT_EXCEEDED", "unavailable"],
-    [undefined, "unavailable"],
+    ["E_RECIPIENT_NOT_ALLOWED", "undeliverable"],
+    ["E_VALIDATION_ERROR", "refused"],
+    ["E_FIELD_MISSING", "refused"],
+    ["E_SENDER_NOT_VERIFIED", "refused"],
+    ["E_SENDER_DOMAIN_NOT_AVAILABLE", "refused"],
+    ["E_EMAIL_SENDING_NOT_READY", "refused"],
+    ["E_RECIPIENT_PLAN_RESTRICTED", "refused"],
+    ["E_ACCOUNT_SUSPENDED", "refused"],
+    ["E_RATE_LIMIT_EXCEEDED", "refused"],
+    ["E_DAILY_LIMIT_EXCEEDED", "refused"],
+    ["E_DELIVERY_FAILED", "unclear"],
+    ["E_INTERNAL_SERVER_ERROR", "unclear"],
+    [undefined, "unclear"],
   ] as const)("answer %p from the email service with %p", async (code, outcome) => {
     const { binding } = emailBinding(Object.assign(new Error("no"), { code }));
     const delivery = productionDeployment(SENDER).loginDelivery({ DB: d1, EMAIL: binding }, 0);
 
     expect(await delivery!.deliver("ada@example.com", "12345678")).toBe(outcome);
+  });
+
+  test("are certainly not sent when the binding refuses the message itself", async () => {
+    const { binding } = emailBinding(new TypeError("no"));
+    const delivery = productionDeployment(SENDER).loginDelivery({ DB: d1, EMAIL: binding }, 0);
+
+    expect(await delivery!.deliver("ada@example.com", "12345678")).toBe("refused");
   });
 });
 
