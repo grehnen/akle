@@ -97,6 +97,38 @@ describe("the history", () => {
     expect(readHistory(storage)[5]?.won).toBe(false);
   });
 
+  describe("over an entry synced from another device", () => {
+    const synced = (entry: object) => {
+      const storage = memoryStorage();
+      storage.setItem(
+        "akle:history",
+        JSON.stringify({ 4: { ...entry, sent: { answer: "duplicate" }, synced: true } }),
+      );
+      return storage;
+    };
+    const PLUS_ONE = { won: true, extra: 1, perfect: false, hintsUsed: 0, emojiLine: "🟥✅✅" };
+
+    test("a better finish replaces it, to be sent and synced anew", () => {
+      const storage = synced(PLUS_ONE);
+      recordFinishedGame(storage, graph, game(4, "A", "B"));
+      expect(readHistory(storage)[4]).toEqual({
+        won: true,
+        extra: 0,
+        perfect: true,
+        hintsUsed: 0,
+        emojiLine: "✅✅",
+      });
+    });
+
+    test("a finish no better leaves it alone", () => {
+      const storage = synced(PLUS_ONE);
+      const before = readHistory(storage);
+      recordFinishedGame(storage, graph, game(4, "W2", "A", "B"));
+      recordFinishedGame(storage, graph, game(4, ...far));
+      expect(readHistory(storage)).toEqual(before);
+    });
+  });
+
   test("unreadable data reads as an empty history", () => {
     const storage = memoryStorage();
     storage.setItem("akle:history", "[1,2");

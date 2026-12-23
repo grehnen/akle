@@ -2,6 +2,7 @@ import type { DailyTrip } from "../daily/dailyTrip";
 import { type Game, type GuessCard, reviewGame } from "../engine/game";
 import type { SendState } from "../globalStats/sentMarker";
 import type { GraphVersion } from "../graph/graphVersion";
+import { betterHistoryEntry } from "./historyMerge";
 import { type KeyValueStorage, readJson, writeJson } from "./storage";
 
 const HISTORY_KEY = "akle:history";
@@ -15,6 +16,11 @@ export type HistoryEntry = {
   hintsUsed: number;
   /** One ✅/🟩/🟧/🟥 per counted guess, in guess order. */
   emojiLine: string;
+  /**
+   * Set while signed in, once the account's history has this game or a better one of the trip;
+   * `refused` when the server wouldn't take it, so that it is only here. Unset is yet to be synced.
+   */
+  synced?: true | "refused";
 } & SendState;
 
 export type History = Record<number, HistoryEntry>;
@@ -30,14 +36,18 @@ export function readHistory(storage: KeyValueStorage): History {
     : {};
 }
 
-/** The history with a finished game's entry added once; an unfinished game or an already recorded trip is left alone. */
+/**
+ * The history with a finished game's entry added once; an unfinished game or an already recorded
+ * trip is left alone. Only a synced entry, which may be another device's game, gives way to a
+ * better one, which is then sent and synced anew.
+ */
 export function withFinishedGame(
   history: History,
   graph: GraphVersion,
   game: Game<DailyTrip>,
 ): History {
   const review = reviewGame(graph, game);
-  if (review.status === "playing" || history[game.trip.number] !== undefined) return history;
+  if (review.status === "playing") return history;
   const entry: HistoryEntry = {
     won: review.status === "won",
     extra: review.extra ?? null,
@@ -45,10 +55,12 @@ export function withFinishedGame(
     hintsUsed: review.hintsUsed,
     emojiLine: emojiLine(review.cards),
   };
+  const recorded = history[game.trip.number];
+  if (recorded && !(recorded.synced && betterHistoryEntry(entry, recorded))) return history;
   return { ...history, [game.trip.number]: entry };
 }
 
-/** Writes a finished game's entry once; an unfinished game or an already recorded trip is left alone. */
+/** Writes a finished game's entry, as `withFinishedGame` adds it. */
 export function recordFinishedGame(
   storage: KeyValueStorage,
   graph: GraphVersion,
@@ -56,8 +68,12 @@ export function recordFinishedGame(
 ): void {
   const history = readHistory(storage);
   const updated = withFinishedGame(history, graph, game);
-  if (updated !== history) writeJson(storage, HISTORY_KEY, updated);
+  if (updated !== history) writeHistory(storage, updated);
 }
+
+/** Replaces the whole history; false when the browser wouldn't store it, and the old one stays. */
+export const writeHistory = (storage: KeyValueStorage, history: History): boolean =>
+  writeJson(storage, HISTORY_KEY, history);
 
 /** Rewrites a recorded trip's entry in place; a trip not recorded is left alone. */
 export function updateHistoryEntry(
@@ -67,6 +83,5 @@ export function updateHistoryEntry(
 ): void {
   const history = readHistory(storage);
   const entry = history[tripNumber];
-  if (entry !== undefined)
-    writeJson(storage, HISTORY_KEY, { ...history, [tripNumber]: update(entry) });
+  if (entry !== undefined) writeHistory(storage, { ...history, [tripNumber]: update(entry) });
 }
