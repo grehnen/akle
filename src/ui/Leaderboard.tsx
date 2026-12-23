@@ -6,18 +6,19 @@ import {
   clearNickname,
   saveNickname,
 } from "../globalStats/apiClient";
-import type { Caller } from "../globalStats/caller";
+import { type Caller, isAccountCaller } from "../globalStats/caller";
 import type { SendStatus } from "../globalStats/sentMarker";
 import { boardName } from "./boardName";
 import { JoinCard } from "./JoinCard";
 import {
+  countedResultWord,
   type JoinedTabState,
   OWN_RESULT_NOTES,
   type OwnResultNote,
   useJoinedLoad,
 } from "./joinedTab";
 import type { GlobalStatsSession } from "./useGlobalStatsSession";
-import { NicknameField } from "./NicknameField";
+import { NicknameField, UsernameLine } from "./NicknameField";
 import { SignedOutNote } from "./SignedOutNote";
 import "./Leaderboard.css";
 
@@ -43,7 +44,7 @@ type LeaderboardPanelProps<Row extends LeaderboardRowBase> = {
   session: GlobalStatsSession;
   /** Where the result on screen stands with the server; none while it has no save. */
   status: SendStatus | undefined;
-  /** Whether the counted row is the result on the device, else a note says the first counts. */
+  /** Whether the counted row is the result on the device, else a note says which one counts. */
   isDeviceResult: (own: Row) => boolean;
   /** The cells after a row's rank and name, such as its outcome, time and score. */
   renderCells: (row: Row) => ReactNode;
@@ -88,7 +89,9 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
       <LeaderboardTab
         state={state}
         ownResult={status === "counted" ? undefined : status}
-        firstResultCounted={own !== null && !isDeviceResult(own)}
+        otherResultCounted={
+          own !== null && !isDeviceResult(own) ? countedResultWord(caller) : undefined
+        }
         unrankedNote={status === "counted" && own === null ? unrankedNote : undefined}
         onJoin={onJoin}
         onRetry={() => {
@@ -98,14 +101,17 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
         onShowAll={() => setAll(true)}
         renderCells={renderCells}
         renderNickname={(nickname) =>
-          caller && (
+          caller &&
+          (isAccountCaller(caller) ? (
+            <UsernameLine username={nickname} />
+          ) : (
             <NicknameField
               nickname={nickname}
               onSave={(name) => saveNickname(fetch, caller, name)}
               onClear={() => clearNickname(fetch, caller)}
               onChanged={() => setNicknameChanges((count) => count + 1)}
             />
-          )
+          ))
         }
       />
     </section>
@@ -116,8 +122,8 @@ type LeaderboardTabProps<Row extends LeaderboardRowBase> = {
   state: JoinedTabState<ShownBoard<Row>>;
   /** Set when the player's own result isn't counted (yet): the board shows without _Du_. */
   ownResult?: OwnResultNote;
-  /** Set when the counted result isn't the one on the device: a note says the first counts. */
-  firstResultCounted?: boolean;
+  /** Which result counts, set when it isn't the one on the device: a note says so. */
+  otherResultCounted?: string;
   /** Set when the player's own result counts in the pool but isn't on the board. */
   unrankedNote?: string;
   onJoin: () => void;
@@ -137,7 +143,7 @@ type LeaderboardTabProps<Row extends LeaderboardRowBase> = {
 export function LeaderboardTab<Row extends LeaderboardRowBase>({
   state,
   ownResult,
-  firstResultCounted = false,
+  otherResultCounted,
   unrankedNote,
   onJoin,
   onRetry,
@@ -177,8 +183,8 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
             </button>
           )}
           {ownResult && <p className="leaderboard-note">{OWN_RESULT_NOTES[ownResult]}</p>}
-          {!ownResult && firstResultCounted && (
-            <p className="leaderboard-note">Topplistan räknar ditt första resultat</p>
+          {!ownResult && otherResultCounted && (
+            <p className="leaderboard-note">Topplistan räknar ditt {otherResultCounted} resultat</p>
           )}
           {unrankedNote && <p className="leaderboard-note">{unrankedNote}</p>}
           {renderNickname?.(board.nickname)}
