@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { completeSignIn, signOut } from "./accounts/signIn";
+import { globalStatsOver } from "./globalStats/globalStats";
 import { memoryStorage } from "./progress/storage";
 import { api, PLAYER_ID, type SignedInDevice } from "./server/testApi";
 import { buttonNamed, recordingFetch, setUpAppPage } from "./testSupport/appPage";
 
-const { openTab, click, play, comeBackOnline } = await setUpAppPage();
+const { openTab, click, play, comeBackOnline, tellOtherTabs } = await setUpAppPage();
 
 type Server = ReturnType<typeof api>;
 
@@ -186,6 +188,54 @@ describe("today's trip, already finished on another device", () => {
       ...PERFEKT,
       sent: { answer: "accepted" },
     });
+  });
+});
+
+describe("who the device is, changing under open tabs", () => {
+  test("a player ID left beside the account is merged on load, and never sent as", async () => {
+    const server = api();
+    const ada = await server.signIn();
+    const recorder = recordingFetch(server, { cookie: ada.cookie });
+    const storage = signedInTo(ada);
+    storage.setItem("akle:player", JSON.stringify(PLAYER_ID));
+    storage.setItem("akle:history", JSON.stringify({ 55: PERFEKT }));
+
+    const tab = await openTab(storage, recorder.fetch);
+    await play(tab, PERFECT);
+
+    // Pools around the shown one load ahead without saying who asks, as ever.
+    const sent = recorder.requests.filter(({ method }) => method === "POST");
+    expect(sent.map(({ headers }) => headers["akle-account"])).toEqual(sent.map(() => ada.id));
+    expect(recorder.requests.some(({ headers }) => "akle-player-id" in headers)).toBe(false);
+    expect(storage.getItem("akle:player")).toBeNull();
+    for (const trip of [55, 56]) {
+      expect(read(storage, "akle:history")[trip]).toEqual({
+        ...PERFEKT,
+        sent: { answer: "accepted" },
+        synced: true,
+      });
+    }
+  });
+
+  test("an open board follows another tab signing in, and out", async () => {
+    const server = api();
+    const ada = await server.signIn();
+    const recorder = recordingFetch(server, { cookie: ada.cookie });
+    const storage = memoryStorage();
+    const tab = await openTab(storage, recorder.fetch);
+    await play(tab, PERFECT);
+    await click(buttonNamed(tab, "Global statistik"));
+    expect(tab.querySelector(".join-card")).not.toBeNull();
+    const otherTab = { storage, ...globalStatsOver(storage, recorder.fetch) };
+
+    await completeSignIn(otherTab, ada);
+    await tellOtherTabs("akle:account");
+    expect(tab.querySelector(".join-card")).toBeNull();
+    expect(tab.querySelector("#result-panel-global li[aria-current]")?.textContent).toContain("Du");
+
+    await signOut(otherTab);
+    await tellOtherTabs("akle:account");
+    expect(tab.querySelector(".join-card")).not.toBeNull();
   });
 });
 
