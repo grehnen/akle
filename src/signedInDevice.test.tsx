@@ -239,6 +239,41 @@ describe("who the device is, changing under open tabs", () => {
   });
 });
 
+describe("a board left open in one tab while another changes who the device is", () => {
+  const guessed = (tab: HTMLElement) => tab.querySelector(".board, main")?.textContent ?? "";
+
+  test("Håll isär takes the unfinished game off it, and signing out brings it back", async () => {
+    const server = api();
+    const bo = await server.signIn("Bo");
+    const recorder = recordingFetch(server, { cookie: bo.cookie });
+    const storage = memoryStorage();
+    storage.setItem("akle:last-account", JSON.stringify({ id: "acc-1", username: "Ada" }));
+    storage.setItem("akle:history", JSON.stringify({ 55: PERFEKT }));
+    const tab = await openTab(storage, recorder.fetch);
+    await play(tab, ["X1"]);
+    expect(guessed(tab)).toContain("X1");
+    const otherTab = { storage, ...globalStatsOver(storage, recorder.fetch) };
+
+    await completeSignIn(otherTab, bo, "keep-apart");
+    await tellOtherTabs("akle:account");
+    expect(guessed(tab)).not.toContain("X1");
+    await play(tab, PERFECT);
+
+    // Bo's own game, sent at once: Perfekt, with nothing of what was guessed before.
+    expect(read(storage, "akle:history")[56]).toMatchObject({
+      ...PERFEKT,
+      sent: { answer: "accepted" },
+      synced: true,
+    });
+
+    expect(await signOut(otherTab)).toBe("signed-out");
+    await tellOtherTabs("akle:account");
+    expect(guessed(tab)).toContain("X1");
+    expect(read(storage, "akle:history")).toEqual({ 55: PERFEKT });
+    expect(read(storage, "akle:game")).toEqual({ tripNumber: 56, guesses: ["X1"] });
+  });
+});
+
 describe("a session that has ended", () => {
   test.each(["Fördelning", "Topplista"])("%s says so instead of loading", async (view) => {
     const storage = signedInTo({ id: "acc-1", username: "Ada" });
@@ -252,6 +287,27 @@ describe("a session that has ended", () => {
     expect(alert?.textContent).toBe("Du är utloggad. Logga in igen.");
     expect(alert?.querySelector("a")?.getAttribute("href")).toBe("/konto");
     expect(read(storage, "akle:history")).toEqual({ 56: PERFEKT });
+  });
+
+  test.each(["Fördelning", "Topplista"])("%s loads once another tab signs in", async (view) => {
+    const server = api();
+    const ada = await server.signIn();
+    const storage = signedInTo(ada);
+    const recorder = recordingFetch(server);
+    const tab = await openTab(storage, recorder.fetch);
+    await play(tab, PERFECT);
+    await click(buttonNamed(tab, "Global statistik"));
+    await click(buttonNamed(tab, view));
+    const alert = () => tab.querySelector('#result-panel-global [role="alert"]');
+    expect(alert()).not.toBeNull();
+
+    recorder.cookie = ada.cookie;
+    await completeSignIn({ storage, ...globalStatsOver(storage, recorder.fetch) }, ada);
+    await tellOtherTabs("akle:account");
+    expect(alert()).toBeNull();
+    // The other tab's sweep has had its answer by now.
+    await tellOtherTabs("akle:history");
+    expect(tab.querySelector("#result-panel-global li[aria-current]")?.textContent).toContain("Du");
   });
 
   test("a player merged into an account elsewhere loses no result either", async () => {

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { DailyPool } from "../api/contract";
 import type { Caller } from "../globalStats/caller";
 import { type PoolCache, tripsAround } from "../globalStats/poolCache";
+import { useSignInsSinceOver } from "./useSignInsSinceOver";
 
 /**
  * What the Global statistik tab shows: the _Gå med_ card until the player joins, then a pool, or
@@ -32,17 +33,22 @@ export function useDailyPool({
   tripNumber,
   today,
   caller,
+  signIn,
   sending,
-  reload,
+  reload: reloadAsked,
 }: {
   cache: PoolCache;
   tripNumber: number;
   /** Today's trip: nothing past it loads ahead. */
   today: number;
   caller: Caller | undefined;
+  signIn: string | null;
   sending: Promise<unknown> | undefined;
   reload: string;
 }): PoolState {
+  const [signIns, noteOver] = useSignInsSinceOver(signIn);
+  const reload = `${reloadAsked}:${signIns}`;
+  const onSignedOut = useEffectEvent(noteOver);
   const [shown, setShown] = useState<{ request: Request; tripNumber: number; pool: DailyPool }>();
   const [failed, setFailed] = useState<{ request: Request; kind: "unavailable" | "signed-out" }>();
   const previous = useRef<Request>(undefined);
@@ -61,6 +67,7 @@ export function useDailyPool({
       const reply = await cache.load(tripNumber, caller, { fresh });
       if (!current) return;
       if (reply.kind !== "ok") {
+        if (reply.kind === "signed-out") onSignedOut();
         setFailed({
           request: asked,
           kind: reply.kind === "signed-out" ? "signed-out" : "unavailable",

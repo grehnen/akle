@@ -17,14 +17,19 @@ import { betterHistoryEntry } from "../progress/historyMerge";
 import { type KeyValueStorage, removeKey } from "../progress/storage";
 import { mergeDevicePlayer, syncHistory } from "./accountClient";
 import { SIGNED_IN_ACCOUNT_KEY } from "./accountsShown";
-import { keepSignedInAccount, readSignedInAccount, type SignedInAccount } from "./signedInAccount";
+import {
+  keepSignedInAccount,
+  readSignedInAccount,
+  type SignedInAccount,
+  storedSignIn,
+} from "./signedInAccount";
 
 /** What starts a sync. A finish and a sign-in wait their turn; the others skip it if one runs. */
 export type SyncTrigger = "load" | "online" | "finish" | "sign-in";
 
 /**
  * How a sync went. `signed-out`: the server says the session is over; nothing more is asked until
- * the page loads again or the player signs in. `failed`: tried again at the next trigger.
+ * the page loads again or the player signs in, here or in another tab. `failed`: tried again at the next trigger.
  * `busy`: another tab, or this one, is already at it.
  */
 export type SyncOutcome = "synced" | "not-signed-in" | "signed-out" | "failed" | "busy";
@@ -36,7 +41,7 @@ export type AccountSync = {
    * Without an account on the device it does nothing at all.
    */
   sync(trigger: SyncTrigger): Promise<SyncOutcome>;
-  /** Whether the server has said, since the page loaded, that the device's session is over. */
+  /** Whether the server has said that the session is over, and nobody has signed in since. */
   signedOut(): boolean;
   /** How many friend requests waited for an answer at the last sync; 0 before one. */
   friendRequests(): number;
@@ -72,15 +77,17 @@ export function createAccountSync({
   const notify = () => {
     for (const listener of listeners) listener();
   };
-  let signedOutFrom: string | undefined;
-  let friendRequests = 0;
+  /** The sign-in the server said was over, as `storedSignIn`. */
+  let overSignIn: string | undefined;
+  const isOver = () => overSignIn !== undefined && storedSignIn(storage) === overSignIn;
+  let friendRequests = { accountId: "", waiting: 0 };
 
   /** Whether the device still has the account a request was made for: else its reply is dropped. */
   const stillOn = (account: SignedInAccount) => readSignedInAccount(storage)?.id === account.id;
 
   function endedFor(account: SignedInAccount): SyncOutcome {
     if (!stillOn(account)) return "failed";
-    signedOutFrom = account.id;
+    overSignIn = storedSignIn(storage) ?? undefined;
     notify();
     return "signed-out";
   }
@@ -105,7 +112,7 @@ export function createAccountSync({
   async function syncNow(): Promise<SyncOutcome> {
     const account = readSignedInAccount(storage);
     if (!account) return "not-signed-in";
-    if (signedOutFrom === account.id) return "signed-out";
+    if (isOver()) return "signed-out";
     const merged = await mergeLeftoverPlayer(account);
     if (merged !== "synced") return merged;
 
@@ -134,7 +141,7 @@ export function createAccountSync({
     // Read afresh: a trip may have been finished while the reply was on its way.
     const history = readHistory(storage);
     if (!writeHistory(storage, withReply(history, reply, sent))) return false;
-    friendRequests = reply.friendRequests;
+    friendRequests = { accountId: account.id, waiting: reply.friendRequests };
     keepSignedInAccount(storage, {
       id: account.id,
       username: reply.username,
@@ -152,9 +159,9 @@ export function createAccountSync({
         lock ? syncNow() : Promise.resolve("busy"),
       );
     },
-    signedOut: () =>
-      signedOutFrom !== undefined && readSignedInAccount(storage)?.id === signedOutFrom,
-    friendRequests: () => friendRequests,
+    signedOut: isOver,
+    friendRequests: () =>
+      readSignedInAccount(storage)?.id === friendRequests.accountId ? friendRequests.waiting : 0,
     subscribe(listener) {
       listeners.add(listener);
       const onStorage = (event: StorageEvent) => {
@@ -169,12 +176,10 @@ export function createAccountSync({
     },
     whileChangingIdentity: (change) =>
       locks.request(SYNC_LOCK, {}, async () => {
-        const before = readSignedInAccount(storage)?.id;
         try {
           return await change(syncNow);
         } finally {
-          signedOutFrom = undefined;
-          if (readSignedInAccount(storage)?.id !== before) friendRequests = 0;
+          overSignIn = undefined;
           notify();
         }
       }),

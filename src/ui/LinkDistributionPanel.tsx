@@ -39,13 +39,13 @@ export function LinkDistributionPanel<Own, Pool extends { own: Own | null }>({
   /** The pool's chart, marking the player's own column only when `own` is given. */
   renderChart: (pool: Pool, own: Own | undefined) => ReactNode;
 }) {
-  const { fetch, caller, sending, onJoin, onRetry } = session;
+  const { fetch, caller, signIn, sending, onJoin, onRetry } = session;
   const [attempt, setAttempt] = useState(0);
   const load = useCallback(
     () => loadPool(fetch, caller, linkPayload),
     [loadPool, fetch, caller, linkPayload],
   );
-  const state = useJoinedLoad(load, { caller, sending, reload: `${status}:${attempt}` });
+  const state = useJoinedLoad(load, { caller, signIn, sending, reload: `${status}:${attempt}` });
   switch (state.kind) {
     case "not-joined":
       return <JoinCard teaser="distribution" onJoin={onJoin} />;

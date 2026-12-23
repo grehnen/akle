@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { ApiReply } from "../globalStats/apiClient";
 import { type Caller, isAccountCaller } from "../globalStats/caller";
+import { useSignInsSinceOver } from "./useSignInsSinceOver";
 
 /**
  * What a Topplista or a link's Fördelning shows: the _Gå med_ card until the player joins, then what it loads, or
@@ -25,17 +26,22 @@ export function useJoinedLoad<Loaded>(
   load: () => Promise<ApiReply<Loaded>>,
   {
     caller,
+    signIn,
     sending,
-    reload,
+    reload: reloadAsked,
     refresh,
   }: {
     caller: Caller | undefined;
+    signIn: string | null;
     sending: Promise<unknown> | undefined;
     reload: string;
     refresh?: unknown;
   },
 ): JoinedTabState<Loaded> {
   const [shown, setShown] = useState<{ key: unknown[]; state: JoinedTabState<Loaded> }>();
+  const [signIns, noteOver] = useSignInsSinceOver(signIn);
+  const reload = `${reloadAsked}:${signIns}`;
+  const onSignedOut = useEffectEvent(noteOver);
   const key = [load, caller, sending, reload];
   useEffect(() => {
     if (!caller) return;
@@ -48,6 +54,7 @@ export function useJoinedLoad<Loaded>(
         reply.kind === "ok"
           ? { kind: "loaded", loaded: reply.value }
           : { kind: reply.kind === "signed-out" ? "signed-out" : "unavailable" };
+      if (state.kind === "signed-out") onSignedOut();
       setShown({ key: [load, caller, sending, reload], state });
     };
     void run();

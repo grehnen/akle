@@ -295,6 +295,48 @@ describe("signing out", () => {
   });
 });
 
+describe("a tab that found the session over", () => {
+  test("goes on once another tab has signed in to the account again", async () => {
+    const server = api();
+    const device = browser(server, { history: { 54: PERFEKT } });
+    await signIn(server, device, "Ada");
+    server.sqlite.run("DELETE FROM sessions");
+    keep(device.storage, "akle:history", { ...device.history(), 55: PERFEKT });
+    const [syncing, sending] = [device.openTab(), device.openTab()];
+    expect(await syncing.accountSync.sync("load")).toBe("signed-out");
+    await sending.sender.sweep("load");
+    expect(syncing.accountSync.signedOut()).toBe(true);
+    // Until then neither asks the server again.
+    device.recorder.requests = [];
+    await syncing.accountSync.sync("online");
+    await sending.sender.sweep("online");
+    expect(device.recorder.calls()).toEqual([]);
+
+    await signIn(server, device, "Ada");
+    expect(syncing.accountSync.signedOut()).toBe(false);
+    keep(device.storage, "akle:history", { ...device.history(), 56: PLUS_ONE });
+    await sending.sender.sweep("online");
+    await syncing.accountSync.sync("online");
+
+    expect(device.history()[56]).toEqual({ ...PLUS_ONE, ...COUNTED, synced: true });
+  });
+});
+
+test("a tab forgets the account's friend requests when another tab signs out of it", async () => {
+  const server = api();
+  const device = browser(server);
+  const ada = await signIn(server, device, "Ada");
+  const bo = await server.signIn("Bo");
+  server.sqlite.run("INSERT INTO friend_requests VALUES (?, ?, 1, NULL)", [bo.id, ada.id]);
+  const otherTab = device.openTab();
+  await otherTab.accountSync.sync("load");
+  expect(otherTab.accountSync.friendRequests()).toBe(1);
+
+  await signOut(device);
+
+  expect(otherTab.accountSync.friendRequests()).toBe(0);
+});
+
 describe("Slå ihop", () => {
   test("adds the earlier account's history to the new one, counting nothing twice", async () => {
     const server = api();

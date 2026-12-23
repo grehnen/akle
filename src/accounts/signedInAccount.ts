@@ -25,6 +25,18 @@ export function readSignedInAccount(storage: KeyValueStorage): SignedInAccount |
   };
 }
 
+/**
+ * The account as stored, to compare: once the server says its session is over, it is written anew
+ * only when the player signs in again, in any tab.
+ */
+export function storedSignIn(storage: KeyValueStorage): string | null {
+  try {
+    return storage.getItem(SIGNED_IN_ACCOUNT_KEY);
+  } catch {
+    return null;
+  }
+}
+
 /** A revision as the server takes it: a whole number at least 0. */
 const isRevision = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0;

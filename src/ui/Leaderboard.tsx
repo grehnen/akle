@@ -84,7 +84,7 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
   unrankedNote,
   renderCells,
 }: LeaderboardPanelProps<Row>) {
-  const { fetch, caller, storage, sending, onJoin, onRetry } = session;
+  const { fetch, caller, signIn, storage, sending, onJoin, onRetry } = session;
   const accountId = accountIdOf(caller);
   const [attempt, setAttempt] = useState(0);
   const [all, setAll] = useState(false);
@@ -107,6 +107,7 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
   // A Smeknamn change refreshes the board in place, so its line keeps focus where it was.
   const state = useJoinedLoad(load, {
     caller,
+    signIn,
     sending,
     reload: `${status}:${attempt}`,
     refresh: nicknameChanges,
