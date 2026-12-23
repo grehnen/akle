@@ -199,6 +199,23 @@ describe("a merged player", () => {
     expect(everything(server)).toEqual(before);
   });
 
+  test("keeps results under different scoring versions apart", async () => {
+    const { server, ada } = await bothPlayed();
+    server.sqlite.run("UPDATE daily_results SET scoring_version = 2 WHERE player_hash = ?", [
+      PLAYER_HASH,
+    ]);
+    const results = () =>
+      server.sqlite
+        .query("SELECT trip_number, scoring_version, extra, away FROM daily_results ORDER BY 1, 2")
+        .values();
+    const before = results();
+    expect(before).toHaveLength(3);
+
+    await merge(server, ada, { playerId: PLAYER_ID });
+
+    expect(results()).toEqual(before);
+  });
+
   test("leaves every other player's results and counts alone", async () => {
     const { server, ada } = await bothPlayed();
     await send(server, byId(OTHER_PLAYER_ID), dailyPool(50).ladder[5]![0]);
