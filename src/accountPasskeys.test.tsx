@@ -261,7 +261,7 @@ describe("logging in with a passkey", () => {
 
   test("one the account no longer has says so, and a new try gets new options", async () => {
     const server = await adaWithPasskey();
-    server.sqlite.run("DELETE FROM passkeys");
+    server.sqlite.run("UPDATE passkeys SET credential_id = 'another'");
     const { tab, recorder } = await signedOut(server);
 
     await press(buttonNamed(tab, "Logga in med passkey"));
@@ -273,6 +273,20 @@ describe("logging in with a passkey", () => {
     expect(
       recorder.calls().filter((call) => call === "POST /api/passkeys/login/options"),
     ).toHaveLength(2);
+  });
+
+  test("while nobody at all has a passkey, points to the emailed code", async () => {
+    const server = await adaWithPasskey();
+    server.sqlite.run("DELETE FROM passkeys");
+    const { tab } = await signedOut(server);
+
+    await press(buttonNamed(tab, "Logga in med passkey"));
+
+    // Only the one that added it.
+    expect(browser.dialogs).toBe(1);
+    expect(alert(tab)).toBe(
+      "Det går inte att logga in med passkey just nu. Använd en kod i stället.",
+    );
   });
 
   test("left for the emailed code meanwhile, it doesn't sign anyone in", async () => {
