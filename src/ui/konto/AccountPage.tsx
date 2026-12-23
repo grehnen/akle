@@ -331,10 +331,12 @@ function OpenAccountPage({
       case "merge":
         return (
           <>
-            <StepHeading>Slå ihop statistiken?</StepHeading>
+            <StepHeading>
+              {step.question.statistics ? "Slå ihop statistiken?" : "Slå ihop?"}
+            </StepHeading>
             <MergeQuestion
               username={step.account.username}
-              previousUsername={step.question.previousUsername}
+              question={step.question}
               busy={cancelling}
               error={
                 cancelError ??

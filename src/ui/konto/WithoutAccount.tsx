@@ -32,7 +32,7 @@ export function WithoutAccount({
       <p>
         {setAside
           ? "Enhetens egen statistik är undansparad. Den kommer tillbaka om du fortsätter utan konto, och en daglig resa som du har börjat på med kontot försvinner då."
-          : "Statistiken på enheten finns kvar om du fortsätter utan konto."}
+          : "Statistiken på enheten finns kvar om du fortsätter utan konto, och en daglig resa som du har börjat på också."}
       </p>
       {losing && (
         <p id={warning}>

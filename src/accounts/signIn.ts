@@ -10,6 +10,7 @@ import type { GlobalStats } from "../globalStats/globalStats";
 import { type SendState, sendStateOf, sendStatus, settled } from "../globalStats/sentMarker";
 import { allOrNothing } from "../progress/allOrNothing";
 import { readHistory, writeHistory } from "../progress/history";
+import { readGameSlot } from "../progress/savedGame";
 import type { KeyValueStorage } from "../progress/storage";
 import { endSession, eraseAccount, loadAccount } from "./accountClient";
 import { unsyncedTrips } from "./accountSync";
@@ -36,6 +37,10 @@ export type AccountDevice = GlobalStats & { storage: KeyValueStorage };
 export type MergeQuestion = {
   /** The account the device last had; a deleted one has no username any more, so it is null. */
   previousUsername: string | null;
+  /** Whether there are finished games to mix up. */
+  statistics: boolean;
+  /** Whether a daily trip is begun and not finished, which counts for whoever finishes it. */
+  unfinishedTrip: boolean;
 };
 
 /** The player's answer, with the question it was given to, for `completeSignIn` to check. */
@@ -44,11 +49,14 @@ export type MergeAnswer = { how: "merge" | "keep-apart"; question: MergeQuestion
 export const isSameQuestion = (
   one: MergeQuestion | undefined,
   other: MergeQuestion | undefined,
-): boolean => one?.previousUsername === other?.previousUsername;
+): boolean =>
+  one?.previousUsername === other?.previousUsername &&
+  one?.statistics === other?.statistics &&
+  one?.unfinishedTrip === other?.unfinishedTrip;
 
 /**
  * Whether signing in to `account` must first ask _Slå ihop_, _Håll isär_ or _Avbryt_: only when the
- * device last had another account, and has finished games to mix up.
+ * device last had another account, and has games to mix up.
  */
 export function mergeQuestion(
   storage: KeyValueStorage,
@@ -56,12 +64,19 @@ export function mergeQuestion(
 ): MergeQuestion | undefined {
   const previous = readSignedInAccount(storage) ?? readLastAccount(storage);
   if (!previous || (!isDeleted(previous) && previous.id === account.id)) return undefined;
-  const hasFinishedGames =
-    Object.keys(readHistory(storage)).length > 0 ||
+  const history = readHistory(storage);
+  const statistics =
+    Object.keys(history).length > 0 ||
     finishedTripSaves(storage).length > 0 ||
     finishedItinerarySaves(storage).length > 0;
-  if (!hasFinishedGames) return undefined;
-  return { previousUsername: isDeleted(previous) ? null : previous.username };
+  const daily = readGameSlot(storage);
+  const unfinishedTrip =
+    daily !== undefined &&
+    (daily.guesses.length > 0 || daily.hintsTaken > 0) &&
+    !history[daily.tripNumber];
+  if (!statistics && !unfinishedTrip) return undefined;
+  const previousUsername = isDeleted(previous) ? null : previous.username;
+  return { previousUsername, statistics, unfinishedTrip };
 }
 
 /**
@@ -140,7 +155,7 @@ export async function checkSession({ fetch, storage }: AccountDevice): Promise<S
 
 /**
  * Signs out, once all that was finished as the account has reached the server: the results can't
- * be sent as anyone else. The history stays, unless the device's own was set aside: then that comes
+ * be sent as anyone else. The history and an unfinished daily trip stay, unless the device's own was set aside: then that comes
  * back. `failed` leaves the device signed in, and so does `session-over`: the server has ended the
  * session with results still unsent, which only signing in again saves (`losesResults`).
  */
