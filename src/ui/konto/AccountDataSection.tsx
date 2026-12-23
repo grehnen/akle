@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { loadAccountExport } from "../../accounts/accountClient";
 import { type AccountDevice, deleteAccount } from "../../accounts/signIn";
 import type { AccountName } from "../../api/accountContract";
@@ -103,8 +103,17 @@ function DeleteDialog({
   const [confirming, setConfirming] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  // Closed while the code is being checked, the dialog must not go on to delete anything.
+  const isOpen = useRef(false);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
+
   const erase = async () => {
-    if (busy) return;
+    if (busy || !isOpen.current) return;
     setFailed(false);
     setBusy(true);
     const outcome = await deleteAccount(device);
@@ -122,19 +131,19 @@ function DeleteDialog({
     <Modal
       label="Radera kontot"
       className="account-dialog"
-      onClose={() => !busy && onClose()}
+      onClose={onClose}
       footer={
         confirming ? undefined : (
           <>
+            <button type="button" aria-disabled={busy} onClick={() => !busy && onClose()}>
+              Avbryt
+            </button>
             <button
               type="button"
               className="account-secondary"
               aria-disabled={busy}
-              onClick={() => !busy && onClose()}
+              onClick={() => void erase()}
             >
-              Avbryt
-            </button>
-            <button type="button" aria-disabled={busy} onClick={() => void erase()}>
               Radera kontot
             </button>
           </>
@@ -144,10 +153,6 @@ function DeleteDialog({
       {confirming ? (
         <>
           <h2>Bekräfta att det är du</h2>
-          <p>
-            Skriv adressen du loggar in med på <strong>{account.username}</strong>, så mejlar vi en
-            kod.
-          </p>
           <ConfirmLogin
             fetch={device.fetch}
             clock={clock}

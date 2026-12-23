@@ -8,7 +8,7 @@ import { WRONG_ACCOUNT } from "./messages";
 
 /**
  * _Bekräfta att det är du_, for what only a recent login may do: logs in to the same account again
- * by an emailed code. For a dialog's body, after a few words on why.
+ * by an emailed code. For a dialog's body, under its heading.
  */
 export function ConfirmLogin({
   fetch,
@@ -28,12 +28,18 @@ export function ConfirmLogin({
   const [wrongAccount, setWrongAccount] = useState(false);
   if (!code) {
     return (
-      <EmailForm
-        fetch={fetch}
-        focusOnOpen
-        initialError={wrongAccount ? WRONG_ACCOUNT : undefined}
-        onSent={({ loginId, email }) => setCode({ loginId, email, since: clock() })}
-      />
+      <>
+        <p>
+          Skriv adressen du loggar in med på <strong>{account.username}</strong>, så mejlar vi en
+          kod.
+        </p>
+        <EmailForm
+          fetch={fetch}
+          focusOnOpen
+          initialError={wrongAccount ? WRONG_ACCOUNT : undefined}
+          onSent={({ loginId, email }) => setCode({ loginId, email, since: clock() })}
+        />
+      </>
     );
   }
   return (
