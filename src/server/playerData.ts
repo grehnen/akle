@@ -1,5 +1,5 @@
 import type { PlayerExport } from "../api/contract";
-import type { D1Database } from "./d1";
+import type { D1Database, D1PreparedStatement } from "./d1";
 import { ITINERARY_BOARD } from "./itineraryResult";
 import { type BoardTable, storedFields } from "./leaderboard";
 import type { Player } from "./player";
@@ -59,26 +59,28 @@ const boardResult = <Fields>(board: BoardTable<Fields>, row: Row) => ({
  * histogram only adds, so their daily results stay in its counts as anonymous numbers.
  */
 export async function deletePlayer(db: D1Database, player: Player): Promise<void> {
-  await deletePlayersWhere(db, "id_hash = ?1", player.idHash);
+  await db.batch(playerDeletion(db, player));
 }
+
+/** The statements of `deletePlayer`, for a batch that deletes more. */
+export const playerDeletion = (db: D1Database, player: Player): D1PreparedStatement[] =>
+  deletePlayersWhere(db, "id_hash = ?1", player.idHash);
 
 /**
  * Expires every player last seen before `day` (YYYY-MM-DD), erasing them as `deletePlayer`
  * does: their result rows and `players` rows go, their daily counts stay.
  */
 export async function deletePlayersLastSeenBefore(db: D1Database, day: string): Promise<void> {
-  await deletePlayersWhere(db, "last_seen < ?1", day);
+  await db.batch(deletePlayersWhere(db, "last_seen < ?1", day));
 }
 
 /** Deletes the `players` rows matching `condition` (bound to `value`) and all their results. */
-async function deletePlayersWhere(db: D1Database, condition: string, value: string) {
+function deletePlayersWhere(db: D1Database, condition: string, value: string) {
   const players = `SELECT id_hash FROM players WHERE ${condition}`;
-  await db.batch(
-    [
-      `DELETE FROM daily_results WHERE player_hash IN (${players})`,
-      `DELETE FROM trip_results WHERE player_hash IN (${players})`,
-      `DELETE FROM itinerary_results WHERE player_hash IN (${players})`,
-      `DELETE FROM players WHERE ${condition}`,
-    ].map((query) => db.prepare(query).bind(value)),
-  );
+  return [
+    `DELETE FROM daily_results WHERE player_hash IN (${players})`,
+    `DELETE FROM trip_results WHERE player_hash IN (${players})`,
+    `DELETE FROM itinerary_results WHERE player_hash IN (${players})`,
+    `DELETE FROM players WHERE ${condition}`,
+  ].map((query) => db.prepare(query).bind(value));
 }

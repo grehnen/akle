@@ -203,6 +203,8 @@ export interface AccountExport extends PlayerExport {
   /** Times here are ISO 8601, as in the rest of the export. */
   passkeys: { id: string; createdAt: string; lastUsedAt: string | null }[];
   sessions: { createdAt: string; expiresAt: string }[];
+  /** The ID hashes of the players merged into the account, as `player.idHash` was in their exports. */
+  claimedPlayers: string[];
   history: (SyncedHistoryEntry & { away: number | null })[];
   friends: { username: string; since: string }[];
   friendRequests: {
