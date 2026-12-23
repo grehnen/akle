@@ -199,14 +199,14 @@ function AccountSection() {
       <ul>
         <li>en hash av din mejladress, aldrig själva adressen</li>
         <li>
-          ditt användarnamn, när kontot skapades och vilket datum den här texten hade när du
-          godkände den
+          ditt användarnamn, också i en förenklad form så att inga två namn blir för lika, när
+          kontot skapades och vilket datum den här texten hade när du godkände den
         </li>
         <li>en hash av varje spelar-ID som har slagits ihop med kontot</li>
         <li>
           dina färdigspelade dagliga resor, så att statistiken och sviten blir likadana på alla dina
           enheter: resans nummer, en färgmarkering för varje gissning, antal ledtrådar och hur det
-          gick. Vilka kommuner du gissade på sparas inte.
+          gick, och hur många gånger listan har ändrats. Vilka kommuner du gissade på sparas inte.
         </li>
         <li>
           för varje webbläsare där du är inloggad: en hash av kakans innehåll, när du loggade in,
@@ -217,6 +217,7 @@ function AccountSection() {
           (till exempel på enheten eller via USB) och när den skapades och senast användes. Ditt
           fingeravtryck, ditt ansikte och din PIN-kod skickas aldrig till Åkle.
         </li>
+        <li>medan du lägger till en passkey: en hash av en engångskod och när den går ut</li>
         <li>
           dina vänner, dina vänförfrågningar och din vänlänk, med när ni blev vänner, när en
           förfrågan skickades eller nekades och när länken går ut
@@ -316,7 +317,10 @@ function AccountSection() {
           Uppgifterna om en kod raderas inom tre dagar. Raderar du kontot tas hashen av adressen
           bort från dem direkt.
         </li>
-        <li>Inloggningar och vänlänkar som har gått ut raderas inom ett dygn.</li>
+        <li>
+          Inloggningar, vänlänkar och påbörjade försök att lägga till en passkey som har gått ut
+          raderas inom ett dygn.
+        </li>
         <li>
           Säger du nej till en vänförfrågan sparas det så länge båda kontona finns, så att samma
           person inte kan fråga dig igen. Det tas bort om ni blir vänner ändå.
@@ -336,10 +340,15 @@ function AccountSection() {
         och ha kvar kontot: vill du ta tillbaka ditt samtycke raderar du det.
       </p>
       <p>
-        Några uppgifter är inte med i exporten: vänförfrågningar du har sagt nej till, vänlänkar som
-        har gått ut, uppgifterna om koder, när en inloggning senast förnyades, och varje passkeys
-        publika nyckel, räknare och hur den kan nås. Dem får du om du mejlar. Har någon annan sagt
-        nej till din förfrågan står den som väntande.
+        Exporten har med allt som servern har sparat om kontot, även vänförfrågningar du har sagt
+        nej till, utom det här: hashen av kakans innehåll, uppgifterna om mejlade koder, påbörjade
+        försök att lägga till en passkey och vänförfrågningar du har tagit tillbaka. När koderna
+        skickades och användes får du veta om du mejlar.
+      </p>
+      <p>
+        Har någon annan sagt nej till din förfrågan står den som väntande i exporten. Tar du
+        tillbaka en förfrågan som den andra har sagt nej till finns den kvar på servern, men den
+        syns varken för dig eller i exporten.
       </p>
       <p>
         Kan du inte logga in, eller går det inte att radera kontot på kontosidan, mejlar du till
