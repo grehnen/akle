@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ApiReply } from "../globalStats/apiClient";
-import type { Caller } from "../globalStats/caller";
+import { type Caller, isAccountCaller } from "../globalStats/caller";
 
 /**
  * What a Topplista or a link's Fördelning shows: the _Gå med_ card until the player joins, then what it loads, or
@@ -60,6 +60,10 @@ export function useJoinedLoad<Loaded>(
   const fresh = shown && shown.key.every((part, index) => part === key[index]);
   return fresh ? shown.state : { kind: "loading" };
 }
+
+/** Which of a player's results counts: an account's best, else the first the server got. */
+export const countedResultWord = (caller: Caller | undefined) =>
+  isAccountCaller(caller) ? "bästa" : "första";
 
 /** Why the player's own row isn't marked: their result is still unsent, or can't count. */
 export type OwnResultNote = "unsent" | "not-counted";

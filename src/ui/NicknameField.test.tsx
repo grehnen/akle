@@ -196,6 +196,20 @@ describe("the Smeknamn form", () => {
     expect(calls.changed).toBe(1);
   });
 
+  test("a name taken as a username is refused as the name's own fault, back in the field", async () => {
+    const { container, calls } = await mountField({
+      save: async () => ({ kind: "refused", status: 409 }),
+    });
+    await click(buttonNamed(container, "Välj smeknamn"));
+
+    await click(buttonNamed(container, "Spara"));
+
+    expect(alertText(container)).toBe("Namnet är upptaget. Välj ett annat.");
+    expect(nicknameInput(container).getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(nicknameInput(container));
+    expect(calls.changed).toBe(0);
+  });
+
   test.each([
     [
       { kind: "refused", status: 422 } as const,

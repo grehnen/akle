@@ -3,7 +3,7 @@ import type { ApiFetch, ApiReply } from "../globalStats/apiClient";
 import type { Caller } from "../globalStats/caller";
 import type { SendStatus } from "../globalStats/sentMarker";
 import { JoinCard } from "./JoinCard";
-import { OWN_RESULT_NOTES, useJoinedLoad } from "./joinedTab";
+import { countedResultWord, OWN_RESULT_NOTES, useJoinedLoad } from "./joinedTab";
 import { PoolUnavailable } from "./PoolUnavailable";
 import { SignedOutNote } from "./SignedOutNote";
 import { type Figure, FigureList } from "./StatsPanel";
@@ -74,7 +74,9 @@ export function LinkDistributionPanel<Own, Pool extends { own: Own | null }>({
           </div>
           {ownResult && <p className="global-stats-note">{OWN_RESULT_NOTES[ownResult]}</p>}
           {own !== undefined && own !== deviceResult && (
-            <p className="global-stats-note">Fördelningen räknar ditt första resultat</p>
+            <p className="global-stats-note">
+              Fördelningen räknar ditt {countedResultWord(caller)} resultat
+            </p>
           )}
         </>
       );
