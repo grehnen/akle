@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { INVITE_DAYS } from "../api/accountContract";
 import { PrivacyNotice } from "./PrivacyNotice";
 
 const text = (markup: string) =>
@@ -35,6 +36,7 @@ describe("the privacy notice", () => {
       "Vem ser vad?",
       "Hur länge sparas uppgifterna?",
       "Dina rättigheter",
+      "Om du skapar ett konto",
       "Bra att veta",
       "Din data",
     ]);
@@ -62,11 +64,13 @@ describe("the privacy notice", () => {
     );
   });
 
-  test("says no IP addresses or cookies are stored, that Cloudflare limits calls per IP address and uses IP addresses itself", () => {
+  test("says no IP addresses are stored and no cookie without an account, that Cloudflare limits calls per IP address and uses IP addresses itself", () => {
     const markup = renderToStaticMarkup(<PrivacyNotice />);
     const notice = text(markup);
 
-    expect(notice).toContain("Åkle sparar inga IP-adresser och använder inga kakor.");
+    expect(notice).toContain(
+      "Åkle sparar inga IP-adresser och använder inga kakor, förutom en nödvändig kaka om du loggar in på ett konto.",
+    );
     expect(notice).toContain(
       "Cloudflare, som driver servern, tar emot din IP-adress när sidan och svaren skickas till dig, men Åkle loggar inga anrop. För att stoppa missbruk begränsar Cloudflare hur många anrop som kan göras från samma IP-adress på kort tid. Cloudflare får också använda IP-adresser för att skydda sina tjänster mot attacker, enligt Cloudflares integritetspolicy",
     );
@@ -74,6 +78,31 @@ describe("the privacy notice", () => {
     expect(notice).not.toContain("31 dagar");
     expect(notice).toContain("IMY");
     expect(notice).toContain("13 år");
+  });
+
+  describe("on accounts", () => {
+    const notice = text(renderToStaticMarkup(<PrivacyNotice />));
+
+    test.each([
+      ["the hash of the address", "en hash av din mejladress, aldrig själva adressen"],
+      ["that a known address can be checked", "redan känner till din adress kan kontrollera"],
+      ["that asking for a code is enough", "även om du aldrig skapar något konto"],
+      ["who sends the mail", "lämnar Åkle adressen till Cloudflare, som skickar mejlet"],
+      ["the suppression list", "kan Cloudflare spara adressen i en spärrlista"],
+      ["merged player IDs", "en hash av varje spelar-ID som har slagits ihop med kontot"],
+      ["the synced history", "en färgmarkering för varje gissning, antal ledtrådar"],
+      ["passkeys", "dess ID och publika nyckel, en räknare, hur den kan nås"],
+      ["the IP addresses counted", "Räkningen finns bara i serverns arbetsminne"],
+      ["the login kept in the tab", "sparar fliken ett inloggnings-ID, en tid och ibland ett"],
+      ["what stays at sign-out", "När du loggar ut finns statistiken kvar på enheten"],
+      ["the invite link", `Länken gäller i ${INVITE_DAYS} dagar`],
+      ["the codes' cleanup", "Uppgifterna om en kod raderas inom tre dagar."],
+      ["expiry", "Har du inte använt det på 12 månader raderas det automatiskt"],
+      ["what the export leaves out", "Några uppgifter är inte med i exporten"],
+      ["how an emailed request is confirmed", "skriver först till kontots adress och väntar"],
+    ])("tells %s", (_, wording) => {
+      expect(notice).toContain(wording);
+    });
   });
 
   test("shows Visa e-postadress in place of the contact address, which isn't in the markup", () => {
