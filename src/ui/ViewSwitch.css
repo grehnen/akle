@@ -1,0 +1,21 @@
+.stats-view-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+
+.stats-view-switch button {
+  min-width: 0;
+  padding: 0.4rem 0.75rem;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.stats-view-switch button[aria-pressed="true"] {
+  background: var(--rule);
+  color: var(--text);
+}
