@@ -28,13 +28,16 @@ export const foldLetters = (text: string) =>
 /** Letters `foldLetters` keeps, as no accent makes them, that a username still folds. */
 const USERNAME_FOLDS: Record<string, string> = { ı: "i", ł: "l", đ: "d" };
 
+/** Every character that renders as nothing, such as what glues an emoji sequence together. */
+const RENDERS_AS_NOTHING = /\p{Default_Ignorable_Code_Point}/gu;
+
 /**
  * The folded form of a username, which is what must be unique: _Snabb Älg7_, _snabbälg7_ and
- * _SnabbÄlg-7_ are one name, _Alg_ and _Älg_ two. NFKC, folded as `foldLetters` does, then without
- * spaces, `-`, `_` and emoji variation selectors. Takes a name `cleanNickname` let through; an
- * empty key (a name such as `--`) can't be a username.
+ * _SnabbÄlg-7_ are one name, _Alg_ and _Älg_ two. Characters that render as nothing go first, then
+ * NFKC, folded as `foldLetters` does, without spaces, `-` and `_`. Takes a name `cleanNickname` let
+ * through; an empty key (a name such as `--`) can't be a username.
  */
 export const usernameKey = (name: string): string =>
-  foldLetters(name.normalize("NFKC"))
+  foldLetters(name.replace(RENDERS_AS_NOTHING, "").normalize("NFKC"))
     .replace(/[ıłđ]/g, (letter) => USERNAME_FOLDS[letter]!)
-    .replace(/[ _-]|\uFE0E|\uFE0F/g, "");
+    .replace(/[ _-]/g, "");
