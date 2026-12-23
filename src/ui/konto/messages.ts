@@ -5,7 +5,7 @@ import {
   NICKNAME_MIN_GRAPHEMES,
 } from "../../engine/nickname";
 import type { PasskeyAttempt } from "../../accounts/passkeys";
-import { MAX_PASSKEYS } from "../../api/accountContract";
+import { MAX_FRIENDS, MAX_PASSKEYS, MAX_WAITING_REQUESTS } from "../../api/accountContract";
 import type { ApiReply } from "../../globalStats/apiClient";
 
 /** What went wrong with a field's form, and whether it is what the field holds. */
@@ -63,6 +63,32 @@ export function codeCheckError(reply: Failure): FieldError {
     return failed(`Du har försökt många gånger. Vänta ${wait} och försök igen.`);
   }
   return failed("Det går inte att logga in just nu. Försök igen senare.");
+}
+
+/** Why someone couldn't be asked by username. */
+export function friendRequestError(reply: Failure): FieldError {
+  if (reply.kind === "refused" && reply.status === 400) {
+    return refusedValue("Det är ditt eget användarnamn.");
+  }
+  if (reply.kind === "refused" && reply.status === 404) {
+    return refusedValue("Det finns inget konto med det användarnamnet. Kontrollera stavningen.");
+  }
+  if (reply.kind === "refused" && reply.status === 409) {
+    return failed(
+      `Det går inte att skicka fler. Du kan ha högst ${MAX_FRIENDS} vänner och ${MAX_WAITING_REQUESTS} förfrågningar som väntar på svar.`,
+    );
+  }
+  if (reply.kind === "network-error") return failed(UNREACHABLE);
+  return failed("Förfrågan kunde inte skickas just nu. Försök igen senare.");
+}
+
+/** Why accepting, a request or an invite, made nobody friends. */
+export function friendshipError(reply: Failure): string {
+  if (reply.kind === "refused" && reply.status === 409) {
+    return `Det går inte, för en av er har redan ${MAX_FRIENDS} vänner.`;
+  }
+  if (reply.kind === "network-error") return UNREACHABLE;
+  return "Det gick inte just nu. Försök igen.";
 }
 
 type PasskeyFailure = Exclude<PasskeyAttempt<unknown>, { kind: "ok" }>;
