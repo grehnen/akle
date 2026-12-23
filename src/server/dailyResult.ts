@@ -52,9 +52,9 @@ export async function replayDailyGame(
 /**
  * Derives a backfilled daily result from its emoji line and the trip's distance: won when its
  * ✅ + 🟩 reach the distance, extra = guesses − distance, away = distance − (✅ + 🟩), Perfekt
- * a win with extra 0 and no hints. Undefined when the trip can't count (as for a live game) or
- * the line is implausible: not ✅🟩🟧🟥 only, longer than the trip's guess limit, or more ✅ + 🟩
- * than the distance.
+ * a win on ✅ alone without hints, as for a live game. Undefined when the trip can't count (as
+ * for a live game) or the line is implausible: not ✅🟩🟧🟥 only, longer than the trip's guess
+ * limit, or more ✅ + 🟩 than the distance.
  */
 export async function deriveBackfilledDaily(
   data: GameData,
@@ -78,7 +78,7 @@ export async function deriveBackfilledDaily(
     trip: tripNumber,
     won,
     ...(won ? { extra } : { away: distance - onRoute }),
-    perfect: won && extra === 0 && hintsUsed === 0,
+    perfect: won && hintsUsed === 0 && feedback.every((mark) => mark === "✅"),
     hintsUsed,
     backfilled: true,
   };
