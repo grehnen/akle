@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import type { ApiFetch } from "../globalStats/apiClient";
-import { type Caller, isAccountCaller, readCaller } from "../globalStats/caller";
+import { type Caller, isAccountCaller, playerCaller, readCaller } from "../globalStats/caller";
 import type { GlobalStats } from "../globalStats/globalStats";
 import { joinGlobalStats } from "../globalStats/playerId";
 import type { KeyValueStorage } from "../progress/storage";
@@ -67,8 +67,9 @@ export function useGlobalStatsSession({
     fetch: globalStats.fetch,
     sending,
     onJoin: () => {
-      joinGlobalStats(storage);
-      setCaller(readCaller(storage));
+      const playerId = joinGlobalStats(storage);
+      // Without one, another tab has signed in since the card was shown.
+      setCaller(playerId === undefined ? readCaller(storage) : playerCaller(playerId));
       const sentOwn = sendOwnOnJoin ? sendOwnOnJoin() : sendAtOnce();
       if (!sentOwn) void globalStats.sender.sweep("join");
     },
