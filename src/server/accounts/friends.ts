@@ -1,12 +1,14 @@
 import {
   type AccountName,
+  type FriendInvite,
   type FriendRequestResponse,
   type FriendsResponse,
+  INVITE_DAYS,
   MAX_FRIENDS,
   MAX_WAITING_REQUESTS,
 } from "../../api/accountContract";
 import { usernameKey } from "../../engine/usernameKey";
-import { sha256Hex } from "../crypto";
+import { randomToken, sha256Hex } from "../crypto";
 import type { D1Database, D1PreparedStatement, D1Value } from "../d1";
 
 /*
@@ -64,7 +66,7 @@ async function accountKnownAs(
 
 /**
  * Makes `me` and `other` friends if `agreed` holds and both have room, and clears every request
- * between friends. `agreed` is SQL on ?1 (`me`), ?2 (`other`) and ?4 on, for `values`.
+ * between friends. `agreed` is SQL on ?1 (`me`), ?2 (`other`), ?3 (`now`) and ?4 on, for `values`.
  */
 const becomeFriends = (
   db: D1Database,
@@ -91,8 +93,12 @@ const becomeFriends = (
     .bind(me, other),
 ];
 
-/** An account's friends and requests, each oldest first. */
-export async function readFriends(db: D1Database, me: string): Promise<FriendsResponse> {
+/** An account's friends and requests, each oldest first, and its open invite link. */
+export async function readFriends(
+  db: D1Database,
+  me: string,
+  now: number,
+): Promise<FriendsResponse> {
   const listed = (table: string, other: string, condition: string) =>
     db
       .prepare(
@@ -102,12 +108,20 @@ export async function readFriends(db: D1Database, me: string): Promise<FriendsRe
          WHERE ${condition} ORDER BY time, accounts.id`,
       )
       .bind(me);
-  const [friends, incoming, outgoing] = await db.batch<AccountName & { time: number }>([
+  type Row = AccountName & { time: number };
+  const [friends, incoming, outgoing] = await db.batch<Row>([
     listed("friendships", "friend_id", "account_id = ?1"),
     listed("friend_requests", "from_id", "to_id = ?1 AND declined_at IS NULL"),
     listed("friend_requests", "to_id", "from_id = ?1 AND friend_requests.created_at > 0"),
   ]);
-  const requests = (rows: (AccountName & { time: number })[]) =>
+  const invite = await db
+    .prepare(
+      `SELECT token, expires_at AS expiresAt FROM friend_invites
+       WHERE account_id = ?1 AND expires_at > ?2`,
+    )
+    .bind(me, now)
+    .first<FriendInvite>();
+  const requests = (rows: Row[]) =>
     Promise.all(
       rows.map(async ({ id, username, time }) => ({
         id: await idFor(me, id),
@@ -125,7 +139,7 @@ export async function readFriends(db: D1Database, me: string): Promise<FriendsRe
     ),
     incoming: await requests(incoming!.results),
     outgoing: await requests(outgoing!.results),
-    invite: null,
+    invite,
   };
 }
 
@@ -185,7 +199,8 @@ export async function acceptRequest(
 
 /**
  * Declines the request from the player known as `id`, or takes back the one to them. There is never
- * one for each to see: asking someone who asks makes friends.
+ * one for each to see: asking someone who asks makes friends. Declining closes one's own invite
+ * link too, or the other could use it to become a friend all the same.
  */
 export async function dropRequest(
   db: D1Database,
@@ -196,6 +211,9 @@ export async function dropRequest(
   const other = await accountKnownAs(db, me, id);
   if (other === undefined) return;
   await db.batch([
+    db
+      .prepare(`DELETE FROM friend_invites WHERE account_id = ?1 AND ${WAITING_FOR_ANSWER}`)
+      .bind(me, other),
     db
       .prepare(
         `UPDATE friend_requests SET declined_at = ?3
@@ -213,15 +231,73 @@ export async function dropRequest(
   ]);
 }
 
-/** Ends the friendship with the player known as `id`, for both. */
+/**
+ * Ends the friendship with the player known as `id`, for both, and closes one's own invite link, or
+ * the other could use it to become a friend again; also when the other has just ended it.
+ */
 export async function endFriendship(db: D1Database, me: string, id: string): Promise<void> {
   const other = await accountKnownAs(db, me, id);
-  if (other === undefined) return;
+  await db.batch([
+    db
+      .prepare(
+        `DELETE FROM friendships
+         WHERE (account_id = ?1 AND friend_id = ?2) OR (account_id = ?2 AND friend_id = ?1)`,
+      )
+      .bind(me, other ?? null),
+    closeInvite(db, me),
+  ]);
+}
+
+/** Makes the account a new invite link, in place of any it had. */
+export async function createInvite(db: D1Database, me: string, now: number): Promise<FriendInvite> {
+  const invite = { token: randomToken(16), expiresAt: now + INVITE_DAYS * 24 * 60 * 60 * 1000 };
   await db
     .prepare(
-      `DELETE FROM friendships
-       WHERE (account_id = ?1 AND friend_id = ?2) OR (account_id = ?2 AND friend_id = ?1)`,
+      `INSERT INTO friend_invites (account_id, token, expires_at) VALUES (?1, ?2, ?3)
+       ON CONFLICT (account_id) DO UPDATE SET
+         token = excluded.token, expires_at = excluded.expires_at`,
     )
-    .bind(me, other)
+    .bind(me, invite.token, invite.expiresAt)
     .run();
+  return invite;
+}
+
+export const closeInvite = (db: D1Database, me: string): D1PreparedStatement =>
+  db.prepare("DELETE FROM friend_invites WHERE account_id = ?1").bind(me);
+
+/** Who made an invite link, while it is open. */
+export const inviterOf = (
+  db: D1Database,
+  token: string,
+  now: number,
+): Promise<AccountName | null> =>
+  db
+    .prepare(
+      `SELECT accounts.id, players.nickname AS username
+       FROM friend_invites JOIN accounts ON accounts.id = friend_invites.account_id
+         JOIN players ON players.id_hash = accounts.player_hash
+       WHERE token = ?1 AND expires_at > ?2`,
+    )
+    .bind(token, now)
+    .first<AccountName>();
+
+/** Makes the account friends with the `inviter` whose link it is; fine if they already are. */
+export async function acceptInvite(
+  db: D1Database,
+  me: string,
+  inviter: string,
+  token: string,
+  now: number,
+): Promise<FriendshipResult> {
+  const linkIsOpen = `EXISTS (SELECT 1 FROM friend_invites
+    WHERE account_id = ?2 AND expires_at > ?3 AND token = ?4)`;
+  const results = await db.batch([
+    ...becomeFriends(db, me, inviter, now, linkIsOpen, [token]),
+    db
+      .prepare(`SELECT ${ARE_FRIENDS} AS friends, ${linkIsOpen} AS open`)
+      .bind(me, inviter, now, token),
+  ]);
+  const standing = results.at(-1)!.results[0]!;
+  if (standing.friends === 1) return "friends";
+  return standing.open === 1 ? "limit" : "gone";
 }
