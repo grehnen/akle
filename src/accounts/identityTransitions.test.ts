@@ -35,7 +35,8 @@ import { continueWithoutAccount, deleteAccount, mergeQuestion, signOut } from ".
  *
  * Each test finishes a daily trip, a free-play trip and a resplan at every step, sent and unsent,
  * and then asks the server who has them. A result finished as an account may count only for that
- * account, or for the one that _Slå ihop_ moves it to. Once its account is deleted, with nothing
+ * account, or for the one that _Slå ihop_ moves it to. The exception is a daily trip left unfinished
+ * with nothing set aside: it stays on the device, and counts for whoever finishes it. Once its account is deleted, with nothing
  * set aside, it is the device's own, as after _Lämna global statistik_.
  */
 
@@ -306,6 +307,184 @@ describe("Bo kept apart", () => {
     for (const [username, history] of Object.entries(synced(server))) {
       expect(history.filter((name) => name.startsWith("bo") !== (username === "Bo"))).toEqual([]);
     }
+  });
+});
+
+describe("Bo merged without having played", () => {
+  test.each(names(BEFORE))(
+    "%s: what was there is in Bo's history, for every device",
+    async (before) => {
+      const server = api();
+      const device = browser(server);
+      await BEFORE[before](server, device);
+      const there = Object.keys(device.history());
+
+      await signIn(server, device, "Bo", "merge");
+
+      expect(synced(server).Bo?.map((name) => String(dailyOf(name as GameName)))).toEqual(there);
+      const elsewhere = browser(server);
+      await signIn(server, elsewhere, "Bo");
+      expect(Object.keys(elsewhere.history())).toEqual(there);
+    },
+  );
+});
+
+describe("Bo kept apart without having played", () => {
+  const cases = names(BEFORE).flatMap((before) =>
+    names(LEAVE).map((leave) => [before, leave] as const),
+  );
+
+  test.each(cases)("%s; Bo: %s: the device is as it was", async (before, leave) => {
+    const server = api();
+    const device = browser(server);
+    await BEFORE[before](server, device);
+    const own = device.everything();
+
+    await signIn(server, device, "Bo", "keep-apart");
+    expect(device.history()).toEqual({});
+    await LEAVE[leave](server, device);
+
+    expect(device.everything()).toEqual(own);
+    expect(counted(server).Bo).toBeUndefined();
+  });
+});
+
+describe("a daily trip left unfinished", () => {
+  const UNFINISHED = { tripNumber: dailyOf("bo"), guesses: ["B", "C"] };
+  /** The next to play finishes what is in the game slot, if anything is. */
+  const finishIt = ({ storage, history }: Browser) => {
+    const slot = read(storage, "akle:game");
+    if (slot) keep(storage, "akle:history", { ...history(), [slot.tripNumber]: PERFEKT });
+    // Its guesses aren't a real game's, so the result goes out in the short form.
+    storage.removeItem("akle:game");
+    return slot;
+  };
+
+  test.each(names(LEAVE))("by Bo kept apart, %s: goes with Bo", async (leave) => {
+    const server = api();
+    const device = browser(server);
+    await BEFORE["signed out of Ada"](server, device);
+    expect(device.storage.getItem("akle:game")).toBeNull();
+    await signIn(server, device, "Bo", "keep-apart");
+    keep(device.storage, "akle:game", UNFINISHED);
+
+    await LEAVE[leave](server, device);
+
+    expect(finishIt(device)).toBeNull();
+    await join(device);
+    expect(counted(server)).toEqual({ Ada: ["ada"], device: ["own unsent"] });
+  });
+
+  test.each(names(LEAVE))(
+    "by Bo with nothing set aside, %s: whoever finishes it",
+    async (leave) => {
+      for (const next of ["device", "Bo", "Cia"]) {
+        const server = api();
+        const device = browser(server);
+        const bo = await signIn(server, device, "Bo");
+        keep(device.storage, "akle:game", UNFINISHED);
+        await LEAVE[leave](server, device);
+
+        if (next !== "device") {
+          const isAsked = mergeQuestion(device.storage, {
+            id: next === "Bo" ? bo.id : "cia",
+            username: next,
+          });
+          if (next === "Cia") expect(isAsked).toMatchObject({ unfinishedTrip: true });
+          else if (leave !== "Radera kontot") expect(isAsked).toBeUndefined();
+          await signIn(server, device, next, "merge");
+        }
+        expect(finishIt(device)).toEqual(UNFINISHED);
+        if (next === "device") await join(device);
+        else {
+          await device.sender.sweep("load");
+          await device.accountSync.sync("finish");
+        }
+
+        expect(counted(server)).toEqual({ [next]: ["bo: daily"] });
+      }
+    },
+  );
+
+  test("by the device, set aside for Bo: comes back to the device", async () => {
+    const server = api();
+    const device = browser(server);
+    await BEFORE["joined again since Ada"](server, device);
+    keep(device.storage, "akle:game", UNFINISHED);
+    await signIn(server, device, "Bo", "keep-apart");
+    expect(finishIt(device)).toBeNull();
+    expect(await signOut(device)).toBe("signed-out");
+
+    expect(finishIt(device)).toEqual(UNFINISHED);
+    await device.sender.sweep("load");
+
+    expect(counted(server)).toEqual({ Ada: ["ada"], device: ["bo: daily", "own", "own unsent"] });
+  });
+});
+
+describe("two tabs", () => {
+  test.each(["merge", "keep-apart"] as const)(
+    "a tab open since before sends each game as who it was finished as, Bo: %s",
+    async (how) => {
+      const server = api();
+      const device = browser(server);
+      const otherTab = { ...device, ...device.openTab() };
+      await signIn(server, device, "Ada");
+      await finishAndSend(otherTab, "ada");
+      expect(await signOut(device)).toBe("signed-out");
+      finish(otherTab, "own unsent");
+      await otherTab.sender.sweep("online");
+      expect(await otherTab.accountSync.sync("online")).toBe("not-signed-in");
+
+      await signIn(server, device, "Bo", how);
+      await finishAndSend(otherTab, "bo");
+      endSessions(server);
+      finish(otherTab, "bo unsent");
+      await otherTab.sender.sweep("load");
+      expect(await otherTab.accountSync.sync("load")).toBe("signed-out");
+      await signIn(server, device, "Bo");
+      await otherTab.sender.sweep("online");
+      expect(await otherTab.accountSync.sync("online")).toBe("synced");
+      expect(await signOut(otherTab)).toBe("signed-out");
+      await join(device);
+
+      const own: Record<string, string[]> =
+        how === "merge"
+          ? { Bo: ["bo", "bo unsent", "own unsent"] }
+          : { Bo: ["bo", "bo unsent"], device: ["own unsent"] };
+      expect(counted(server)).toEqual({ Ada: ["ada"], ...own });
+    },
+  );
+});
+
+describe("results the server won't take now", () => {
+  const cases = (["merge", "keep-apart"] as const).flatMap((how) =>
+    (["comes back", "Logga ut ändå"] as const).map((then) => [how, then] as const),
+  );
+
+  test.each(cases)("Bo: %s; %s", async (how, then) => {
+    const server = api();
+    const device = browser(server);
+    await BEFORE["joined again since Ada"](server, device);
+    await signIn(server, device, "Bo", how);
+    await finishAndSend(device, "bo");
+    finish(device, "bo unsent");
+    device.recorder.intercept = ({ path }) =>
+      path === "/api/results" ? new Response(null, { status: 500 }) : undefined;
+    for (let press = 0; press < 6; press++) expect(await signOut(device)).toBe("unsent");
+
+    if (then === "comes back") device.recorder.intercept = undefined;
+    expect(await signOut(device, { losing: then === "Logga ut ändå" })).toBe("signed-out");
+    device.recorder.intercept = undefined;
+    await join(device);
+
+    const bos = then === "comes back" ? ["bo", "bo unsent"] : ["bo"];
+    expect(counted(server)).toEqual({
+      Ada: ["ada"],
+      ...(how === "merge"
+        ? { Bo: [...bos, "own", "own unsent"] }
+        : { Bo: bos, device: ["own", "own unsent"] }),
+    });
   });
 });
 
