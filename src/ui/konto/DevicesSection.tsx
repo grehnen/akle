@@ -26,21 +26,26 @@ export function DevicesSection({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  /** Whether the last try left something unsent, which leaving would lose. */
+  const [losing, setLosing] = useState(false);
 
-  const signOutHere = async () => {
+  const signOutHere = async (options?: { losing: boolean }) => {
     if (busy) return;
     setError(undefined);
+    setLosing(false);
     setBusy(true);
-    const outcome = await signOut(device);
+    const outcome = await signOut(device, options);
     setBusy(false);
     if (outcome === "signed-out") onSignedOut();
     else if (outcome === "session-over") onSessionOver();
+    else if (outcome === "unsent") setLosing(true);
     else setError(NOT_SIGNED_OUT);
   };
 
   const signOutOthers = async () => {
     if (busy) return;
     setError(undefined);
+    setLosing(false);
     setBusy(true);
     const reply = await endOtherSessions(device.fetch, accountId);
     setBusy(false);
@@ -86,6 +91,22 @@ export function DevicesSection({
           </button>
         )}
       </div>
+      {losing && (
+        <>
+          <p role="alert" className="account-error">
+            {setAside
+              ? "Det finns resultat som inte har synkats än, så du är fortfarande inloggad. De går förlorade om du loggar ut nu. Försök igen om en stund om du vill ha kvar dem."
+              : "Det finns resultat som inte har skickats än, så du är fortfarande inloggad. De kommer aldrig med på topplistorna om du loggar ut nu. Försök igen om en stund om du vill ha med dem."}
+          </p>
+          <button
+            type="button"
+            className="account-secondary"
+            onClick={() => void signOutHere({ losing: true })}
+          >
+            Logga ut ändå
+          </button>
+        </>
+      )}
       {error !== undefined && (
         <p role="alert" className="account-error">
           {error}

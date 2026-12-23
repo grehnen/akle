@@ -658,6 +658,23 @@ describe("the account", () => {
     expect(storage.getItem("akle:account")).not.toBeNull();
   });
 
+  test("with a result that can't be sent it says so, and lets the player leave all the same", async () => {
+    const { storage, tab, recorder } = await asAda({ globalStatsOpen: false });
+    keep(storage, "akle:history", { 55: PERFEKT });
+    recorder.intercept = ({ path }) =>
+      path === "/api/results" ? new Response(null, { status: 500 }) : undefined;
+    expect(hasButton(tab, "Logga ut ändå")).toBe(false);
+
+    await click(buttonNamed(tab, "Logga ut"));
+
+    expect(alert(tab)).toBe(
+      "Det finns resultat som inte har skickats än, så du är fortfarande inloggad. De kommer aldrig med på topplistorna om du loggar ut nu. Försök igen om en stund om du vill ha med dem.",
+    );
+    await click(buttonNamed(tab, "Logga ut ändå"));
+    expect(notice(tab)).toBe("Du är utloggad. Statistiken på enheten finns kvar.");
+    expect(storage.getItem("akle:account")).toBeNull();
+  });
+
   test("everything can be exported to a file", async () => {
     const saved: { name: string; contents: string }[] = [];
     const { tab } = await asAda({ saveFile: (name, contents) => saved.push({ name, contents }) });
@@ -805,6 +822,23 @@ describe("once the session is over", () => {
     );
     await click(buttonNamed(tab, "Fortsätt utan konto"));
     expect(Object.keys(read(storage, "akle:history"))).toEqual(["55"]);
+  });
+
+  test("a game finished in another tab since the page opened is told of before it is lost", async () => {
+    const { tab, storage } = await ended();
+    closeTabs();
+    keep(storage, "akle:history", {});
+    const again = await openAccountPage(recordingFetch(api()), storage);
+    expect(tab.isConnected).toBe(false);
+    expect(again.textContent).not.toContain("Det finns resultat");
+    keep(storage, "akle:history", { 55: PERFEKT });
+
+    await click(buttonNamed(again, "Fortsätt utan konto"));
+
+    expect(again.textContent).toContain("Det finns resultat som inte har skickats än.");
+    expect(storage.getItem("akle:account")).not.toBeNull();
+    await click(buttonNamed(again, "Fortsätt utan konto"));
+    expect(storage.getItem("akle:account")).toBeNull();
   });
 
   test("a page left open finds out from an action, and from another tab", async () => {

@@ -265,6 +265,7 @@ function OpenAccountPage({
                 device={device}
                 setAside={setAside}
                 losing={losesResults(device) || (setAside && hasRefusedTrips(storage))}
+                onNowLosing={() => void checkAgain()}
                 onContinued={() =>
                   void checkAgain(
                     // What was set aside may be another account's, whose session is over.
