@@ -58,7 +58,7 @@ export function DevicesSection({
         {whereSignedIn(otherSessions)}{" "}
         {setAside
           ? "När du loggar ut visar enheten sin egen statistik igen, och en daglig resa som du har börjat på försvinner."
-          : "Statistiken på enheten finns kvar när du loggar ut."}
+          : "Statistiken på enheten finns kvar när du loggar ut, och en daglig resa som du har börjat på också."}
       </p>
       {setAside && hasRefusedTrips(device.storage) && (
         <p>

@@ -268,9 +268,10 @@ function AccountSection() {
       </p>
       <p>
         När du loggar ut finns statistiken kvar på enheten, även det som kom från dina andra
-        enheter, och enheten minns vilket konto du hade. Tänk på det om du delar enheten med någon.
-        Har du valt <em>Håll isär</em> får enheten i stället tillbaka det som har legat undansparat
-        i webbläsaren: sin egen statistik, sitt spelar-ID, en daglig resa som inte var färdigspelad
+        enheter, och en daglig resa som du har börjat på räknas för den som spelar klart den.
+        Enheten minns också vilket konto du hade. Tänk på det om du delar enheten med någon. Har du
+        valt <em>Håll isär</em> får enheten i stället tillbaka det som har legat undansparat i
+        webbläsaren: sin egen statistik, sitt spelar-ID, en daglig resa som inte var färdigspelad
         och vilket konto den hade innan.
       </p>
 
