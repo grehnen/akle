@@ -431,6 +431,22 @@ describe("signing in to another account than the device last had", () => {
     expect(hasButton(tab, "Fortsätt utan konto")).toBe(false);
   });
 
+  test("deleting the account with the device's own set aside takes an unfinished daily trip too, and says so", async () => {
+    const { tab, storage } = await asBo();
+    await click(buttonNamed(tab, "Håll isär"));
+    keep(storage, "akle:game", { tripNumber: 56, guesses: ["0180"] });
+
+    await click(buttonNamed(tab, "Radera kontot"));
+    const dialog = tab.querySelector("dialog")!;
+    expect(dialog.textContent).toContain(
+      "Enheten visar sin egen statistik igen, och en daglig resa som du har börjat på försvinner.",
+    );
+    await click(buttonNamed(dialog, "Radera kontot"));
+
+    expect(notice(tab)).toBe("Kontot är raderat. Enheten visar sin egen statistik igen.");
+    expect(storage.getItem("akle:game")).toBeNull();
+  });
+
   test("Avbryt ends the session and changes nothing on the device", async () => {
     const { tab, storage, recorder } = await asBo();
 
@@ -573,6 +589,7 @@ describe("the account", () => {
 
     await click(buttonNamed(tab, "Radera kontot"));
     expect(dialog(tab).textContent).toContain("Det går inte att ångra.");
+    expect(dialog(tab).textContent).not.toContain("börjat på försvinner");
     await click(buttonNamed(dialog(tab), "Radera kontot"));
 
     expect(notice(tab)).toBe("Kontot är raderat. Statistiken på enheten finns kvar.");
