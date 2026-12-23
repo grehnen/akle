@@ -42,19 +42,21 @@ export function useJoinedLoad<Loaded>(
   const [signIns, noteOver] = useSignInsSinceOver(signIn);
   const reload = `${reloadAsked}:${signIns}`;
   const onSignedOut = useEffectEvent(noteOver);
+  const signInNow = useEffectEvent(() => signIn);
   const key = [load, caller, sending, reload];
   useEffect(() => {
     if (!caller) return;
     let current = true;
     const run = async () => {
       await sending;
+      const signInAsked = signInNow();
       const reply = await load();
       if (!current) return;
       const state: JoinedTabState<Loaded> =
         reply.kind === "ok"
           ? { kind: "loaded", loaded: reply.value }
           : { kind: reply.kind === "signed-out" ? "signed-out" : "unavailable" };
-      if (state.kind === "signed-out") onSignedOut();
+      if (state.kind === "signed-out") onSignedOut(signInAsked);
       setShown({ key: [load, caller, sending, reload], state });
     };
     void run();
