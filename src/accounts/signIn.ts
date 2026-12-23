@@ -106,6 +106,7 @@ export async function completeSignIn(
     const signedIn = allOrNothing(storage, (kept) => {
       const ended = readSignedInAccount(kept);
       if (how === "keep-apart") parkDevice(kept);
+      else if (ended?.deleted) forgetCountedSends(kept);
       // What has counted for the account that was here stays there, and only that.
       else if (ended && ended.id !== id)
         settleSaves(kept, (save) => sendStatus(save) === "counted");
@@ -197,7 +198,9 @@ export const losesResults = (device: AccountDevice): boolean => unsavedResults(d
 
 /** The results `losesResults` is about, by key. */
 function unsavedResults({ storage, sender }: AccountDevice): string[] {
-  if (!readSignedInAccount(storage)) return [];
+  const account = readSignedInAccount(storage);
+  // Nobody can sign in to a deleted one again.
+  if (!account || account.deleted) return [];
   const unsynced = isAnythingParked(storage) ? unsyncedTrips(readHistory(storage)) : [];
   return [
     ...unsynced.map(({ trip }) => `history:${trip}`),
@@ -230,7 +233,8 @@ export const continueWithoutAccount = (
 
 /**
  * Deletes the account and everything the server holds for it. The device's statistics stay, or
- * those set aside come back, and then the account's go, synced or not.
+ * those set aside come back, and then the account's go, synced or not. Without room for that in the
+ * browser, the device keeps the account marked as deleted, until _Fortsätt utan konto_.
  * `login-needed`: only a recent login may, so confirm who is there first.
  */
 export async function deleteAccount(
@@ -244,7 +248,11 @@ export async function deleteAccount(
     if (reply.kind === "signed-out") return "signed-out";
     if (reply.kind === "refused" && reply.status === 403) return "login-needed";
     if (reply.kind !== "ok") return "failed";
-    leaveAccount(storage, { erased: true });
+    if (!leaveAccount(storage, { erased: true })) {
+      const { id, username } = account;
+      // Shorter than what it takes the place of, so there is room.
+      keepSignedInAccount(storage, { id, username, historyRevision: null, deleted: true });
+    }
     return "deleted";
   });
 }
@@ -267,12 +275,9 @@ function leaveAccount(storage: KeyValueStorage, { erased = false } = {}): boolea
     const account = readSignedInAccount(kept);
     if (!account) return;
     forgetSyncMarks(kept);
-    if (erased) {
+    if (erased || account.deleted) {
       keepLastAccount(kept, { deleted: true });
-      // A later _Gå med_ sends them again. Daily results keep their marks, as the counts they are
-      // in remain.
-      forgetCountedTripSends(kept);
-      forgetCountedItinerarySends(kept);
+      forgetCountedSends(kept);
     } else {
       keepLastAccount(kept, account);
       settleDailyResults(kept);
@@ -280,6 +285,15 @@ function leaveAccount(storage: KeyValueStorage, { erased = false } = {}): boolea
     }
     forgetSignedInAccount(kept);
   });
+}
+
+/**
+ * Once the account they counted for is deleted: a later _Gå med_ sends them again. Daily results
+ * keep their marks, as the counts they are in remain.
+ */
+function forgetCountedSends(storage: KeyValueStorage): void {
+  forgetCountedTripSends(storage);
+  forgetCountedItinerarySends(storage);
 }
 
 /** Settles the free-play trips and resplans finished on the device, or those that `which` says. */
