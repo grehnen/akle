@@ -1,8 +1,12 @@
 /** A JSON answer. API answers are never cached: pools change with every result. */
-export function json(body: unknown, status = 200): Response {
+export function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      ...headers,
+    },
   });
 }
 
@@ -48,4 +52,20 @@ export function parseJsonBody(body: string): unknown {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The JSON object in the body, or the answer that refuses it: 413 over `limit` bytes, 400 for
+ * anything else. Its fields are still to be checked.
+ */
+export async function readJsonObject(
+  request: Request,
+  limit: number,
+): Promise<{ body: Record<string, unknown> } | { refusal: Response }> {
+  const text = await readBody(request, limit);
+  if (text === undefined) return { refusal: emptyAnswer(413) };
+  const body = parseJsonBody(text);
+  return typeof body === "object" && body !== null && !Array.isArray(body)
+    ? { body: body as Record<string, unknown> }
+    : { refusal: emptyAnswer(400) };
 }
