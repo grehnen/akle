@@ -2,9 +2,10 @@ import type { LoginEmailSender } from "../../accounts/loginEmailSender";
 
 /**
  * What came of sending a login code: `undeliverable` when this address can't get mail, whoever
- * asks, and `unavailable` when nothing can be sent right now.
+ * asks; `refused` when it certainly wasn't sent, for a reason that isn't the address; `unclear`
+ * when it failed but may still arrive.
  */
-export type DeliveryOutcome = "sent" | "undeliverable" | "unavailable";
+export type DeliveryOutcome = "sent" | "undeliverable" | "refused" | "unclear";
 
 /** How a login code reaches the player: the one place that knows the email service. Never throws. */
 export interface LoginCodeDelivery {
@@ -26,6 +27,26 @@ export interface SendEmail {
 /** A code as people read it: `1234 5678`. */
 export const spacedCode = (code: string): string => code.replace(/^(\d{4})(\d{4})$/, "$1 $2");
 
+/** The email service's errors about the recipient's address. */
+const UNDELIVERABLE = new Set(["E_RECIPIENT_SUPPRESSED", "E_RECIPIENT_NOT_ALLOWED"]);
+/** Its errors that must come before anything is sent, besides every `E_SENDER_…`. */
+const REFUSED = new Set([
+  "E_VALIDATION_ERROR",
+  "E_FIELD_MISSING",
+  "E_EMAIL_SENDING_NOT_READY",
+  "E_RECIPIENT_PLAN_RESTRICTED",
+  "E_ACCOUNT_SUSPENDED",
+  "E_RATE_LIMIT_EXCEEDED",
+  "E_DAILY_LIMIT_EXCEEDED",
+]);
+
+function failedOutcome(error: unknown): DeliveryOutcome {
+  if (error instanceof TypeError) return "refused";
+  const code = String((error as { code?: unknown } | null)?.code);
+  if (UNDELIVERABLE.has(code)) return "undeliverable";
+  return REFUSED.has(code) || code.startsWith("E_SENDER_") ? "refused" : "unclear";
+}
+
 /** Sends codes with Cloudflare Email Sending. */
 export function cloudflareEmailDelivery(
   email: SendEmail,
@@ -41,8 +62,7 @@ export function cloudflareEmailDelivery(
         });
         return "sent";
       } catch (error) {
-        const suppressed = (error as { code?: unknown } | null)?.code === "E_RECIPIENT_SUPPRESSED";
-        return suppressed ? "undeliverable" : "unavailable";
+        return failedOutcome(error);
       }
     },
   };

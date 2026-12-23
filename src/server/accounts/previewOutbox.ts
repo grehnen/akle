@@ -31,7 +31,7 @@ export function previewOutbox(db: D1Database, now: number): LoginCodeDelivery {
         ]);
         return "sent";
       } catch {
-        return "unavailable";
+        return "refused";
       }
     },
   };
