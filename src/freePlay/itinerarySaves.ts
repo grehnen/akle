@@ -81,11 +81,12 @@ export function saveItinerary(storage: KeyValueStorage, saved: SavedItinerary): 
  * Whether a save's itinerary is finished: past its last trip, which only `Visa sammanfattning`
  * after a trip over reaches. Unlike a trip's, this needs no graph.
  */
-const isFinished = (save: StoredItinerarySave) => save.play.current >= save.trips.length;
+export const isFinishedItinerary = (save: StoredItinerarySave) =>
+  save.play.current >= save.trips.length;
 
 /** The finished itinerary saves, most recently played first. */
 export function finishedItinerarySaves(storage: KeyValueStorage): StoredItinerarySave[] {
-  return readSaves(storage, ITINERARY_SAVES).filter(isFinished);
+  return readSaves(storage, ITINERARY_SAVES).filter(isFinishedItinerary);
 }
 
 /** The send state of this itinerary's save, or undefined without a save. */

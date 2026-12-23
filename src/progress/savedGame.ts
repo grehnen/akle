@@ -4,7 +4,8 @@ import { HINT_COUNT } from "../engine/hints";
 import type { GraphVersion, KommunCode } from "../graph/graphVersion";
 import { type KeyValueStorage, readJson, writeJson } from "./storage";
 
-const GAME_KEY = "akle:game";
+/** Where the one daily game being played, or last played, is kept. */
+export const GAME_KEY = "akle:game";
 
 type StoredGame = {
   tripNumber: number;
