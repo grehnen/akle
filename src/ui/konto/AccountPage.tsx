@@ -16,6 +16,7 @@ import {
   cancelSignIn,
   checkSession,
   completeSignIn,
+  losesResults,
   mergeQuestion,
 } from "../../accounts/signIn";
 import type { AccountName, AccountResponse } from "../../api/accountContract";
@@ -42,7 +43,7 @@ type Step =
   | { kind: "log-in" }
   | { kind: "code"; code: AwaitedCode }
   | { kind: "sign-up"; loginId: string; suggestedUsername: string | null }
-  | { kind: "merge"; account: AccountName; previousUsername: string }
+  | { kind: "merge"; account: AccountName; previousUsername: string | null }
   | { kind: "signing-in" }
   | { kind: "no-room"; account: AccountName; how: HowToSignIn }
   | { kind: "signed-in"; account: AccountResponse };
@@ -255,7 +256,15 @@ function OpenAccountPage({
               <WithoutAccount
                 device={device}
                 setAside={setAside}
-                onContinued={() => void checkAgain("Du spelar nu utan konto.")}
+                losing={losesResults(device)}
+                onContinued={() =>
+                  void checkAgain(
+                    // What was set aside may be another account's, whose session is over.
+                    readSignedInAccount(storage)
+                      ? "Enheten visar sin egen statistik igen."
+                      : "Du spelar nu utan konto.",
+                  )
+                }
               />
             )}
           </LogIn>

@@ -60,7 +60,7 @@ const states: Record<string, ReactNode> = {
   ),
   "signed out by the server": (
     <LogIn fetch={fetch} endedAccount="Ada" onSent={nothing} onLoggedIn={nothing}>
-      <WithoutAccount device={device} setAside onContinued={nothing} />
+      <WithoutAccount device={device} setAside losing onContinued={nothing} />
     </LogIn>
   ),
   "a code just sent": step("Skriv in koden", codeForm(0)),
@@ -87,6 +87,16 @@ const states: Record<string, ReactNode> = {
       previousUsername="Ada"
       busy={false}
       error="Det gick inte"
+      onAnswer={nothing}
+    />,
+  ),
+  "the merge question about a deleted account": step(
+    "Slå ihop statistiken?",
+    <MergeQuestion
+      username="Bo"
+      previousUsername={null}
+      busy={false}
+      error={undefined}
       onAnswer={nothing}
     />,
   ),

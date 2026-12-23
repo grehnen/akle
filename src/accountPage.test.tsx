@@ -373,7 +373,25 @@ describe("signing in to another account than the device last had", () => {
     expect(tab.textContent).toContain(
       "Resultat som redan räknats för Ada ligger kvar på topplistorna under det namnet.",
     );
+    expect(tab.textContent).toContain(
+      "Resultat som inte har skickats än, även från fria resor och resplaner, räknas för Bo.",
+    );
     expect(storage.getItem("akle:account")).toBeNull();
+  });
+
+  test("once Ada's account is deleted it asks all the same, without a name", async () => {
+    const server = api();
+    await accountOf(server, "Bo");
+    const storage = memoryStorage();
+    keep(storage, "akle:last-account", { deleted: true });
+    keep(storage, "akle:history", { 55: PERFEKT });
+    const tab = await openAccountPage(recordingFetch(server), storage);
+    await logIn(tab, server, "bo@example.com");
+
+    expect(tab.textContent).toContain(
+      "Den här enheten har statistik från ett konto som är raderat. Vill du lägga ihop den med Bo?",
+    );
+    expect(tab.textContent).not.toContain("ligger kvar på topplistorna");
   });
 
   test("Slå ihop brings the history into the account, but not onto its leaderboards", async () => {
@@ -628,6 +646,43 @@ describe("once the session is over", () => {
     expect(heading(tab)).toBe("Logga in eller skapa konto");
     expect(document.activeElement?.textContent).toBe("Logga in eller skapa konto");
     expect(storage.getItem("akle:account")).toBeNull();
+    expect(Object.keys(read(storage, "akle:history"))).toEqual(["55"]);
+  });
+
+  test("says first what Fortsätt utan konto would lose, and not when it loses nothing", async () => {
+    const { tab, storage, server } = await ended();
+    expect(tab.textContent).toContain(
+      "Det finns resultat som inte har skickats än. De kommer aldrig med på topplistorna om du fortsätter utan konto.",
+    );
+    closeTabs();
+    keep(storage, "akle:history", { 55: { ...PERFEKT, sent: { answer: "accepted" } } });
+
+    const again = await openAccountPage(recordingFetch(server), storage);
+
+    expect(hasButton(again, "Fortsätt utan konto")).toBe(true);
+    expect(again.textContent).not.toContain("Det finns resultat");
+  });
+
+  test("with the device's own set aside, unsynced trips are said to be lost", async () => {
+    const server = api();
+    const bo = await accountOf(server, "Bo");
+    const storage = memoryStorage();
+    keep(storage, "akle:history", { 55: PERFEKT });
+    const recorder = recordingFetch(server, { cookie: bo.cookie });
+    const device = { storage, ...globalStatsOver(storage, recorder.fetch) };
+    await completeSignIn(device, bo, "keep-apart");
+    keep(storage, "akle:history", { 54: PLUS_ONE });
+    const tab = await openAccountPage(recorder, storage, { globalStatsOpen: false });
+    server.sqlite.run("DELETE FROM sessions");
+
+    await click(buttonNamed(tab, "Logga ut"));
+
+    // Signing out would have lost it without a word.
+    expect(heading(tab)).toBe("Du är utloggad");
+    expect(tab.textContent).toContain(
+      "Det finns resultat som inte har synkats än. De går förlorade om du fortsätter utan konto.",
+    );
+    await click(buttonNamed(tab, "Fortsätt utan konto"));
     expect(Object.keys(read(storage, "akle:history"))).toEqual(["55"]);
   });
 

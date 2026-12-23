@@ -6,7 +6,6 @@ import type { ResultSource, UnsentResult } from "./resultSender";
 import { awaitsSending } from "./sentMarker";
 
 export const dailyResultKey = (tripNumber: number) => `daily:${tripNumber}`;
-export const isDailyResultKey = (key: string) => key.startsWith("daily:");
 
 /** A daily trip's result, kept on its history entry. */
 export function dailyResult(tripNumber: number, item: ResultItem): UnsentResult {

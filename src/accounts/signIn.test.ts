@@ -1,23 +1,30 @@
 import { describe, expect, test } from "bun:test";
-import type { AccountName } from "../api/accountContract";
-import { newGame } from "../engine/game";
 import type { LinkedTrip } from "../freePlay/linkPayload";
-import { freePlayRules } from "../freePlay/modeRules";
-import { finishedItinerarySaves, saveItinerary } from "../freePlay/itinerarySaves";
-import { finishedTripSaves, saveTrip } from "../freePlay/tripSaves";
+import { finishedTripSaves } from "../freePlay/tripSaves";
 import { loadPlayerData } from "../globalStats/apiClient";
 import { playerCaller, readCaller } from "../globalStats/caller";
 import { joinGlobalStats } from "../globalStats/playerId";
-import { createResultSender } from "../globalStats/resultSender";
-import { RESULT_SOURCES } from "../globalStats/resultSources";
-import type { SendState } from "../globalStats/sentMarker";
 import { withdrawFromGlobalStats } from "../globalStats/withdraw";
-import { type History, readHistory } from "../progress/history";
-import { type KeyValueStorage, memoryStorage } from "../progress/storage";
-import { api, DEC_20, PLAYER_ID } from "../server/testApi";
-import { recordingFetch, sharedLocks } from "../testSupport/appPage";
-import { askForLoginCode, signUp, verifyLoginCode } from "./accountClient";
-import { createAccountSync } from "./accountSync";
+import { memoryStorage } from "../progress/storage";
+import { api, PLAYER_ID } from "../server/testApi";
+import {
+  browser,
+  COUNTED,
+  finishItinerary,
+  finishTrip,
+  GUESSES,
+  keep,
+  logIn,
+  PERFEKT,
+  PLUS_ONE,
+  poolPlayers,
+  read,
+  sentStates,
+  type Server,
+  settle,
+  signIn,
+  THERE,
+} from "../testSupport/accountBrowser";
 import { isAnythingParked } from "./parkedDevice";
 import {
   cancelSignIn,
@@ -25,126 +32,13 @@ import {
   completeSignIn,
   continueWithoutAccount,
   deleteAccount,
+  hasRefusedTrips,
+  losesResults,
   mergeQuestion,
   signOut,
 } from "./signIn";
 
-type Server = ReturnType<typeof api>;
-
-const PERFEKT = { won: true, extra: 0, perfect: true, hintsUsed: 0, emojiLine: "✅✅✅✅" };
-const PLUS_ONE = { won: true, extra: 1, perfect: false, hintsUsed: 0, emojiLine: "🟥✅✅✅✅" };
-const COUNTED = { sent: { answer: "accepted" as const } };
-const GUESSES = ["B", "C", "D", "E"];
-const THERE: LinkedTrip = { start: "0101", destination: "0105", mode: { kind: "standard" } };
-const BACK: LinkedTrip = { start: "0105", destination: "0101", mode: { kind: "standard" } };
-const ROUTE = ["0102", "0103", "0104"];
-
-const keep = (storage: KeyValueStorage, key: string, value: unknown) =>
-  storage.setItem(key, JSON.stringify(value));
-const read = (storage: KeyValueStorage, key: string) => JSON.parse(storage.getItem(key) ?? "null");
-
-/** Everything the device keeps, by key. */
-function browserStorage() {
-  const contents = new Map<string, string>();
-  const storage: KeyValueStorage = {
-    getItem: (key) => contents.get(key) ?? null,
-    setItem: (key, value) => void contents.set(key, value),
-    removeItem: (key) => void contents.delete(key),
-  };
-  const everything = () =>
-    Object.fromEntries([...contents].map(([key, text]) => [key, JSON.parse(text)]));
-  return { storage, everything };
-}
-
-/** A browser with `history` finished on it, joined as `playerId` if given, and one of its tabs. */
-function browser(
-  server: Server,
-  { playerId, history = {} }: { playerId?: string; history?: History } = {},
-) {
-  const { storage, everything } = browserStorage();
-  if (playerId !== undefined) keep(storage, "akle:player", playerId);
-  if (Object.keys(history).length > 0) keep(storage, "akle:history", history);
-  const recorder = recordingFetch(server);
-  const { fetch } = recorder;
-  const locks = sharedLocks();
-  const openTab = () => {
-    const sender = createResultSender({ storage, fetch, sources: RESULT_SOURCES, locks });
-    const accountSync = createAccountSync({ storage, fetch, sender, locks });
-    return { storage, fetch, sender, accountSync };
-  };
-  return { ...openTab(), openTab, recorder, everything, history: () => readHistory(storage) };
-}
-type Browser = ReturnType<typeof browser>;
-
-/** Sends what a finish sets going to its end. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
-
-/** Logs in by an emailed code, creating the account the first time, but leaves the device as is. */
-async function logIn(server: Server, { fetch, storage }: Browser, name: string) {
-  const asked = await askForLoginCode(fetch, `${name}@example.com`);
-  if (asked.kind !== "ok") throw new Error(`No code: ${asked.kind}`);
-  const { loginId } = asked.value;
-  const code = server.mailbox.sent.at(-1)!.code;
-  const playerId = read(storage, "akle:player") ?? undefined;
-  const verified = await verifyLoginCode(fetch, playerId, { loginId, code });
-  if (verified.kind !== "ok") throw new Error(`Not verified: ${verified.kind}`);
-  if (verified.value.kind === "signed-in") return verified.value.account;
-  const created = await signUp(fetch, { loginId, username: name, noticeDate: "2026-12-23" });
-  if (created.kind !== "ok") throw new Error(`No account: ${created.kind}`);
-  return created.value;
-}
-
-async function signIn(
-  server: Server,
-  device: Browser,
-  name: string,
-  how?: Parameters<typeof completeSignIn>[2],
-): Promise<AccountName> {
-  const account = await logIn(server, device, name);
-  expect(await completeSignIn(device, account, how)).toBe(true);
-  await settle();
-  return account;
-}
-
-const game = (trip: LinkedTrip, guesses: string[]) => ({
-  ...newGame(trip, freePlayRules(trip.mode)),
-  guesses,
-});
-/** A resplan's games carry when each trip started. */
-const started = (trip: LinkedTrip, guesses: string[]) => ({
-  ...game(trip, guesses),
-  startedAt: DEC_20 - 60_000,
-});
-
-/** A finished free-play trip on the device, unsent. */
-const finishTrip = (storage: KeyValueStorage) =>
-  saveTrip(storage, {
-    versionOrdinal: 0,
-    trip: THERE,
-    game: game(THERE, ROUTE),
-    drawn: false,
-    finished: true,
-  });
-
-/** A finished resplan on the device, unsent. */
-const finishItinerary = (storage: KeyValueStorage) =>
-  saveItinerary(storage, {
-    versionOrdinal: 0,
-    trips: [THERE, BACK],
-    play: {
-      begun: true,
-      current: 2,
-      games: [started(THERE, ROUTE), started(BACK, [...ROUTE].reverse())],
-    },
-  });
-
-const sentStates = (storage: KeyValueStorage) =>
-  [...finishedTripSaves(storage), ...finishedItinerarySaves(storage)].map(
-    ({ sent }: SendState) => sent?.answer ?? null,
-  );
-
-const poolPlayers = async (server: Server, trip: number): Promise<number> =>
-  (await (await server.get(`/api/daily/${trip}`)).json()).players;
+const UNLIMITED: LinkedTrip = { ...THERE, mode: { kind: "unlimited" } };
 
 describe("signing in", () => {
   test("a joined player signs up: their results become the account's, counted once", async () => {
@@ -276,6 +170,14 @@ describe("the merge question", () => {
     const played = device({ "akle:last-account": ADA });
     finishTrip(played);
     expect(mergeQuestion(played, BO)).toEqual({ previousUsername: "Ada" });
+  });
+
+  test("is asked for a deleted account's statistics, which no longer say whose they were", () => {
+    const deleted = { "akle:last-account": { deleted: true } };
+    expect(mergeQuestion(device({ ...deleted, "akle:history": { 55: PERFEKT } }), BO)).toEqual({
+      previousUsername: null,
+    });
+    expect(mergeQuestion(device(deleted), BO)).toBeUndefined();
   });
 
   test("isn't asked for the same account, a first one, or with nothing finished", () => {
@@ -505,59 +407,127 @@ describe("Håll isär", () => {
     expect(await poolPlayers(server, 52)).toBe(1);
   });
 
-  test("when the session ended elsewhere, unsynced games join the restored statistics", async () => {
+  test("signing out waits for free play and resplans too, and sends them as the account", async () => {
+    const server = api();
+    const { device } = await adasDevice(server);
+    const bo = await signIn(server, device, "Bo", "keep-apart");
+    finishTrip(device.storage, UNLIMITED);
+    device.recorder.intercept = ({ path }) =>
+      path === "/api/results" ? new Response(null, { status: 503 }) : undefined;
+    expect(await signOut(device)).toBe("failed");
+    expect(read(device.storage, "akle:account").username).toBe("Bo");
+
+    device.recorder.intercept = undefined;
+    device.recorder.requests = [];
+    expect(await signOut(device)).toBe("signed-out");
+
+    const sent = device.recorder.requests.filter(({ path }) => path === "/api/results");
+    expect(sent.map(({ headers }) => headers["akle-account"])).toEqual([bo.id]);
+  });
+
+  test("signing out once the session is over loses no result without a word", async () => {
+    const server = api();
+    const { device } = await adasDevice(server);
+    await signIn(server, device, "Bo", "keep-apart");
+    expect(losesResults(device)).toBe(false);
+    finishTrip(device.storage, UNLIMITED);
+    server.sqlite.run("DELETE FROM sessions");
+    const before = device.everything();
+
+    expect(await signOut(device)).toBe("session-over");
+
+    expect(losesResults(device)).toBe(true);
+    expect(device.everything()).toEqual(before);
+    // Signed in again, nothing is lost.
+    await signIn(server, device, "Bo");
+    expect(losesResults(device)).toBe(false);
+    expect(await signOut(device)).toBe("signed-out");
+  });
+
+  test("when the session ended elsewhere, unsynced games don't join the restored statistics", async () => {
     const server = api();
     const { device } = await adasDevice(server);
     const before = device.everything();
     await signIn(server, device, "Bo", "keep-apart");
     server.sqlite.run("DELETE FROM sessions");
     keep(device.storage, "akle:history", { ...device.history(), 52: PERFEKT, 53: PLUS_ONE });
+    expect(losesResults(device)).toBe(true);
 
     expect(await continueWithoutAccount(device)).toBe(true);
 
-    expect(device.everything()).toEqual({
-      ...before,
-      "akle:history": { ...before["akle:history"], 52: PERFEKT },
-    });
+    expect(device.everything()).toEqual(before);
   });
 
-  test("a game the server refused joins them too, as it is only here", async () => {
+  test("a game the server refused doesn't join them either", async () => {
     const server = api();
     const { device } = await adasDevice(server);
-    const { "akle:history": own } = device.everything();
+    const before = device.everything();
     await signIn(server, device, "Bo", "keep-apart");
     const refused = { ...PERFEKT, emojiLine: "✅✅✅✅✅✅" };
     keep(device.storage, "akle:history", { ...device.history(), 51: refused });
+    expect(hasRefusedTrips(device.storage)).toBe(false);
+    await device.accountSync.sync("finish");
+    expect(hasRefusedTrips(device.storage)).toBe(true);
 
     expect(await signOut(device)).toBe("signed-out");
 
-    expect(device.history()).toEqual({
-      ...own,
-      51: { ...refused, sent: { answer: "rejected", version: 1 } },
-    });
+    expect(device.everything()).toEqual(before);
+  });
+
+  test("a daily game left unfinished waits for its player, and the account's goes", async () => {
+    const server = api();
+    const { device } = await adasDevice(server);
+    keep(device.storage, "akle:game", { tripNumber: 57, guesses: ["X1"] });
+    const before = device.everything();
+
+    await signIn(server, device, "Bo", "keep-apart");
+    expect(device.storage.getItem("akle:game")).toBeNull();
+    keep(device.storage, "akle:game", { tripNumber: 57, guesses: ["B", "C"] });
+    expect(await signOut(device)).toBe("signed-out");
+
+    expect(device.everything()).toEqual(before);
+  });
+
+  test("an unsent game whose link the account has played too comes back in its place", async () => {
+    const server = api();
+    const elsewhere = browser(server);
+    await signIn(server, elsewhere, "Bo");
+    finishTrip(elsewhere.storage);
+    await elsewhere.sender.sweep("load");
+    const { device, playerId } = await adasDevice(server);
+    const before = device.everything();
+    await signIn(server, device, "Bo", "keep-apart");
+    // A worse game, so the server says it has Bo's already.
+    finishTrip(device.storage, THERE, ["0191", "0102", "0103", "0104"]);
+    await device.sender.sweep("load");
+    expect(sentStates(device.storage)[0]).toBe("duplicate");
+
+    expect(await signOut(device)).toBe("signed-out");
+
+    expect(device.everything()).toEqual(before);
+    await device.sender.sweep("load");
+    const data = await loadPlayerData(device.fetch, playerCaller(playerId));
+    expect(data).toMatchObject({ value: { tripResults: [{ won: true, extra: 0 }] } });
   });
 
   test("two set aside come back one at a time, the last first", async () => {
     const server = api();
     const { device } = await adasDevice(server);
     const adas = device.everything();
-    const bo = await signIn(server, device, "Bo", "keep-apart");
+    await signIn(server, device, "Bo", "keep-apart");
     keep(device.storage, "akle:history", { ...device.history(), 52: PERFEKT });
     server.sqlite.run("DELETE FROM sessions");
-    const { "akle:history": bos } = device.everything();
+    const bos = device.everything();
     await signIn(server, device, "Cia", "keep-apart");
     expect(device.history()).toEqual({});
 
     expect(await signOut(device)).toBe("signed-out");
-    expect(device.history()).toEqual(bos);
-    expect(read(device.storage, "akle:last-account")).toEqual(bo);
+    // Bo's session is still over, so the game not yet sent waits for Bo.
+    expect(device.everything()).toEqual(bos);
     expect(isAnythingParked(device.storage)).toBe(true);
 
     expect(await continueWithoutAccount(device)).toBe(true);
-    expect(device.everything()).toEqual({
-      ...adas,
-      "akle:history": { ...adas["akle:history"], 52: PERFEKT },
-    });
+    expect(device.everything()).toEqual(adas);
   });
 
   test("a tab still syncing as Ada finishes first, and nothing of hers reaches Bo", async () => {
@@ -599,6 +569,36 @@ describe("Håll isär", () => {
 
     expect(device.everything()).toEqual(before);
   });
+
+  test("without room to bring them back, the device keeps the account", async () => {
+    const server = api();
+    const { device } = await adasDevice(server);
+    await signIn(server, device, "Bo", "keep-apart");
+    const before = device.everything();
+    const { setItem } = device.storage;
+    device.storage.setItem = (key, value) => {
+      if (key === "akle:itineraries") throw new Error("QuotaExceededError");
+      setItem(key, value);
+    };
+
+    expect(await continueWithoutAccount(device)).toBe(false);
+
+    expect(device.everything()).toEqual(before);
+  });
+
+  test("what a device without any account finished meanwhile is its own, and stays", async () => {
+    const server = api();
+    const { device } = await adasDevice(server);
+    const before = device.everything();
+    await signIn(server, device, "Bo", "keep-apart");
+    // As if the browser had dropped the account.
+    device.storage.removeItem("akle:account");
+    keep(device.storage, "akle:history", { 52: PLUS_ONE });
+
+    expect(await continueWithoutAccount(device)).toBe(true);
+
+    expect(device.history()).toEqual({ ...before["akle:history"], 52: PLUS_ONE });
+  });
 });
 
 describe("deleting the account", () => {
@@ -614,8 +614,11 @@ describe("deleting the account", () => {
     expect(device.history()).toEqual({ 55: { ...PERFEKT, ...COUNTED } });
     expect(sentStates(device.storage)).toEqual([null]);
     expect(read(device.storage, "akle:account")).toBeNull();
-    // Gone, so signing up again asks nothing about it.
-    expect(read(device.storage, "akle:last-account")).toBeNull();
+    // Whoever signs in next is asked before it is merged, though nothing says whose it was.
+    expect(read(device.storage, "akle:last-account")).toEqual({ deleted: true });
+    expect(mergeQuestion(device.storage, { id: "bo", username: "Bo" })).toEqual({
+      previousUsername: null,
+    });
     expect(server.sqlite.query("SELECT COUNT(*) AS n FROM accounts").get()).toEqual({ n: 0 });
   });
 
