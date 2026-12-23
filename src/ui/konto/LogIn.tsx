@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
+import { passkeysSupported } from "../../accounts/passkeys";
+import type { AccountName } from "../../api/accountContract";
 import type { ApiFetch } from "../../globalStats/apiClient";
 import { EmailForm, type SentCode } from "./EmailForm";
 import { LoginCookieNote } from "./LoginCookieNote";
+import { PasskeyLoginButton } from "./PasskeyLoginButton";
 import { StepHeading } from "./StepHeading";
 
 /**
@@ -12,11 +15,14 @@ export function LogIn({
   fetch,
   endedAccount,
   onSent,
+  onLoggedIn,
   children,
 }: {
   fetch: ApiFetch;
   endedAccount: string | undefined;
   onSent: (sent: SentCode) => void;
+  /** A passkey logged the browser in, with no code needed. */
+  onLoggedIn: (account: AccountName) => void;
   children?: ReactNode;
 }) {
   return (
@@ -42,6 +48,14 @@ export function LogIn({
         </p>
         <LoginCookieNote />
       </EmailForm>
+      {passkeysSupported() && (
+        <section className="account-section">
+          <p>Har du lagt till en passkey på kontot behöver du ingen kod.</p>
+          <PasskeyLoginButton fetch={fetch} onLoggedIn={onLoggedIn}>
+            Logga in med passkey
+          </PasskeyLoginButton>
+        </section>
+      )}
       {children}
     </>
   );

@@ -55,9 +55,11 @@ const page = (open: boolean) => (
 const states: Record<string, ReactNode> = {
   "accounts closed": page(false),
   loading: page(true),
-  "signed out": <LogIn fetch={fetch} endedAccount={undefined} onSent={nothing} />,
+  "signed out": (
+    <LogIn fetch={fetch} endedAccount={undefined} onSent={nothing} onLoggedIn={nothing} />
+  ),
   "signed out by the server": (
-    <LogIn fetch={fetch} endedAccount="Ada" onSent={nothing}>
+    <LogIn fetch={fetch} endedAccount="Ada" onSent={nothing} onLoggedIn={nothing}>
       <WithoutAccount device={device} setAside onContinued={nothing} />
     </LogIn>
   ),
@@ -105,6 +107,7 @@ const states: Record<string, ReactNode> = {
       fetch={fetch}
       clock={clock}
       account={account}
+      hasPasskey={false}
       submitLabel="Radera kontot"
       onConfirmed={nothing}
     />,
