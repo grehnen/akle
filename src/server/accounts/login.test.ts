@@ -304,6 +304,18 @@ describe("POST /api/account", () => {
     expect(await board.json()).toMatchObject({ nickname: "Snabb Älg7" });
   });
 
+  test.each(["Ada 😀\u200D", "Ada 😀\u{E0061}"])(
+    "refuses a taken name with an invisible character added: %j",
+    async (lookalike) => {
+      const server = api();
+      expect((await signUp(server, await verified(server), "Ada 😀")).status).toBe(201);
+
+      const loginId = await verified(server, "bo@example.com");
+
+      expect((await signUp(server, loginId, lookalike)).status).toBe(409);
+    },
+  );
+
   test("lets the address sign in from then on", async () => {
     const server = api();
     const { id } = (await (await signUp(server, await verified(server))).json()) as { id: string };

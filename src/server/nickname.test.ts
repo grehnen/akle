@@ -220,6 +220,16 @@ describe("a Smeknamn that is an account's username", () => {
     expect(storedPlayers(sqlite)).toEqual(before);
   });
 
+  test.each(["Ada 😀\u200D", "Ada 😀\u{E0061}"])(
+    "is refused with an invisible character added: %j",
+    async (lookalike) => {
+      const { signIn, send } = api();
+      await signIn("Ada 😀");
+
+      expect((await putNickname(send, lookalike)).status).toBe(409);
+    },
+  );
+
   test("stays with a player who had it first, until they save another", async () => {
     const { signIn, send, get } = api();
     await putNickname(send, "SnabbÄlg");
