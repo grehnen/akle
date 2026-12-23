@@ -255,11 +255,11 @@ function AccountSection() {
         senaste besök, eller tills du loggar ut.
       </p>
       <p>
-        I webbläsaren sparas också kontots ID och användarnamn, hur långt enheten har synkat och om
-        topplistorna ska visa alla eller bara vänner. Medan du loggar in sparar fliken ett
-        inloggnings-ID, en tid och ibland ett föreslaget användarnamn, tills inloggningen är klar
-        eller fliken stängs. Öppnar du någons vänlänk sparar fliken länkens kod, tills du har svarat
-        eller fliken stängs.
+        I webbläsaren sparas också kontots ID och användarnamn, ett slumpat ID för inloggningen, som
+        aldrig skickas, hur långt enheten har synkat och om topplistorna ska visa alla eller bara
+        vänner. Medan du loggar in sparar fliken ett inloggnings-ID, en tid och ibland ett
+        föreslaget användarnamn, tills inloggningen är klar eller fliken stängs. Öppnar du någons
+        vänlänk sparar fliken länkens kod, tills du har svarat eller fliken stängs.
       </p>
       <p>
         En passkey sparas av enheten eller din lösenordshanterare, med kontots ID och användarnamn.

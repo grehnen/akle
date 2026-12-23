@@ -50,7 +50,7 @@ describe("signing in", () => {
     const ada = await signIn(server, device, "Ada");
 
     expect(read(device.storage, "akle:player")).toBeNull();
-    expect(read(device.storage, "akle:account")).toEqual({ ...ada, historyRevision: 1 });
+    expect(read(device.storage, "akle:account")).toMatchObject({ ...ada, historyRevision: 1 });
     expect(device.history()).toEqual({ 55: { ...PERFEKT, ...COUNTED, synced: true } });
     expect(sentStates(device.storage)).toEqual(["accepted"]);
     expect(await poolPlayers(server, 55)).toBe(1);
@@ -319,6 +319,56 @@ describe("a tab that found the session over", () => {
     await syncing.accountSync.sync("online");
 
     expect(device.history()[56]).toEqual({ ...PLUS_ONE, ...COUNTED, synced: true });
+  });
+
+  test("goes on even when the new login leaves the account stored as it was", async () => {
+    const server = api();
+    const device = browser(server, { history: { 54: PERFEKT } });
+    await signIn(server, device, "Ada");
+    const synced = read(device.storage, "akle:account");
+    server.sqlite.run("DELETE FROM sessions");
+    const [syncing, sending] = [device.openTab(), device.openTab()];
+    expect(await syncing.accountSync.sync("load")).toBe("signed-out");
+    finishTrip(device.storage);
+    await sending.sender.sweep("load");
+
+    await signIn(server, device, "Ada");
+    expect(read(device.storage, "akle:account")).toMatchObject({
+      id: synced.id,
+      username: synced.username,
+      historyRevision: synced.historyRevision,
+    });
+
+    expect(syncing.accountSync.signedOut()).toBe(false);
+    expect(await syncing.accountSync.sync("online")).toBe("synced");
+    finishTrip(device.storage, UNLIMITED);
+    await sending.sender.sweep("load");
+    expect(sentStates(device.storage)).toEqual(["accepted", "accepted"]);
+  });
+
+  test("a refusal still on its way when another tab signs in doesn't hold the new sign-in", async () => {
+    const server = api();
+    const device = browser(server);
+    await signIn(server, device, "Ada");
+    server.sqlite.run("DELETE FROM sessions");
+    finishTrip(device.storage);
+    const tab = device.openTab();
+    let refuse = () => {};
+    device.recorder.intercept = ({ path }) =>
+      path === "/api/results"
+        ? new Promise((resolve) => {
+            refuse = () => resolve(new Response(null, { status: 401 }));
+          })
+        : undefined;
+    const sending = tab.sender.sendNow(tab.sender.unsent());
+    device.recorder.intercept = undefined;
+    await signIn(server, device, "Ada");
+    refuse();
+    await sending;
+
+    finishTrip(device.storage, UNLIMITED);
+    await tab.sender.sweep("load");
+    expect(sentStates(device.storage)).toEqual(["accepted", "accepted"]);
   });
 });
 
