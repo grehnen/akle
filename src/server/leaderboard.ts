@@ -50,6 +50,10 @@ export const resultColumns = <Fields>({ fields, hiddenColumns = [] }: BoardTable
   "received_at",
 ];
 
+/** The columns that say how good a result is: its ranking without the time it was received. */
+export const meritsOf = <Fields>({ ranking }: BoardTable<Fields>) =>
+  ranking.filter(({ column }) => column !== "received_at");
+
 /**
  * What an insert does when the player already has a result in the pool: nothing for a player
  * without an account, whose first result counts. An account's best counts: a result that ranks
@@ -59,9 +63,8 @@ export const resultColumns = <Fields>({ fields, hiddenColumns = [] }: BoardTable
 export function onExistingResult<Fields>(board: BoardTable<Fields>, player: Player): string {
   if (player.accountId === undefined) return "ON CONFLICT DO NOTHING";
   const replaced = resultColumns(board).map((column) => `${column} = excluded.${column}`);
-  const merits = board.ranking.filter(({ column }) => column !== "received_at");
   return `ON CONFLICT (${poolColumnOf(board)}, scoring_version, player_hash)
-    DO UPDATE SET ${replaced.join(", ")} WHERE ${ranksAhead(merits, "excluded", board.table)}`;
+    DO UPDATE SET ${replaced.join(", ")} WHERE ${ranksAhead(meritsOf(board), "excluded", board.table)}`;
 }
 
 /**
