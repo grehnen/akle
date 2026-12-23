@@ -209,6 +209,9 @@ export interface TripLeaderboardRow extends LeaderboardRowBase {
  * A leaderboard: how many players it ranks, its top `LEADERBOARD_TOP` rows (every row when asked
  * for all), the caller's own row with its rank, wherever it is, or null without one, and the
  * caller's saved Smeknamn.
+ *
+ * Every board below is also there among the caller and their friends only, ranks and player count
+ * included, with `/friends` after its path and before `/all`: a 401 without a signed-in account.
  */
 export interface Leaderboard<Row extends LeaderboardRowBase> {
   players: number;

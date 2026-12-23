@@ -109,18 +109,20 @@ export async function readFriends(
       )
       .bind(me);
   type Row = AccountName & { time: number };
-  const [friends, incoming, outgoing] = await db.batch<Row>([
-    listed("friendships", "friend_id", "account_id = ?1"),
-    listed("friend_requests", "from_id", "to_id = ?1 AND declined_at IS NULL"),
-    listed("friend_requests", "to_id", "from_id = ?1 AND friend_requests.created_at > 0"),
+  const [[friends, incoming, outgoing], invite] = await Promise.all([
+    db.batch<Row>([
+      listed("friendships", "friend_id", "account_id = ?1"),
+      listed("friend_requests", "from_id", "to_id = ?1 AND declined_at IS NULL"),
+      listed("friend_requests", "to_id", "from_id = ?1 AND friend_requests.created_at > 0"),
+    ]),
+    db
+      .prepare(
+        `SELECT token, expires_at AS expiresAt FROM friend_invites
+         WHERE account_id = ?1 AND expires_at > ?2`,
+      )
+      .bind(me, now)
+      .first<FriendInvite>(),
   ]);
-  const invite = await db
-    .prepare(
-      `SELECT token, expires_at AS expiresAt FROM friend_invites
-       WHERE account_id = ?1 AND expires_at > ?2`,
-    )
-    .bind(me, now)
-    .first<FriendInvite>();
   const requests = (rows: Row[]) =>
     Promise.all(
       rows.map(async ({ id, username, time }) => ({
