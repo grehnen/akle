@@ -1,6 +1,12 @@
 import { bindings, defineConfig, triggers } from "cf/config";
+import { emailBindingSender } from "./src/accounts/loginEmailSender.ts";
 import { DATABASE_IDS } from "./src/server/databases.ts";
 import { SITE_URL } from "./src/siteUrl.ts";
+
+const emailBinding = (isPreview: boolean) => {
+  const sender = emailBindingSender(isPreview);
+  return sender && { EMAIL: bindings.sendEmail({ allowedSenderAddresses: [sender.address] }) };
+};
 
 // One Worker: static pages and assets, plus the results API under /api/* (ADR 0009). Production
 // runs on SITE_URL, one Preview per same-repo PR on workers.dev.
@@ -24,6 +30,8 @@ export default defineConfig({
     env: {
       // All PR previews share one database, apart from production's.
       DB: bindings.d1({ id: isPreview ? DATABASE_IDS.preview : DATABASE_IDS.production }),
+      // For login codes: production only, and only once accounts are open.
+      ...emailBinding(isPreview),
     },
     // Daily at 03:00 UTC: expires players last seen more than 12 months ago (ADR 0009). Preview
     // uploads reject the field outright, so previews leave it out and never run expiry.
