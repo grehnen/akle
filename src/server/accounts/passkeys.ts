@@ -106,13 +106,16 @@ export async function removePasskey(
 }
 
 /**
- * Options for logging in, the same whoever asks, or undefined when too many logins are under way.
+ * Options for logging in, the same whoever asks, or undefined when too many logins are under way
+ * or nobody at all has a passkey, as before accounts first open: then nothing is stored. Closing
+ * accounts again must not lock out those who have one, so whether they are open doesn't matter.
  */
 export async function startPasskeyLogin(
   db: D1Database,
   site: Site,
   now: number,
 ): Promise<PasskeyOptions | undefined> {
+  if (!(await db.prepare("SELECT 1 FROM passkeys LIMIT 1").first())) return undefined;
   const { loginCeremony } = await loadLibrary();
   const { challenge, options } = await loginCeremony(site, CHALLENGE_LIFETIME);
   const [, opened] = await db.batch([
