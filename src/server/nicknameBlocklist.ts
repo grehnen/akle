@@ -1,3 +1,5 @@
+import { foldLetters } from "../engine/usernameKey";
+
 /**
  * The words no Smeknamn may contain, Swedish and English: slurs, sexual terms and the worst
  * swearing. The Worker checks a name against it on save, after `cleanNickname`; the app never
@@ -171,33 +173,6 @@ const WHOLE_WORD = [
   "porr",
   "porren",
 ];
-
-/** Letters folded as Swedish spells them; every other accent is simply dropped. */
-const LETTER_FOLDS: Record<string, string> = {
-  æ: "ä",
-  ø: "ö",
-  ß: "ss",
-};
-
-const foldedCharacters = new Map<string, string>();
-
-/** One lower-case character folded: æ, ø and ß spelled out, accents but å, ä, ö dropped. */
-function foldCharacter(character: string): string {
-  let folded = foldedCharacters.get(character);
-  if (folded === undefined) {
-    const latin = LETTER_FOLDS[character] ?? character;
-    folded = "åäö".includes(latin) ? latin : latin.normalize("NFD").replace(/\p{M}/gu, "");
-    foldedCharacters.set(character, folded);
-  }
-  return folded;
-}
-
-/**
- * Lower case, æ, ø and ß spelled out, accents dropped but for å, ä and ö. Takes NFKC text.
- * Only Turkish, Azeri and Lithuanian lower-case differently, so the default is Swedish's.
- */
-const foldLetters = (text: string) =>
-  text.toLowerCase().replace(/[^a-z0-9 _\-åäö]/gu, foldCharacter);
 
 /** Leetspeak and the letters it stands for; 1 is both i and l. */
 const LEET: Record<string, string> = {
