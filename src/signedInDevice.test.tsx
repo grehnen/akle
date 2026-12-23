@@ -35,6 +35,56 @@ describe("playing on a signed-in device", () => {
   });
 });
 
+describe("today's trip, already finished on another device", () => {
+  const PLUS_TWO = {
+    won: true,
+    extra: 2,
+    perfect: false,
+    hintsUsed: 0,
+    emojiLine: "🟥🟥✅✅✅✅",
+    sent: { answer: "duplicate" },
+    synced: true,
+  };
+  /** The result as shared, after its heading. */
+  async function shared(tab: HTMLElement) {
+    let copied = "";
+    Object.assign(globalThis.navigator, {
+      clipboard: { writeText: async (text: string) => void (copied = text) },
+    });
+    await click(buttonNamed(tab, "Dela resultat"));
+    Reflect.deleteProperty(globalThis.navigator, "clipboard");
+    return copied;
+  }
+
+  test("stays playable here, and what's shared is the game on screen", async () => {
+    const server = api();
+    const ada = await server.signIn();
+    const storage = signedInTo(ada);
+    storage.setItem("akle:history", JSON.stringify({ 56: PLUS_TWO }));
+
+    const tab = await openTab(storage, recordingFetch(server, { cookie: ada.cookie }).fetch);
+    await play(tab, ["X1", "X2", "X3", ...PERFECT]);
+
+    expect(await shared(tab)).toContain("🟧🟧🟧✅✅✅✅");
+    expect(read(storage, "akle:history")[56].emojiLine).toBe("🟥🟥✅✅✅✅");
+  });
+
+  test("a better finish here is the one that counts", async () => {
+    const server = api();
+    const ada = await server.signIn();
+    const storage = signedInTo(ada);
+    storage.setItem("akle:history", JSON.stringify({ 56: PLUS_TWO }));
+
+    const tab = await openTab(storage, recordingFetch(server, { cookie: ada.cookie }).fetch);
+    await play(tab, PERFECT);
+
+    expect(read(storage, "akle:history")[56]).toMatchObject({
+      ...PERFEKT,
+      sent: { answer: "accepted" },
+    });
+  });
+});
+
 describe("a session that has ended", () => {
   test.each(["Fördelning", "Topplista"])("%s says so instead of loading", async (view) => {
     const storage = signedInTo({ id: "acc-1", username: "Ada" });
