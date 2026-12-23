@@ -112,8 +112,9 @@ export type PasskeyResponse = object;
 
 /**
  * `POST /api/passkeys/login/options` answers `PasskeyOptions`, 429 for too many from this IP
- * address, or 503 when too many logins are under way. `POST /api/passkeys/login` then takes this and answers `PasskeyLoginResponse` with the
- * session cookie. 409 as for a code; 410 the challenge is gone; 422 not verified.
+ * address, or 503 when too many logins are under way or no account at all has a passkey.
+ * `POST /api/passkeys/login` then takes this and answers `PasskeyLoginResponse` with the session
+ * cookie. 409 as for a code; 410 the challenge is gone; 422 not verified.
  */
 export interface PasskeyLoginRequest {
   response: PasskeyResponse;

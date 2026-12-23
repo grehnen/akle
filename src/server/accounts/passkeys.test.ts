@@ -1,7 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import { PLAYER_ID_HEADER } from "../../api/contract";
 import { softwareAuthenticator, type Tampering } from "../../testSupport/softwareAuthenticator";
-import { api, DEC_20, PLAYER_HASH, PLAYER_ID, type SignedInDevice, TEST_SITE } from "../testApi";
+import { gameDataFrom } from "../gameData";
+import {
+  api,
+  DEC_20,
+  PLAYER_HASH,
+  PLAYER_ID,
+  type SignedInDevice,
+  TEST_SITE,
+  testDeployment,
+  testEnv,
+  testSource,
+} from "../testApi";
+import { createWorker } from "../worker";
 
 type Server = ReturnType<typeof api>;
 
@@ -296,19 +308,60 @@ describe("logging in with a passkey", () => {
     expect(old.status).toBe(401);
   });
 
+  test("isn't offered while nobody has a passkey, and stores nothing", async () => {
+    const server = api();
+    const ada = await server.signIn();
+    server.sqlite.run("INSERT INTO passkey_challenges VALUES ('run out', NULL, 0)");
+    const before = server.sqlite.query("SELECT * FROM passkey_challenges").all();
+
+    const response = await requestLoginOptions(server);
+
+    expect([response.status, await response.text()]).toEqual([503, ""]);
+    expect(server.sqlite.query("SELECT * FROM passkey_challenges").all()).toEqual(before);
+    savePasskey(server, ada, "adas");
+    expect((await requestLoginOptions(server)).status).toBe(200);
+  });
+
+  test("still works once accounts are closed", async () => {
+    const { server, ada, authenticator } = await withPasskey();
+    const closed = createWorker({
+      clock: () => DEC_20,
+      gameData: gameDataFrom(testSource()),
+      deployment: testDeployment(),
+    });
+    const send = (path: string, body: string) =>
+      closed.fetch(
+        new Request(`${TEST_SITE}${path}`, {
+          method: "POST",
+          body,
+          headers: { Origin: TEST_SITE },
+        }),
+        testEnv(server.d1),
+      );
+    const code = await send("/api/login/code", JSON.stringify({ email: "ada@example.com" }));
+    expect(code.status).toBe(503);
+
+    const options = await send("/api/passkeys/login/options", "");
+    expect(options.status).toBe(200);
+    const response = await authenticator.logIn(await options.json());
+
+    const login = await send("/api/passkeys/login", JSON.stringify({ response }));
+    expect(await signedInAs(login)).toEqual({ id: ada.id, username: "Ada" });
+  });
+
   test("gives options that say nothing about who has an account", async () => {
-    const empty = await loginOptions(api());
+    const other = await loginOptions((await withPasskey()).server);
     const { server } = await withPasskey();
     const { challenge, ...others } = await loginOptions(server);
 
     expect(challenge).toMatch(/^[\w-]{43}$/);
-    expect(challenge).not.toBe(empty.challenge);
+    expect(challenge).not.toBe(other.challenge);
     expect(others).toEqual({
       rpId: "akle.example",
       timeout: 5 * MINUTE,
       userVerification: "preferred",
     });
-    expect({ ...empty, challenge }).toEqual({ ...others, challenge });
+    expect({ ...other, challenge }).toEqual({ ...others, challenge });
   });
 
   test("answers a challenge only once", async () => {
@@ -407,6 +460,7 @@ describe("logging in with a passkey", () => {
 
   test("refuses a passkey that was removed", async () => {
     const { server, ada, authenticator, logIn } = await withPasskey();
+    savePasskey(server, ada, "another");
     await server.send("DELETE", `/api/account/passkeys/${authenticator.id}`, {
       headers: ada.accountHeaders,
     });
@@ -455,7 +509,7 @@ describe("logging in with a passkey", () => {
   });
 
   test("refuses a body that isn't a passkey response", async () => {
-    const server = api();
+    const { server } = await withPasskey();
     const { challenge } = await loginOptions(server);
     const clientDataJSON = Buffer.from(JSON.stringify({ challenge })).toString("base64url");
 
@@ -481,6 +535,7 @@ describe("the challenges open at once", () => {
   test("are at most 10,000 for logins, which stops no signed-in player", async () => {
     const server = api();
     const ada = await server.signIn();
+    savePasskey(server, ada, "adas");
     fill(server, DEC_20 + MINUTE);
 
     expect((await requestLoginOptions(server)).status).toBe(503);
@@ -490,7 +545,7 @@ describe("the challenges open at once", () => {
   });
 
   test("make room as they run out", async () => {
-    const server = api();
+    const { server } = await withPasskey();
     fill(server, DEC_20 + MINUTE);
     server.passTime(MINUTE);
 
@@ -498,7 +553,7 @@ describe("the challenges open at once", () => {
   });
 
   test("are at most 60 an hour for one IP address", async () => {
-    const server = api();
+    const { server } = await withPasskey();
     const from = { "CF-Connecting-IP": "203.0.113.60" };
     for (let count = 0; count < 60; count++) {
       expect((await requestLoginOptions(server, from)).status).toBe(200);
