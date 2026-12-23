@@ -6,13 +6,14 @@ import type { PinnedVersion } from "./currentVersion";
 import { type ItineraryPlay, itineraryStage } from "./itineraryPlay";
 import type { LinkedTrip } from "./linkPayload";
 import {
-  changeEverySendState,
   forgetCountedSends,
   keptSendState,
   markPlayed,
   putSave,
   readSaves,
+  rewriteSaves,
   type SavedGameKind,
+  type SaveList,
   saveSendState,
   updateSaveSendState,
 } from "./savedGames";
@@ -223,8 +224,9 @@ function readItinerarySave(stored: unknown): StoredItinerarySave | undefined {
 export const forgetCountedItinerarySends = (storage: KeyValueStorage) =>
   forgetCountedSends(storage, ITINERARY_SAVES);
 
-/** Replaces every itinerary save's send state with `change` of it, told which save it is. */
-export const changeEveryItinerarySendState = (
-  storage: KeyValueStorage,
-  change: (state: SendState, save: StoredItinerarySave) => SendState,
-) => changeEverySendState(storage, ITINERARY_SAVES, change);
+/** The itinerary saves as a whole, for changing who the device is. */
+export const itinerarySaveList: SaveList<StoredItinerarySave> = {
+  rewrite: (storage, change) => rewriteSaves(storage, ITINERARY_SAVES, change),
+  isSameLink: (one, other) => isSaveOf(one, other),
+  isFinished: isFinishedItinerary,
+};

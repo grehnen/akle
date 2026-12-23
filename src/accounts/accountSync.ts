@@ -10,8 +10,8 @@ import type { ApiFetch } from "../globalStats/apiClient";
 import { PLAYER_KEY, readPlayerId } from "../globalStats/playerId";
 import type { ResultSender, SweepLocks } from "../globalStats/resultSender";
 import { answered, forgetRejected } from "../globalStats/sentMarker";
-import { changeEveryItinerarySendState } from "../freePlay/itinerarySaves";
-import { changeEveryTripSendState } from "../freePlay/tripSaves";
+import { itinerarySaveList } from "../freePlay/itinerarySaves";
+import { tripSaveList } from "../freePlay/tripSaves";
 import { type History, type HistoryEntry, readHistory, writeHistory } from "../progress/history";
 import { betterHistoryEntry } from "../progress/historyMerge";
 import { type KeyValueStorage, removeKey } from "../progress/storage";
@@ -262,8 +262,8 @@ function forgetRejectedSends(storage: KeyValueStorage): void {
     storage,
     Object.fromEntries(history.map(([trip, entry]) => [trip, entry && forgetRejected(entry)])),
   );
-  changeEveryTripSendState(storage, forgetRejected);
-  changeEveryItinerarySendState(storage, forgetRejected);
+  tripSaveList.rewrite(storage, (saves) => saves.map(forgetRejected));
+  itinerarySaveList.rewrite(storage, (saves) => saves.map(forgetRejected));
 }
 
 /** For a browser without `navigator.locks`: takes turns within the tab, which is all it can do. */

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { readLastAccount, readSignedInAccount } from "../accounts/signedInAccount";
+import { isDeleted, readLastAccount, readSignedInAccount } from "../accounts/signedInAccount";
 import { type ApiFetch, loadPlayerData } from "../globalStats/apiClient";
 import { playerCaller } from "../globalStats/caller";
 import { withdrawFromGlobalStats } from "../globalStats/withdraw";
@@ -39,7 +39,8 @@ export function YourData({ device }: { device?: YourDataDevice }) {
     [sender, storage],
   );
   const account = storage && readSignedInAccount(storage);
-  const lastAccount = storage && readLastAccount(storage);
+  const last = storage && readLastAccount(storage);
+  const lastAccount = last && !isDeleted(last) ? last : undefined;
 
   return (
     <section className="privacy-section your-data" aria-labelledby="privacy-your-data">
