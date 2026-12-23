@@ -28,6 +28,8 @@ Object.assign(globalThis, {
 });
 // Imported only now: react-dom checks for a DOM once, when it loads, to pick its event handling.
 const { createRoot } = await import("react-dom/client");
+// The page loads this by itself, though not before a test looks for it.
+await import("./ui/PrivacyNotice");
 afterAll(() => {
   for (const name of ["window", "document", "IS_REACT_ACT_ENVIRONMENT"]) {
     Reflect.deleteProperty(globalThis, name);
@@ -98,6 +100,13 @@ const noticeHeading = (container: HTMLElement) =>
   );
 
 describe("finding the privacy notice", () => {
+  test.each(["/integritet", "/integritet/", "/integritet.html"])("it is at %p", async (path) => {
+    const container = await mountApp(path);
+
+    expect(noticeHeading(container)).toBeDefined();
+    expect(container.textContent).not.toContain("Laddar");
+  });
+
   test("the bottom of Så spelar du links to it, and following the link closes the rules", async () => {
     const container = await mountApp("/");
     await click(byLabel(container, "Så spelar du"));
