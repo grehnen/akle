@@ -4,7 +4,8 @@
  * a status and no body, and 429 and 5xx mean later. Besides the errors listed with each request:
  *
  * - 400 for a body that isn't the shape given here, 413 for one over its limit;
- * - 401 on every route that needs a session, when the cookie holds no live one;
+ * - 401 on every route that needs a session, when the cookie holds no live one or `ACCOUNT_HEADER`
+ *   names another account;
  * - 403 for anything but a GET sent from another site;
  * - 503 from a host this deployment doesn't serve accounts on.
  */
@@ -15,6 +16,10 @@ import type { PlayerExport } from "./contract";
  * The request header a signed-in device sends to the game's own routes instead of the player ID:
  * its account's ID, which the session cookie must match. Otherwise the answer is a 401: this device
  * is no longer signed in. That is also the answer to a player ID that was merged into an account.
+ *
+ * The account and friends routes go by the cookie, and check this header too when it is sent, so a
+ * tab still showing one account can't act on another. `POST /api/account/sync` and
+ * `POST /api/account/device` require it: a 400 without it.
  */
 export const ACCOUNT_HEADER = "Akle-Account";
 
@@ -52,7 +57,8 @@ export interface AccountName {
 /**
  * `POST /api/login/code`: emails a code. The answer is the same whether or not the address has an
  * account. 400 not an address; 422 the address can't get mail; 429 too many codes for this address,
- * with `Retry-After`; 503 accounts are closed, too many codes for everyone, or sending failed.
+ * or from this IP address, with `Retry-After`; 503 accounts are closed, too many codes for everyone, or
+ * sending failed.
  */
 export interface LoginCodeRequest {
   email: string;
@@ -65,7 +71,8 @@ export interface LoginCodeResponse {
 
 /**
  * `POST /api/login/verify`, which may carry the player ID. 409 the code is right but not for
- * `confirmAccount`; 410 expired, used or out of attempts; 422 wrong code.
+ * `confirmAccount`; 410 expired, used or out of attempts; 422 wrong code; 429 too many tries from this
+ * IP address.
  */
 export interface LoginVerifyRequest {
   loginId: string;
@@ -104,8 +111,8 @@ export type PasskeyOptions = object;
 export type PasskeyResponse = object;
 
 /**
- * `POST /api/passkeys/login/options` answers `PasskeyOptions`, or 503 when too many logins are
- * under way. `POST /api/passkeys/login` then takes this and answers `PasskeyLoginResponse` with the
+ * `POST /api/passkeys/login/options` answers `PasskeyOptions`, 429 for too many from this IP
+ * address, or 503 when too many logins are under way. `POST /api/passkeys/login` then takes this and answers `PasskeyLoginResponse` with the
  * session cookie. 409 as for a code; 410 the challenge is gone; 422 not verified.
  */
 export interface PasskeyLoginRequest {
@@ -255,7 +262,7 @@ export interface FriendRequestResponse {
 /*
  * Without a body, all 204: `PUT /api/friends/requests/<accountId>` accepts (404 none, 409 at the
  * limit), `DELETE` of the same declines or takes back, `DELETE /api/friends/<accountId>` ends a
- * friendship and `DELETE /api/friends/invite` turns the link off.
+ * friendship and `DELETE /api/friends/invite` turns the link off, as declining and ending do too.
  */
 
 /**
