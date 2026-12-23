@@ -160,7 +160,7 @@ async function click(element: HTMLElement) {
 }
 
 const boardPanel = (container: HTMLElement) =>
-  container.querySelector<HTMLElement>("#result-panel-leaderboard");
+  container.querySelector<HTMLElement>("#result-panel-global");
 
 /** The board's rows as read: rank, name, and whether it's marked as the player's. */
 const boardRows = (panel: HTMLElement) =>
@@ -171,7 +171,7 @@ const boardRows = (panel: HTMLElement) =>
     text: row.textContent,
   }));
 
-describe("Topplista in a free-play trip's result", () => {
+describe("Global statistik in a free-play trip's result", () => {
   test("finish → Gå med → the board with the player's own row", async () => {
     const server = api();
     await seedBoard(server, [0, 2]);
@@ -179,7 +179,7 @@ describe("Topplista in a free-play trip's result", () => {
     const container = await mountFreePlay({ storage, fetch: serverFetch(server) });
 
     await play(container, "0102", "0191", "0103", "0104");
-    expect(tabNames(container)).toEqual(["Topplista", "Min rutt", "Kortaste rutt"]);
+    expect(tabNames(container)).toEqual(["Global statistik", "Min rutt", "Kortaste rutt"]);
     expect(boardPanel(container)?.textContent).toContain("Jämför dig med alla");
     await click(buttonNamed(container, "Gå med"));
 
@@ -202,7 +202,7 @@ describe("Topplista in a free-play trip's result", () => {
     const container = await mountFreePlay({ storage, fetch: serverFetch(server) });
 
     await play(container, "0102", "0191", "0103", "0104");
-    await click(buttonNamed(container, "Topplista"));
+    await click(buttonNamed(container, "Global statistik"));
 
     const panel = boardPanel(container)!;
     const rows = boardRows(panel);
@@ -224,7 +224,7 @@ describe("Topplista in a free-play trip's result", () => {
     const container = await mountFreePlay({ storage, fetch: serverFetch(server) });
 
     await play(container, "0102", "0191", "0103", "0104");
-    await click(buttonNamed(container, "Topplista"));
+    await click(buttonNamed(container, "Global statistik"));
 
     const panel = boardPanel(container)!;
     expect(boardRows(panel)).toMatchObject([{ rank: "1", you: true }]);
@@ -247,7 +247,7 @@ describe("Topplista in a free-play trip's result", () => {
     });
 
     await play(container, ...ROUTE);
-    await click(buttonNamed(container, "Topplista"));
+    await click(buttonNamed(container, "Global statistik"));
 
     const panel = boardPanel(container)!;
     expect(boardRows(panel)).toMatchObject([{ rank: "1", you: false }]);
@@ -263,11 +263,62 @@ describe("Topplista in a free-play trip's result", () => {
     });
 
     await play(container, ...ROUTE);
-    await click(buttonNamed(container, "Topplista"));
+    await click(buttonNamed(container, "Global statistik"));
 
     const panel = boardPanel(container)!;
     expect(panel.textContent).toContain("Topplista kan inte visas just nu");
     expect(buttonNamed(panel, "Försök igen")).toBeDefined();
+  });
+});
+
+describe("Fördelning in a free-play trip's result", () => {
+  const spokenColumns = (panel: HTMLElement) =>
+    [...panel.querySelectorAll('[aria-label="Alla spelares fördelning"] li .visually-hidden')].map(
+      (column) => column.textContent,
+    );
+
+  test("the tab opens on Topplista; the switch shows the outcomes the trip can have, with Du", async () => {
+    const server = api();
+    await seedBoard(server, [0, 1, 1]);
+    const storage = memoryStorage();
+    storage.setItem(PLAYER_KEY, JSON.stringify(PLAYER_ID));
+    const container = await mountFreePlay({ storage, fetch: serverFetch(server) });
+    await play(container, "0102", "0191", "0103", "0104");
+    const panel = boardPanel(container)!;
+    expect(buttonNamed(panel, "Topplista").getAttribute("aria-pressed")).toBe("true");
+    expect(boardRows(panel)).toHaveLength(4);
+
+    await click(buttonNamed(panel, "Fördelning"));
+
+    expect(boardRows(panel)).toHaveLength(0);
+    expect(spokenColumns(panel)).toEqual([
+      "Perfekt: 1 spelare, 25 %",
+      "+0: 0 spelare, 0 %",
+      "+1: 3 spelare, 75 %, Du",
+      "+2: 0 spelare, 0 %",
+      "+3: 0 spelare, 0 %",
+      "+4: 0 spelare, 0 %",
+      "1 ifrån: 0 spelare, 0 %",
+      "2 ifrån: 0 spelare, 0 %",
+      "3+ ifrån: 0 spelare, 0 %",
+    ]);
+    // Boards rank by score, so an outcome's topp X % could contradict the rank.
+    expect(panel.textContent).not.toContain("topp ");
+  });
+
+  test("a device whose save differs from the counted result gets Du on the first one", async () => {
+    const server = api();
+    await server.submit([otherResult(0)], PLAYER_ID);
+    const storage = memoryStorage();
+    storage.setItem(PLAYER_KEY, JSON.stringify(PLAYER_ID));
+    const container = await mountFreePlay({ storage, fetch: serverFetch(server) });
+    await play(container, "0102", "0191", "0103", "0104");
+
+    await click(buttonNamed(container, "Fördelning"));
+
+    const panel = boardPanel(container)!;
+    expect(spokenColumns(panel)[0]).toBe("Perfekt: 1 spelare, 100 %, Du");
+    expect(panel.textContent).toContain("Fördelningen räknar ditt första resultat");
   });
 });
 

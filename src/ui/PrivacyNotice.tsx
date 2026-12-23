@@ -5,7 +5,7 @@ import "./PrivacyNotice.css";
 export const PRIVACY_PATH = "/integritet";
 
 /** When the notice's wording last changed: bump both with every change to the text. */
-const LAST_CHANGED = { date: "2026-12-22", text: "22 december 2026" };
+const LAST_CHANGED = { date: "2026-12-23", text: "23 december 2026" };
 
 /** Who answers for the data: the controller, named in the notice. */
 const CONTROLLER = "Emil Grehn";
@@ -86,12 +86,12 @@ export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
       <PrivacySection title="Vem ser vad?">
         <ul>
           <li>
-            Alla som spelar en daglig resa ser hur resultaten fördelar sig, som anonyma siffror.
-            Ingen ser vem som fick vilket resultat.
+            Alla som spelar en daglig resa ser hur resultaten fördelar sig, som anonyma siffror, och
+            resans topplista, med ditt resultat under ditt smeknamn eller som <em>Anonym</em>.
           </li>
           <li>
-            Alla som har länken till en fri resa eller resplan ser dess topplista, med ditt resultat
-            under ditt smeknamn eller som <em>Anonym</em>.
+            Alla som har länken till en fri resa eller resplan ser samma sak för den: hur resultaten
+            fördelar sig och en topplista.
           </li>
           <li>Ingen annan spelare ser ditt spelar-ID.</li>
           <li>

@@ -4,7 +4,7 @@ import type { GlobalStats } from "../globalStats/globalStats";
 import { joinGlobalStats, readPlayerId } from "../globalStats/playerId";
 import type { KeyValueStorage } from "../progress/storage";
 
-/** What a global stats tab (Global statistik, a Topplista) needs from the view it's in. */
+/** What a Global statistik tab needs from the view it's in. */
 export type GlobalStatsSession = {
   /** The player ID, once joined. */
   playerId: string | undefined;

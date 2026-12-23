@@ -1,9 +1,11 @@
+import type { DailyLeaderboardRow } from "../api/contract";
 import { latestPlayedTripNumber } from "../daily/tripNumber";
 import { DAILY_RULES } from "../engine/game";
 import { onlyFeedback, onRouteGuesses } from "../engine/emojiLine";
 import { guessLimit } from "../engine/guessLimit";
 import type { D1PreparedStatement, D1Database } from "./d1";
 import type { GameData } from "./gameData";
+import type { BoardTable, RowFields } from "./leaderboard";
 import type { Player } from "./player";
 import { type SubmittedGame, replayGame } from "./replay";
 import { SCORING_VERSION } from "./scoringVersion";
@@ -18,7 +20,7 @@ export interface DailyResult {
   away?: number;
   perfect: boolean;
   hintsUsed: number;
-  /** Sent in backfill as an emoji line, not replayed: it counts in the pool but is never ranked. */
+  /** Sent in backfill as an emoji line, only checked for plausibility, not replayed. */
   backfilled?: true;
 }
 
@@ -125,3 +127,28 @@ export function insertDailyResult(
       receivedAt,
     );
 }
+
+/**
+ * A daily trip's board, in the order of its distribution's outcomes, then fewer hints, then first
+ * received: the server's clock decides who finished first, never the device's, so a backfilled result
+ * counts as finished when it was sent.
+ */
+export const DAILY_BOARD: BoardTable<RowFields<DailyLeaderboardRow>> = {
+  table: "daily_results",
+  poolColumn: "trip_number",
+  ranking: [
+    { column: "won", direction: "DESC" },
+    { column: "perfect", direction: "DESC" },
+    { column: "extra", direction: "ASC" },
+    { column: "away", direction: "ASC" },
+    { column: "hints_used", direction: "ASC" },
+    { column: "received_at", direction: "ASC" },
+  ],
+  fields: [
+    { field: "won", column: "won", flag: true },
+    { field: "perfect", column: "perfect", flag: true },
+    { field: "extra", column: "extra" },
+    { field: "away", column: "away" },
+    { field: "hintsUsed", column: "hints_used" },
+  ],
+};

@@ -1,6 +1,8 @@
 import {
+  type DailyLeaderboard,
   type DailyPool,
   type ItineraryLeaderboard,
+  type ItineraryPool,
   type NicknameRequest,
   type NicknameResponse,
   PLAYER_ID_HEADER,
@@ -9,6 +11,7 @@ import {
   type ResultItem,
   type ResultsResponse,
   type TripLeaderboard,
+  type TripPool,
 } from "../api/contract";
 
 /**
@@ -90,6 +93,34 @@ export function loadItineraryLeaderboard(
   { all = false } = {},
 ): Promise<ApiReply<ItineraryLeaderboard>> {
   return call(fetch, `/api/boards/itinerary/${linkPayload}${all ? "/all" : ""}`, playerId);
+}
+
+/** `GET /api/boards/daily/<number>`: a daily trip's board, every row with `all`. */
+export function loadDailyLeaderboard(
+  fetch: ApiFetch,
+  playerId: string | undefined,
+  tripNumber: string,
+  { all = false } = {},
+): Promise<ApiReply<DailyLeaderboard>> {
+  return call(fetch, `/api/boards/daily/${tripNumber}${all ? "/all" : ""}`, playerId);
+}
+
+/** `GET /api/pools/trip/<payload>`: how a free-play trip link's results spread. */
+export function loadTripPool(
+  fetch: ApiFetch,
+  playerId: string | undefined,
+  linkPayload: string,
+): Promise<ApiReply<TripPool>> {
+  return call(fetch, `/api/pools/trip/${linkPayload}`, playerId);
+}
+
+/** `GET /api/pools/itinerary/<payload>`: how many trips an itinerary link's players won. */
+export function loadItineraryPool(
+  fetch: ApiFetch,
+  playerId: string | undefined,
+  linkPayload: string,
+): Promise<ApiReply<ItineraryPool>> {
+  return call(fetch, `/api/pools/itinerary/${linkPayload}`, playerId);
 }
 
 /** `POST /api/results`: one answer per item, in item order. */

@@ -35,7 +35,7 @@ export type FreePlayBoardProps = {
   sessionStorage: KeyValueStorage;
   resultActions?: ReactNode;
   stripActions?: ReactNode;
-  /** A tab after the route tabs in the result, such as the trip link's Topplista. */
+  /** A tab after the route tabs in the result, such as the trip link's Global statistik. */
   extraResultTab?: ExtraResultTab;
   /** Loads the board unseen behind `Starta`, as `TripBoard` does. */
   concealed?: boolean;

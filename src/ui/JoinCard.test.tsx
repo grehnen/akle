@@ -27,11 +27,11 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function mountCard(shows: "Global statistik" | "Topplistan") {
+function mountCard(teaser: "distribution" | "leaderboard") {
   const container = document.createElement("div");
   document.body.append(container);
   mounted = createRoot(container);
-  act(() => mounted?.render(<JoinCard shows={shows} onJoin={() => {}} />));
+  act(() => mounted?.render(<JoinCard teaser={teaser} onJoin={() => {}} />));
   return container;
 }
 
@@ -43,29 +43,29 @@ function spokenText(container: HTMLElement): string {
 }
 
 describe("the Gå med card", () => {
-  for (const shows of ["Global statistik", "Topplistan"] as const) {
-    test(`for ${shows}, a hidden, inert teaser labelled Exempel heads it`, () => {
-      const container = mountCard(shows);
+  for (const teaser of ["distribution", "leaderboard"] as const) {
+    test(`a hidden, inert ${teaser} teaser labelled Exempel heads it`, () => {
+      const container = mountCard(teaser);
       const card = container.querySelector("section.join-card") as HTMLElement;
-      const teaser = card.firstElementChild as HTMLElement;
+      const art = card.firstElementChild as HTMLElement;
 
-      expect(teaser.getAttribute("aria-hidden")).toBe("true");
-      expect(teaser.hasAttribute("inert")).toBe(true);
-      expect(teaser.querySelector(".join-teaser-label")?.textContent).toBe("Exempel");
+      expect(art.getAttribute("aria-hidden")).toBe("true");
+      expect(art.hasAttribute("inert")).toBe(true);
+      expect(art.querySelector(".join-teaser-label")?.textContent).toBe("Exempel");
       expect(spokenText(container)).not.toContain("Exempel");
     });
   }
 
-  test("Global statistik's teaser is a column chart, Topplistan's a few board rows", () => {
-    expect(mountCard("Global statistik").querySelector(".join-teaser .pool-chart")).not.toBeNull();
+  test("the distribution teaser is a column chart, the leaderboard one a few board rows", () => {
+    expect(mountCard("distribution").querySelector(".join-teaser .pool-chart")).not.toBeNull();
     act(() => mounted?.unmount());
-    expect(mountCard("Topplistan").querySelectorAll(".join-teaser .leaderboard-row")).toHaveLength(
+    expect(mountCard("leaderboard").querySelectorAll(".join-teaser .leaderboard-row")).toHaveLength(
       3,
     );
   });
 
   test("says what joining shows and sends, with the privacy link and both buttons", () => {
-    const container = mountCard("Global statistik");
+    const container = mountCard("distribution");
     const spoken = spokenText(container);
 
     expect(container.querySelector("h3")?.textContent).toBe("Jämför dig med alla");
@@ -80,13 +80,13 @@ describe("the Gå med card", () => {
   });
 
   test("Inte nu folds it to a line naming what joining shows, without the teaser", () => {
-    const container = mountCard("Topplistan");
+    const container = mountCard("leaderboard");
     const notNow = [...container.querySelectorAll("button")].find(
       (button) => button.textContent === "Inte nu",
     );
     act(() => notNow?.click());
 
-    expect(container.textContent).toBe("Topplistan visas när du går med. Gå med");
+    expect(container.textContent).toBe("Global statistik visas när du går med. Gå med");
     expect(container.querySelector(".join-teaser")).toBeNull();
   });
 });

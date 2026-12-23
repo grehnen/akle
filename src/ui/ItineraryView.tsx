@@ -28,7 +28,7 @@ import { sendStatus } from "../globalStats/sentMarker";
 import { browserSessionStorage, browserStorage, type KeyValueStorage } from "../progress/storage";
 import { FreePlayLinkError } from "./FreePlayLinkError";
 import { ItineraryBuilder } from "./ItineraryBuilder";
-import { ItineraryLeaderboardPanel } from "./ItineraryLeaderboardPanel";
+import { ItineraryStatsPanel } from "./ItineraryStatsPanel";
 import { ItineraryScreen } from "./ItineraryScreen";
 import { ResumeLink } from "./ResumeLink";
 import { useGlobalStatsSession } from "./useGlobalStatsSession";
@@ -49,7 +49,7 @@ type ItineraryViewProps = {
   sessionStorage?: KeyValueStorage;
   /** What a trip's time is read from; the system clock by default. */
   clock?: Clock;
-  /** Shows a finished itinerary's Topplista; absent while the launch switch is off. */
+  /** Shows a finished itinerary's Global statistik; absent while the launch switch is off. */
   globalStats?: GlobalStats;
 };
 
@@ -69,7 +69,7 @@ type Loaded =
  * Every itinerary begun keeps a save: its exact link resumes it, finished or not, and the
  * builder links back to the most recently played while it's unfinished. The builder's draft is
  * kept on every change and reopens with it, unless made on another version or unreadable.
- * A finished itinerary's summary gets a Topplista beside it while the launch switch is on; an
+ * A finished itinerary's summary gets Global statistik beside it while the launch switch is on; an
  * itinerary finished here is sent at once to a joined player's board.
  */
 export function ItineraryView({
@@ -126,14 +126,14 @@ export function ItineraryView({
     [loaded, savesStorage],
   );
 
-  const leaderboard =
+  const statsPanel =
     session &&
     identity &&
     ((summary: ItinerarySummary) => {
       // Read again on each render, as sends are answered.
       const sendState = itinerarySendState(savesStorage, identity);
       return (
-        <ItineraryLeaderboardPanel
+        <ItineraryStatsPanel
           linkPayload={itineraryLinkPayload(identity.versionOrdinal, identity.trips)}
           device={deviceResult(summary)}
           status={sendState && sendStatus(sendState)}
@@ -182,7 +182,7 @@ export function ItineraryView({
         savePlay(play);
         sendAtOnce();
       }}
-      leaderboard={leaderboard || undefined}
+      globalStats={statsPanel || undefined}
     />
   );
 }

@@ -165,15 +165,19 @@ Sending, on opt-in, every result finished on the device that hasn't yet reached 
 _Avoid_: Import, sync, migration
 
 **Global stats** (in the UI: _Global statistik_):
-A daily trip's pool as its players see it: how many played, what share won, and how the results spread over Perfekt, each extra, and each away of a loss. Shown in its own tab of the daily result view, which can step back to any past daily trip.
+A pool as its players see it, in its own tab once the trip or itinerary is finished: its distribution and its leaderboard, with a switch between them. A daily trip's opens on the distribution and can step back to any past daily trip; a free-play trip's and an itinerary's open on the leaderboard.
 _Avoid_: World stats, community stats, everyone's stats
+
+**Distribution** (in the UI: _Fördelning_):
+A pool as a histogram, with how many played: a trip's results over Perfekt, each extra, and each away of a loss, with what share won; an itinerary's over how many trips were won.
+_Avoid_: Histogram (for the term), spread, breakdown
 
 **Percentile** (in the UI: _topp X %_):
 The share of a daily trip's pool whose result is as good as a player's or better, a loss having none.
 _Avoid_: Rank, placement, Standing
 
 **Leaderboard** (in the UI: _Topplista_):
-A free-play trip link's or an itinerary link's pool ranked from best to worst, every opted-in player's first result included and shown under their nickname or as _Anonym_; tied results share a rank. Daily trips have none.
+A pool ranked from best to worst, every opted-in player's first result included and shown under their nickname or as _Anonym_. A free-play trip link's ranks by wins, score and time, an itinerary link's by Standing, and tied results share a rank. A daily trip's ranks by outcome, then fewer hints, then whose result reached the server first; a backfilled result counts as finished when it was sent.
 _Avoid_: High score list, ranking, scoreboard
 
 **Nickname** (in the UI: _Smeknamn_):

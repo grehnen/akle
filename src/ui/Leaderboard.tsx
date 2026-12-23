@@ -19,14 +19,14 @@ import type { GlobalStatsSession } from "./useGlobalStatsSession";
 import { NicknameField } from "./NicknameField";
 import "./Leaderboard.css";
 
-/** A board as its Topplista tab shows it: its rows, and whether they're all of them. */
+/** A board as its Topplista shows it: its rows, and whether they're all of them. */
 export type ShownBoard<Row extends LeaderboardRowBase> = { board: Board<Row>; all: boolean };
 
-/** Loads a link's board, every row when `all`; the same for free-play trips and itineraries. */
+/** Loads a board, every row when `all`; the same for every kind of play. */
 export type LoadBoard<Row extends LeaderboardRowBase> = (
   fetch: ApiFetch,
   playerId: string | undefined,
-  linkPayload: string,
+  boardKey: string,
   options: { all: boolean },
 ) => Promise<ApiReply<Board<Row>>>;
 
@@ -34,8 +34,10 @@ type LeaderboardPanelProps<Row extends LeaderboardRowBase> = {
   /** The section's class, such as `trip-leaderboard`. */
   className: string;
   loadBoard: LoadBoard<Row>;
-  /** The link's payload, which its board is kept by. */
-  linkPayload: string;
+  /** What the board is kept by: its link's payload, or a daily trip's number. */
+  boardKey: string;
+  /** The result _Försök igen_ sends if it's still unsent; the one on screen by default. */
+  resultKey?: string;
   session: GlobalStatsSession;
   /** Where the result on screen stands with the server; none while it has no save. */
   status: SendStatus | undefined;
@@ -43,20 +45,24 @@ type LeaderboardPanelProps<Row extends LeaderboardRowBase> = {
   isDeviceResult: (own: Row) => boolean;
   /** The cells after a row's rank and name, such as its outcome, time and score. */
   renderCells: (row: Row) => ReactNode;
+  /** Said when the player's own result counts in the pool but isn't on the board. */
+  unrankedNote?: string;
 };
 
 /**
- * A link's Topplista tab, as free-play trips and itineraries share it: the board loads each time
- * the tab opens, and again once the result on screen is answered, here or by a sweep, on
+ * A pool's Topplista, as every kind of play shares it: the board loads each time
+ * the view opens, and again once the result on screen is answered, here or by a sweep, on
  * _Försök igen_, or once the Smeknamn is saved or cleared, so its rows show the new name.
  */
 export function LeaderboardPanel<Row extends LeaderboardRowBase>({
   className,
   loadBoard,
-  linkPayload,
+  boardKey,
+  resultKey,
   session,
   status,
   isDeviceResult,
+  unrankedNote,
   renderCells,
 }: LeaderboardPanelProps<Row>) {
   const { fetch, playerId, sending, onJoin, onRetry } = session;
@@ -64,9 +70,9 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
   const [all, setAll] = useState(false);
   const [nicknameChanges, setNicknameChanges] = useState(0);
   const load = useCallback(async (): Promise<ApiReply<ShownBoard<Row>>> => {
-    const reply = await loadBoard(fetch, playerId, linkPayload, { all });
+    const reply = await loadBoard(fetch, playerId, boardKey, { all });
     return reply.kind === "ok" ? { kind: "ok", value: { board: reply.value, all } } : reply;
-  }, [loadBoard, fetch, playerId, linkPayload, all]);
+  }, [loadBoard, fetch, playerId, boardKey, all]);
   // A Smeknamn change refreshes the board in place, so its line keeps focus where it was.
   const state = useJoinedLoad(load, {
     playerId,
@@ -81,9 +87,10 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
         state={state}
         ownResult={status === "counted" ? undefined : status}
         firstResultCounted={own !== null && !isDeviceResult(own)}
+        unrankedNote={status === "counted" && own === null ? unrankedNote : undefined}
         onJoin={onJoin}
         onRetry={() => {
-          onRetry();
+          onRetry(resultKey);
           setAttempt((count) => count + 1);
         }}
         onShowAll={() => setAll(true)}
@@ -109,6 +116,8 @@ type LeaderboardTabProps<Row extends LeaderboardRowBase> = {
   ownResult?: OwnResultNote;
   /** Set when the counted result isn't the one on the device: a note says the first counts. */
   firstResultCounted?: boolean;
+  /** Set when the player's own result counts in the pool but isn't on the board. */
+  unrankedNote?: string;
   onJoin: () => void;
   onRetry: () => void;
   onShowAll: () => void;
@@ -119,7 +128,7 @@ type LeaderboardTabProps<Row extends LeaderboardRowBase> = {
 };
 
 /**
- * A Topplista tab: the _Gå med_ card until the player joins, then N spelare, the top rows and
+ * A Topplista: the _Gå med_ card until the player joins, then N spelare, the top rows and
  * the player's own row below them when it ranks lower, with _Visa alla_ for every row, and the
  * player's Smeknamn line.
  */
@@ -127,6 +136,7 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
   state,
   ownResult,
   firstResultCounted = false,
+  unrankedNote,
   onJoin,
   onRetry,
   onShowAll,
@@ -135,7 +145,7 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
 }: LeaderboardTabProps<Row>) {
   switch (state.kind) {
     case "not-joined":
-      return <JoinCard shows="Topplistan" onJoin={onJoin} />;
+      return <JoinCard teaser="leaderboard" onJoin={onJoin} />;
     case "loading":
       return <p className="leaderboard-note">Laddar topplistan…</p>;
     case "unavailable":
@@ -166,6 +176,7 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
           {!ownResult && firstResultCounted && (
             <p className="leaderboard-note">Topplistan räknar ditt första resultat</p>
           )}
+          {unrankedNote && <p className="leaderboard-note">{unrankedNote}</p>}
           {renderNickname?.(board.nickname)}
         </div>
       );

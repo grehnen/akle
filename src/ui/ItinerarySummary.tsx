@@ -29,31 +29,31 @@ import "./ItinerarySummary.css";
  * mode, outcome label as the share text words it, a tie-breaker trip's time and its score), and
  * the list's footer with the total score in its score column, and under it the total time when
  * there is a tie-breaker trip. A lost tie-breaker trip shows the time it counts as, explained.
- * With a `leaderboard`, a Topplista / Sammanfattning tab pair, opening on Topplista, holds the
- * board or the rows and totals. Then share, the primary, over a Vidare group: the builder,
+ * With `globalStats`, a Global statistik / Sammanfattning tab pair, opening on Global statistik,
+ * holds them or the rows and totals. Then share, the primary, over a Vidare group: the builder,
  * today's trip and free play.
  */
 export function ItinerarySummaryView({
   title,
   summary,
   link,
-  leaderboard,
+  globalStats,
 }: {
   title?: string;
   summary: ItinerarySummary;
   /** The itinerary's link, shared with the summary: `/resplan?namn=…&r=…`. */
   link: string;
-  /** The itinerary's Topplista, in a tab beside the summary; without it there's no tab row. */
-  leaderboard?: ReactNode;
+  /** The itinerary's Global statistik, in a tab beside the summary; no tab row without it. */
+  globalStats?: ReactNode;
 }) {
   const { rows, standing } = summary;
-  const [tab, setTab] = useState<SummaryTab>("leaderboard");
-  const shown = leaderboard === undefined ? "summary" : tab;
+  const [tab, setTab] = useState<SummaryTab>("global");
+  const shown = globalStats === undefined ? "summary" : tab;
   const totals = <SummaryTotals summary={summary} />;
   return (
     <section className="itinerary-summary" aria-labelledby="itinerary-summary-heading">
       <h2 id="itinerary-summary-heading">{title ?? "Resplan"}</h2>
-      {leaderboard === undefined ? (
+      {globalStats === undefined ? (
         <p className="itinerary-summary-subtitle">Sammanfattning</p>
       ) : (
         <ResultTabs
@@ -64,7 +64,7 @@ export function ItinerarySummaryView({
         />
       )}
       <p className="itinerary-summary-headline">{tripsWonText(standing.tripsWon, rows.length)}</p>
-      {leaderboard === undefined
+      {globalStats === undefined
         ? totals
         : SUMMARY_TABS.map(({ id }) => (
             <div
@@ -75,7 +75,7 @@ export function ItinerarySummaryView({
               className="itinerary-summary-panel"
               hidden={id !== shown}
             >
-              {id === shown && (id === "summary" ? totals : leaderboard)}
+              {id === shown && (id === "summary" ? totals : globalStats)}
             </div>
           ))}
       <ShareButton text={itineraryShareText({ title, summary, link })} primary />
@@ -89,7 +89,7 @@ export function ItinerarySummaryView({
 }
 
 const SUMMARY_TABS = [
-  { id: "leaderboard", name: "Topplista" },
+  { id: "global", name: "Global statistik" },
   { id: "summary", name: "Sammanfattning" },
 ] as const;
 

@@ -37,6 +37,39 @@ export interface DailyPool {
   distance?: number;
 }
 
+/**
+ * A free-play trip pool's distribution rows, best first: a daily trip's, with one more for the wins
+ * a trip without a guess limit can have past +8.
+ */
+export const TRIP_OUTCOMES = [
+  ...DAILY_OUTCOMES.slice(0, DAILY_OUTCOMES.indexOf("1 ifrån")),
+  "+9 eller mer",
+  ...DAILY_OUTCOMES.slice(DAILY_OUTCOMES.indexOf("1 ifrån")),
+] as readonly TripOutcome[];
+
+export type TripOutcome = DailyOutcome | "+9 eller mer";
+
+/** `GET /api/pools/trip/<payload>`: how a free-play trip link's results spread. */
+export interface TripPool {
+  players: number;
+  wins: number;
+  /** Every outcome in `TRIP_OUTCOMES` order, counted as in a `DailyPool`. */
+  rows: { outcome: TripOutcome; results: number; withHints: number }[];
+  /** The row holding the caller's own counted result; null without one. */
+  own: TripOutcome | null;
+}
+
+/** `GET /api/pools/itinerary/<payload>`: how many trips the players of an itinerary link won. */
+export interface ItineraryPool {
+  players: number;
+  /** How many trips the itinerary has. */
+  trips: number;
+  /** Every number of trips won, from all of them down to none, with how many results it holds. */
+  rows: { tripsWon: number; results: number }[];
+  /** How many trips the caller's own counted result won; null without one. */
+  own: number | null;
+}
+
 /** The submission item format the app sends today; the server keeps a decoder per released one. */
 export const RESULTS_FORMAT = 1;
 
@@ -68,7 +101,7 @@ export interface DailyTripItem {
 /**
  * An older daily trip, sent in backfill: the history keeps no guesses for it, only its emoji
  * line, so the server derives the outcome from the line and the trip's distance. It counts in
- * the pool but is never ranked.
+ * the pool and is ranked like any other.
  */
 export interface BackfilledDailyItem {
   format: typeof RESULTS_FORMAT;
@@ -190,6 +223,26 @@ export interface Leaderboard<Row extends LeaderboardRowBase> {
 
 /** `GET /api/boards/trip/<payload>`, with `/all` for every row: a free-play trip link's board. */
 export type TripLeaderboard = Leaderboard<TripLeaderboardRow>;
+
+/**
+ * A daily trip's result as its board ranks it: by outcome (Perfekt, +0 … +8, then the losses by how
+ * many away), then fewer hints, then the one the server received first.
+ */
+export interface DailyLeaderboardRow extends LeaderboardRowBase {
+  won: boolean;
+  perfect: boolean;
+  /** Guesses over the distance, for a win. */
+  extra: number | null;
+  /** Kommuner still missing, for a loss. */
+  away: number | null;
+  hintsUsed: number;
+}
+
+/**
+ * `GET /api/boards/daily/<number>`, with `/all` for every row: a daily trip's board, backfilled
+ * results included.
+ */
+export type DailyLeaderboard = Leaderboard<DailyLeaderboardRow>;
 
 /** A finished itinerary's result as its board ranks it, by Standing. */
 export interface ItineraryLeaderboardRow extends LeaderboardRowBase {

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { DailyOutcome, DailyPool } from "../api/contract";
+import { possibleRows } from "../api/dailyOutcome";
 import { dailyResultKey } from "../globalStats/dailyResults";
 import { poolPercentile } from "../globalStats/percentile";
 import { poolCacheFor } from "../globalStats/poolCache";
@@ -7,9 +8,13 @@ import { sendStatus } from "../globalStats/sentMarker";
 import type { History } from "../progress/history";
 import { percent, rowLabel, type TripDistances } from "../progress/stats";
 import { type Figure, FigureList } from "./StatsPanel";
+import { DailyLeaderboardPanel } from "./DailyLeaderboardPanel";
 import { JoinCard } from "./JoinCard";
 import { OWN_RESULT_NOTES, type OwnResultNote } from "./joinedTab";
 import { PoolChart } from "./PoolChart";
+import { outcomeColumns } from "./poolColumns";
+import { PoolUnavailable } from "./PoolUnavailable";
+import { StatsViews } from "./StatsViews";
 import { TripStepper } from "./TripStepper";
 import { type PoolState, useDailyPool } from "./useDailyPool";
 import type { GlobalStatsSession } from "./useGlobalStatsSession";
@@ -26,9 +31,7 @@ type GlobalStatsPanelProps = {
 
 /**
  * The Global statistik tab: a ‹ Resa #n › stepper over the _Gå med_ card until the player joins,
- * then the shown trip's pool. Pools are kept in memory for the page session only, never for
- * offline viewing: a pool loaded in the last minute shows without asking again, and stepping
- * keeps the last pool on screen until the next one is in.
+ * then the shown trip's Fördelning, which it opens on, or its Topplista. Stepping keeps the view.
  */
 export function GlobalStatsPanel({
   tripNumber: today,
@@ -36,8 +39,55 @@ export function GlobalStatsPanel({
   distances,
   session,
 }: GlobalStatsPanelProps) {
-  const { playerId, fetch, sending, onJoin, onRetry } = session;
   const [tripNumber, setTripNumber] = useState(today);
+  const entry = history[tripNumber];
+  return (
+    <section className="global-stats" aria-label="Global statistik">
+      <TripStepper tripNumber={tripNumber} today={today} onStep={setTripNumber} />
+      <StatsViews joined={session.playerId !== undefined} defaultView="distribution">
+        {(view) =>
+          view === "distribution" ? (
+            <DailyDistribution
+              tripNumber={tripNumber}
+              today={today}
+              history={history}
+              distances={distances}
+              session={session}
+            />
+          ) : (
+            <>
+              <DailyLeaderboardPanel
+                key={tripNumber}
+                tripNumber={tripNumber}
+                status={entry && sendStatus(entry)}
+                session={session}
+              />
+              {entry === undefined && <NotPlayedNote />}
+            </>
+          )
+        }
+      </StatsViews>
+    </section>
+  );
+}
+
+function NotPlayedNote() {
+  return <p className="global-stats-note">Du spelade inte den här resan</p>;
+}
+
+/**
+ * The shown trip's pool. Pools are kept in memory for the page session only, never for offline
+ * viewing: a pool loaded in the last minute shows without asking again, and stepping keeps the last
+ * pool on screen until the next one is in.
+ */
+function DailyDistribution({
+  tripNumber,
+  today,
+  history,
+  distances,
+  session,
+}: GlobalStatsPanelProps & { today: number }) {
+  const { playerId, fetch, sending, onJoin, onRetry } = session;
   const status = history[tripNumber] && sendStatus(history[tripNumber]);
   const [attempt, setAttempt] = useState(0);
   // The pool loads again once the trip's own result is answered, here or by a sweep.
@@ -55,8 +105,7 @@ export function GlobalStatsPanel({
   const poolStatus = entry && sendStatus(entry);
   const you = entry && rowLabel(entry, distances[poolTrip]);
   return (
-    <section className="global-stats" aria-label="Global statistik">
-      <TripStepper tripNumber={tripNumber} today={today} onStep={setTripNumber} />
+    <>
       <PoolTab
         state={state}
         you={you}
@@ -67,14 +116,12 @@ export function GlobalStatsPanel({
           setAttempt((count) => count + 1);
         }}
       />
-      {state.kind === "loaded" && entry === undefined && (
-        <p className="global-stats-note">Du spelade inte den här resan</p>
-      )}
-    </section>
+      {state.kind === "loaded" && entry === undefined && <NotPlayedNote />}
+    </>
   );
 }
 
-/** A tab state as shown; Global statistik and the stepper's past trips share it. */
+/** A pool's state as shown; today's trip and the stepper's past trips share it. */
 export function PoolTab({
   state,
   you,
@@ -93,18 +140,11 @@ export function PoolTab({
 }) {
   switch (state.kind) {
     case "not-joined":
-      return <JoinCard shows="Global statistik" onJoin={onJoin} />;
+      return <JoinCard teaser="distribution" onJoin={onJoin} />;
     case "loading":
       return <p className="global-stats-note">Laddar global statistik…</p>;
     case "unavailable":
-      return (
-        <div role="alert" className="global-stats-unavailable">
-          <p className="global-stats-note">Global statistik kan inte visas just nu</p>
-          <button type="button" className="global-stats-retry" onClick={onRetry}>
-            Försök igen
-          </button>
-        </div>
-      );
+      return <PoolUnavailable onRetry={onRetry} />;
     case "loaded":
       return (
         <>
@@ -146,7 +186,8 @@ export function DailyPoolView({
     <div className="stats global-pool" aria-busy={updating || undefined}>
       <FigureList className="stats-figures pool-figures" figures={figures} />
       <PoolChart
-        pool={pool}
+        {...outcomeColumns(possibleRows(pool))}
+        players={pool.players}
         current={you}
         label={`Alla spelares fördelning, resa #${tripNumber}`}
         marker="Du"

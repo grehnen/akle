@@ -1,35 +1,29 @@
 import { useId, useState } from "react";
 import type { DailyPool } from "../api/contract";
-import { isLoss } from "../api/dailyOutcome";
 import { AppLink } from "./AppLink";
 import { PoolChart } from "./PoolChart";
+import { outcomeColumns } from "./poolColumns";
 import { PRIVACY_PATH } from "./PrivacyNotice";
 import "./JoinCard.css";
 import "./Leaderboard.css";
 
-type Shows = "Global statistik" | "Topplistan";
+/** What the teaser previews: the view Global statistik opens on once the player has joined. */
+type Teaser = "distribution" | "leaderboard";
 
 /**
- * The _Gå med_ card, standing in for what a joined player sees (Global statistik, a Topplista)
- * until they join. A faint, made-up teaser of that view heads it. _Inte nu_ only folds the card
+ * The _Gå med_ card, standing in for Global statistik until the player joins. A faint, made-up
+ * teaser of the view it opens on heads it. _Inte nu_ only folds the card
  * away for now: nothing is kept, so the card is back in every result view until the player joins.
  * The folded card's _Gå med_ only unfolds it: joining happens only where the disclosure text and
  * the privacy link are in view.
  */
-export function JoinCard({
-  shows,
-  onJoin,
-}: {
-  /** What joining shows, as the folded card names it; it also picks the teaser. */
-  shows: Shows;
-  onJoin: () => void;
-}) {
+export function JoinCard({ teaser, onJoin }: { teaser: Teaser; onJoin: () => void }) {
   const [later, setLater] = useState(false);
   const headingId = useId();
   if (later) {
     return (
       <p className="join-later">
-        {shows} visas när du går med.{" "}
+        Global statistik visas när du går med.{" "}
         <button type="button" className="join-later-button" onClick={() => setLater(false)}>
           Gå med
         </button>
@@ -38,7 +32,7 @@ export function JoinCard({
   }
   return (
     <section className="join-card" aria-labelledby={headingId}>
-      <JoinTeaser shows={shows} />
+      <JoinTeaser teaser={teaser} />
       <h3 id={headingId}>Jämför dig med alla</h3>
       <p>
         Gå med i Åkles globala statistik för att se hur andra spelade. Dina resultat skickas
@@ -61,14 +55,19 @@ export function JoinCard({
  * A decorative preview of what joining shows, drawn from made-up numbers: hidden from assistive
  * tech, inert, grey and faded, and labelled _Exempel_ so it's never taken for real or broken data.
  */
-function JoinTeaser({ shows }: { shows: Shows }) {
+function JoinTeaser({ teaser }: { teaser: Teaser }) {
   return (
     <div className="join-teaser" aria-hidden="true" inert>
       <div className="join-teaser-art">
-        {shows === "Topplistan" ? (
+        {teaser === "leaderboard" ? (
           <SampleBoard />
         ) : (
-          <PoolChart pool={SAMPLE_POOL} current={undefined} label="Exempel" />
+          <PoolChart
+            {...outcomeColumns(SAMPLE_POOL.rows)}
+            players={SAMPLE_POOL.players}
+            current={undefined}
+            label="Exempel"
+          />
         )}
       </div>
       <span className="join-teaser-label">Exempel</span>
@@ -76,8 +75,8 @@ function JoinTeaser({ shows }: { shows: Shows }) {
   );
 }
 
-/** A plausible daily pool's shape, for the Global statistik teaser. */
-const SAMPLE_POOL: DailyPool = (() => {
+/** A plausible daily pool's shape, for the chart teaser. */
+const SAMPLE_POOL: Pick<DailyPool, "players" | "rows"> = (() => {
   const shape = [
     ["Perfekt", 140, 0],
     ["+0", 310, 40],
@@ -95,10 +94,7 @@ const SAMPLE_POOL: DailyPool = (() => {
   ] as const;
   const rows = shape.map(([outcome, results, withHints]) => ({ outcome, results, withHints }));
   const players = rows.reduce((sum, row) => sum + row.results, 0);
-  const wins = rows
-    .filter((row) => !isLoss(row.outcome))
-    .reduce((sum, row) => sum + row.results, 0);
-  return { players, wins, rows };
+  return { players, rows };
 })();
 
 const SAMPLE_BOARD = [
@@ -107,7 +103,7 @@ const SAMPLE_BOARD = [
   ["Norrskenet", "9 402"],
 ] as const;
 
-/** A board's top rows, for the Topplista teaser. */
+/** A board's top rows, for the leaderboard teaser. */
 function SampleBoard() {
   return (
     <ol className="leaderboard-rows">
