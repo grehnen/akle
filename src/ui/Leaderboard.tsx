@@ -6,6 +6,7 @@ import {
   clearNickname,
   saveNickname,
 } from "../globalStats/apiClient";
+import type { Caller } from "../globalStats/caller";
 import type { SendStatus } from "../globalStats/sentMarker";
 import { boardName } from "./boardName";
 import { JoinCard } from "./JoinCard";
@@ -17,6 +18,7 @@ import {
 } from "./joinedTab";
 import type { GlobalStatsSession } from "./useGlobalStatsSession";
 import { NicknameField } from "./NicknameField";
+import { SignedOutNote } from "./SignedOutNote";
 import "./Leaderboard.css";
 
 /** A board as its Topplista shows it: its rows, and whether they're all of them. */
@@ -25,7 +27,7 @@ export type ShownBoard<Row extends LeaderboardRowBase> = { board: Board<Row>; al
 /** Loads a board, every row when `all`; the same for every kind of play. */
 export type LoadBoard<Row extends LeaderboardRowBase> = (
   fetch: ApiFetch,
-  playerId: string | undefined,
+  caller: Caller | undefined,
   boardKey: string,
   options: { all: boolean },
 ) => Promise<ApiReply<Board<Row>>>;
@@ -65,17 +67,17 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
   unrankedNote,
   renderCells,
 }: LeaderboardPanelProps<Row>) {
-  const { fetch, playerId, sending, onJoin, onRetry } = session;
+  const { fetch, caller, sending, onJoin, onRetry } = session;
   const [attempt, setAttempt] = useState(0);
   const [all, setAll] = useState(false);
   const [nicknameChanges, setNicknameChanges] = useState(0);
   const load = useCallback(async (): Promise<ApiReply<ShownBoard<Row>>> => {
-    const reply = await loadBoard(fetch, playerId, boardKey, { all });
+    const reply = await loadBoard(fetch, caller, boardKey, { all });
     return reply.kind === "ok" ? { kind: "ok", value: { board: reply.value, all } } : reply;
-  }, [loadBoard, fetch, playerId, boardKey, all]);
+  }, [loadBoard, fetch, caller, boardKey, all]);
   // A Smeknamn change refreshes the board in place, so its line keeps focus where it was.
   const state = useJoinedLoad(load, {
-    playerId,
+    caller,
     sending,
     reload: `${status}:${attempt}`,
     refresh: nicknameChanges,
@@ -96,11 +98,11 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
         onShowAll={() => setAll(true)}
         renderCells={renderCells}
         renderNickname={(nickname) =>
-          playerId && (
+          caller && (
             <NicknameField
               nickname={nickname}
-              onSave={(name) => saveNickname(fetch, playerId, name)}
-              onClear={() => clearNickname(fetch, playerId)}
+              onSave={(name) => saveNickname(fetch, caller, name)}
+              onClear={() => clearNickname(fetch, caller)}
               onChanged={() => setNicknameChanges((count) => count + 1)}
             />
           )
@@ -148,6 +150,8 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
       return <JoinCard teaser="leaderboard" onJoin={onJoin} />;
     case "loading":
       return <p className="leaderboard-note">Laddar topplistan…</p>;
+    case "signed-out":
+      return <SignedOutNote className="leaderboard-note" />;
     case "unavailable":
       return (
         <div role="alert" className="leaderboard-unavailable">

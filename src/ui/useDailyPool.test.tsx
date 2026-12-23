@@ -64,7 +64,7 @@ async function renderPool(cache: PoolCache, props: { tripNumber: number; reload:
     state = useDailyPool({
       cache,
       today: 10,
-      playerId: PLAYER_ID,
+      caller: PLAYER_ID,
       sending: undefined,
       ...current,
     });

@@ -1,13 +1,14 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import type { ApiFetch } from "../globalStats/apiClient";
+import { type Caller, isAccountCaller, readCaller } from "../globalStats/caller";
 import type { GlobalStats } from "../globalStats/globalStats";
-import { joinGlobalStats, readPlayerId } from "../globalStats/playerId";
+import { joinGlobalStats } from "../globalStats/playerId";
 import type { KeyValueStorage } from "../progress/storage";
 
 /** What a Global statistik tab needs from the view it's in. */
 export type GlobalStatsSession = {
-  /** The player ID, once joined. */
-  playerId: string | undefined;
+  /** Who the player is on the server: their account, or their player once joined. */
+  caller: Caller | undefined;
   fetch: ApiFetch;
   /** The player's own result on its way to the server; the tab loads once it's answered. */
   sending: Promise<unknown> | undefined;
@@ -41,10 +42,13 @@ export function useGlobalStatsSession({
   sendAtOnce: (key?: string) => boolean;
 } {
   const sender = globalStats?.sender;
-  const [playerId, setPlayerId] = useState(() => readPlayerId(storage));
+  const [caller, setCaller] = useState(() => readCaller(storage));
   const [sending, setSending] = useState<Promise<unknown>>();
   const [, setAnswers] = useState(0);
   const answered = useEffectEvent(() => {
+    // Signing in and out reaches an open view, also from another tab.
+    const callerNow = readCaller(storage);
+    if (isAccountCaller(callerNow) || isAccountCaller(caller)) setCaller(callerNow);
     setAnswers((count) => count + 1);
     onAnswer?.();
   });
@@ -52,16 +56,17 @@ export function useGlobalStatsSession({
 
   const sendAtOnce = (key = ownKey) => {
     const unsent = sender?.unsent().filter((result) => result.key === key) ?? [];
-    if (!sender || !readPlayerId(storage) || unsent.length === 0) return false;
+    if (!sender || !readCaller(storage) || unsent.length === 0) return false;
     setSending(sender.sendNow(unsent));
     return true;
   };
   const session: GlobalStatsSession | undefined = globalStats && {
-    playerId,
+    caller,
     fetch: globalStats.fetch,
     sending,
     onJoin: () => {
-      setPlayerId(joinGlobalStats(storage));
+      joinGlobalStats(storage);
+      setCaller(readCaller(storage));
       const sentOwn = sendOwnOnJoin ? sendOwnOnJoin() : sendAtOnce();
       if (!sentOwn) void globalStats.sender.sweep("join");
     },
