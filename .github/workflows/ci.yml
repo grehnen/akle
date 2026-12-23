@@ -77,6 +77,10 @@ jobs:
       - name: Static headers check
         run: bun run headers:check
 
+      # The build checked here is the one production deploys.
+      - name: Login stand-ins check
+        run: bun run stand-ins:check
+
       - name: Neighbor graph check
         run: bun run graph:check
 
