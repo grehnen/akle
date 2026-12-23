@@ -214,6 +214,17 @@ describe("the merge question", () => {
     expect(mergeQuestion(device({ "akle:game": game }), BO)).toBeUndefined();
   });
 
+  test("leaves out a daily trip from a day before the page was opened", () => {
+    const ada = { "akle:last-account": ADA, "akle:game": { tripNumber: 56, guesses: ["B"] } };
+    expect(mergeQuestion(device(ada), BO, 57)).toBeUndefined();
+    expect(
+      mergeQuestion(device({ ...ada, "akle:history": { 55: PERFEKT } }), BO, 57),
+    ).toMatchObject({ statistics: true, unfinishedTrip: false });
+    expect(mergeQuestion(device(ada), BO, 56)).toMatchObject({ unfinishedTrip: true });
+    // Begun in a tab opened later than this one.
+    expect(mergeQuestion(device(ada), BO, 55)).toMatchObject({ unfinishedTrip: true });
+  });
+
   test("Avbryt ends the new session and leaves the device as it was", async () => {
     const server = api();
     const tab = browser(server, { playerId: PLAYER_ID, history: { 55: PERFEKT } });

@@ -57,6 +57,8 @@ type AccountPageProps = {
   /** Where a login under way is kept, so that it survives a reload. */
   session: KeyValueStorage;
   clock: Clock;
+  /** The trip number of the day the page was opened; undefined when that can't be told. */
+  loadOpenedTrip: () => Promise<number | undefined>;
   saveFile: SaveFile;
   /** The invite link's token, when the page was opened by one. */
   inviteToken?: string;
@@ -84,6 +86,7 @@ function OpenAccountPage({
   device,
   session,
   clock,
+  loadOpenedTrip,
   saveFile,
   inviteToken,
   onInviteTaken,
@@ -101,6 +104,9 @@ function OpenAccountPage({
   /** Counts the checks of the session, as only the latest one's answer matters. */
   const checks = useRef(0);
   const checking = useRef(false);
+  /** Known once the first check is done, so before any question. */
+  const openedTrip = useRef<number>(undefined);
+  const questionFor = (account: AccountName) => mergeQuestion(storage, account, openedTrip.current);
 
   const moveOn = (next: Step, news = "") => {
     setMoves((count) => count + 1);
@@ -112,7 +118,11 @@ function OpenAccountPage({
   const check = async (show: (next: Step) => void, news?: string) => {
     const thisCheck = ++checks.current;
     checking.current = true;
-    const found = await checkSession(device);
+    const [found, trip] = await Promise.all([
+      checkSession(device),
+      openedTrip.current ?? loadOpenedTrip(),
+    ]);
+    openedTrip.current = trip;
     if (thisCheck !== checks.current) return;
     checking.current = false;
     switch (found.kind) {
@@ -144,14 +154,17 @@ function OpenAccountPage({
 
   /** The browser has the account's session: signs the device in too, asking first if need be. */
   const enter = async (account: AccountName, news?: string) => {
-    const question = mergeQuestion(storage, account);
+    const question = questionFor(account);
     if (question) moveOn({ kind: "merge", account, question }, news);
     else await finishSignIn(account, { how: "merge", question });
   };
 
   const finishSignIn = async (account: AccountName, answer: MergeAnswer) => {
     moveOn({ kind: "signing-in" });
-    const outcome = await completeSignIn(device, account, answer);
+    const outcome = await completeSignIn(device, account, {
+      ...answer,
+      openedTrip: openedTrip.current,
+    });
     const { question } = answer;
     if (outcome === "signed-in") await checkAgain();
     else if (outcome === "ask-again") await checkAgain("Inloggningen har ändrats i en annan flik.");
@@ -198,8 +211,7 @@ function OpenAccountPage({
         ? onDevice?.id !== step.account.id || accountSync.signedOut()
         : step.kind === "log-in"
           ? onDevice !== undefined && !accountSync.signedOut()
-          : step.kind === "merge" &&
-            !isSameQuestion(mergeQuestion(storage, step.account), step.question);
+          : step.kind === "merge" && !isSameQuestion(questionFor(step.account), step.question);
     if (outOfDate && !checking.current) void checkAgain();
   });
   useEffect(

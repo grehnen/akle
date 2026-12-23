@@ -39,12 +39,17 @@ export type MergeQuestion = {
   previousUsername: string | null;
   /** Whether there are finished games to mix up. */
   statistics: boolean;
-  /** Whether a daily trip is begun and not finished, which counts for whoever finishes it. */
+  /** Whether a daily trip is begun and can still be finished: it counts for whoever does. */
   unfinishedTrip: boolean;
 };
 
 /** The player's answer, with the question it was given to, for `completeSignIn` to check. */
-export type MergeAnswer = { how: "merge" | "keep-apart"; question: MergeQuestion | undefined };
+export type MergeAnswer = {
+  how: "merge" | "keep-apart";
+  question: MergeQuestion | undefined;
+  /** As `mergeQuestion` was given it. */
+  openedTrip?: number;
+};
 
 export const isSameQuestion = (
   one: MergeQuestion | undefined,
@@ -57,10 +62,15 @@ export const isSameQuestion = (
 /**
  * Whether signing in to `account` must first ask _Slå ihop_, _Håll isär_ or _Avbryt_: only when the
  * device last had another account, and has games to mix up.
+ *
+ * `openedTrip` is the trip number of the day the page was opened, which is the trip it plays for as
+ * long as it stays open. An unfinished trip from before that is over; a later one is from a tab
+ * opened since. Without it, any unfinished trip is asked about.
  */
 export function mergeQuestion(
   storage: KeyValueStorage,
   account: AccountName,
+  openedTrip = 0,
 ): MergeQuestion | undefined {
   const previous = readSignedInAccount(storage) ?? readLastAccount(storage);
   if (!previous || (!isDeleted(previous) && previous.id === account.id)) return undefined;
@@ -72,6 +82,7 @@ export function mergeQuestion(
   const daily = readGameSlot(storage);
   const unfinishedTrip =
     daily !== undefined &&
+    daily.tripNumber >= openedTrip &&
     (daily.guesses.length > 0 || daily.hintsTaken > 0) &&
     !history[daily.tripNumber];
   if (!statistics && !unfinishedTrip) return undefined;
@@ -94,12 +105,12 @@ export function mergeQuestion(
 export async function completeSignIn(
   device: AccountDevice,
   { id, username }: AccountName,
-  { how, question }: MergeAnswer = { how: "merge", question: undefined },
+  { how, question, openedTrip }: MergeAnswer = { how: "merge", question: undefined },
 ): Promise<"signed-in" | "ask-again" | "unreachable" | "no-room"> {
   const { storage, fetch, sender, accountSync } = device;
   const outcome = await changeIdentity(device, async () => {
     const session = await loadAccount(fetch, id);
-    const questionNow = mergeQuestion(storage, { id, username });
+    const questionNow = mergeQuestion(storage, { id, username }, openedTrip);
     if (session.kind === "signed-out" || !isSameQuestion(questionNow, question)) return "ask-again";
     // With nothing asked, a player who lost the connection just after the login is still let in.
     if (session.kind !== "ok" && question) return "unreachable";
