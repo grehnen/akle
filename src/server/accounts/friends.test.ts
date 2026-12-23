@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import {
   ACCOUNT_HEADER,
+  type FriendInvite,
   type FriendsResponse,
   MAX_FRIENDS,
   MAX_WAITING_REQUESTS,
 } from "../../api/accountContract";
-import { api, DEC_20, type SignedInDevice, TEST_SITE } from "../testApi";
+import { api, DEC_20, type SignedInDevice, TEST_SITE, testEnv } from "../testApi";
 
+const DAY = 24 * 60 * 60 * 1000;
 type Server = ReturnType<typeof api>;
 
 const friendsOf = async ({ get }: Server, { cookie }: SignedInDevice) =>
@@ -220,12 +222,12 @@ describe("a declined request", () => {
     const seen: unknown[] = [];
     const look = async (response?: Response) => {
       server.passTime(1000);
-      const { friends, incoming, outgoing, invite } = await friendsOf(server, ada);
-      const known = outgoing.map(({ id, ...rest }) => ({ ...rest, sameId: id === first }));
+      const { outgoing, ...rest } = await friendsOf(server, ada);
+      const known = outgoing.map(({ id, ...sent }) => ({ ...sent, sameId: id === first }));
       const exported = await server.get("/api/account/export", { Cookie: ada.cookie });
       const { friendRequests } = (await exported.json()) as Record<string, unknown>;
       const answer = response && [response.status, await response.text(), [...response.headers]];
-      seen.push({ friends, incoming, known, invite, friendRequests, answer });
+      seen.push({ ...rest, known, friendRequests, answer });
     };
     await ask(server, ada, "Bo");
     const first = await idOf(server, ada, "Bo");
@@ -388,6 +390,260 @@ describe("the limits", () => {
   });
 });
 
+/** Makes a new invite link, and gives its token. */
+async function invite(server: Server, device: SignedInDevice) {
+  const response = await send(server, "POST", "/api/friends/invite", device);
+  return ((await response.json()) as FriendInvite).token;
+}
+
+const follow = (server: Server, device: SignedInDevice, token: string) =>
+  send(server, "POST", `/api/invites/${token}/accept`, device);
+
+const isOpen = async ({ get }: Server, token: string) =>
+  (await get(`/api/invites/${token}`)).status === 200;
+
+describe("an invite link", () => {
+  test("is shown to its maker for seven days, and tells anyone with it who made it", async () => {
+    const server = api();
+    const { ada } = await players(server);
+
+    const made = await send(server, "POST", "/api/friends/invite", ada);
+
+    expect(made.status).toBe(201);
+    const link = (await made.json()) as FriendInvite;
+    // 128 bits as base64url.
+    expect(link).toEqual({
+      token: expect.stringMatching(/^[\w-]{22}$/),
+      expiresAt: DEC_20 + 7 * DAY,
+    });
+    expect((await friendsOf(server, ada)).invite).toEqual(link);
+    const shown = await server.get(`/api/invites/${link.token}`);
+    expect(await shown.json()).toEqual({ username: "Ada" });
+
+    server.passTime(7 * DAY - 1);
+    expect(await isOpen(server, link.token)).toBe(true);
+    server.passTime(1);
+    expect(await isOpen(server, link.token)).toBe(false);
+    expect((await friendsOf(server, ada)).invite).toBeNull();
+    expect((await follow(server, await server.signIn("Bo"), link.token)).status).toBe(404);
+  });
+
+  test("makes friends of its maker and everyone who accepts it", async () => {
+    const server = api();
+    const { ada, bo, cy } = await players(server);
+    const token = await invite(server, ada);
+
+    for (const device of [bo, cy, bo]) {
+      const response = await follow(server, device, token);
+      expect([response.status, await response.json()]).toEqual([200, { username: "Ada" }]);
+    }
+
+    expect((await lists(server, ada)).friends.sort()).toEqual(["Bo", "Cy"]);
+    expect((await lists(server, bo)).friends).toEqual(["Ada"]);
+  });
+
+  test("settles the requests between the two, declined ones too", async () => {
+    const server = api();
+    const { ada, bo, cy } = await players(server);
+    await ask(server, bo, "Ada");
+    await onRequest(server, "DELETE", ada, "Bo");
+    await ask(server, ada, "Cy");
+    const token = await invite(server, ada);
+
+    await follow(server, bo, token);
+    await follow(server, cy, token);
+
+    expect(await lists(server, bo)).toEqual({ ...NOBODY, friends: ["Ada"] });
+    expect(await lists(server, cy)).toEqual({ ...NOBODY, friends: ["Ada"] });
+    expect((await lists(server, ada)).outgoing).toEqual([]);
+  });
+
+  test("can't be used by its maker, or once replaced or turned off", async () => {
+    const server = api();
+    const { ada, bo } = await players(server);
+    const first = await invite(server, ada);
+    const second = await invite(server, ada);
+
+    expect((await follow(server, ada, second)).status).toBe(400);
+    expect([await isOpen(server, first), await isOpen(server, second)]).toEqual([false, true]);
+
+    expect((await send(server, "DELETE", "/api/friends/invite", ada)).status).toBe(204);
+    for (const token of [first, second, "x".repeat(22)]) {
+      expect(await isOpen(server, token)).toBe(false);
+      expect((await follow(server, bo, token)).status).toBe(404);
+    }
+    expect((await friendsOf(server, ada)).invite).toBeNull();
+    expect(await lists(server, bo)).toEqual(NOBODY);
+  });
+
+  test("made twice at once leaves one open", async () => {
+    const server = api();
+    const { ada } = await players(server);
+
+    const tokens = await Promise.all([1, 2, 3].map(() => invite(server, ada)));
+
+    const open = await Promise.all(tokens.map((token) => isOpen(server, token)));
+    expect(open.filter(Boolean)).toHaveLength(1);
+  });
+
+  test("keeps to both players' limit on friends, also when many accept at once", async () => {
+    const server = api();
+    const { ada, bo, cy } = await players(server);
+    befriendCrowd(server, ada, MAX_FRIENDS - 1);
+    const token = await invite(server, ada);
+
+    const responses = await Promise.all([follow(server, bo, token), follow(server, cy, token)]);
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect((await lists(server, ada)).friends).toHaveLength(MAX_FRIENDS);
+    // The full player can't accept another's link either.
+    const di = await server.signIn("Di");
+    expect((await follow(server, ada, await invite(server, di))).status).toBe(409);
+    expect(await lists(server, di)).toEqual(NOBODY);
+  });
+});
+
+describe("someone turned away can't come back by the invite link they had", () => {
+  test("when their request was declined", async () => {
+    const server = api();
+    const { ada, bo } = await players(server);
+    const [adas, bos] = [await invite(server, ada), await invite(server, bo)];
+    await ask(server, bo, "Ada");
+
+    await onRequest(server, "DELETE", ada, "Bo");
+
+    expect((await follow(server, bo, adas)).status).toBe(404);
+    expect(await lists(server, ada)).toEqual(NOBODY);
+    expect((await friendsOf(server, ada)).invite).toBeNull();
+    expect(await isOpen(server, bos)).toBe(true);
+  });
+
+  test("when they were removed as a friend", async () => {
+    const server = api();
+    const { ada, bo } = await players(server);
+    const [adas, bos] = [await invite(server, ada), await invite(server, bo)];
+    await follow(server, bo, adas);
+
+    await unfriend(server, ada, "Bo");
+
+    expect((await follow(server, bo, adas)).status).toBe(404);
+    expect(await lists(server, ada)).toEqual(NOBODY);
+    expect(await isOpen(server, bos)).toBe(true);
+  });
+
+  test("when both end the friendship at once", async () => {
+    const server = api();
+    const { ada, bo } = await players(server);
+    const [adas, bos] = [await invite(server, ada), await invite(server, bo)];
+    await follow(server, bo, adas);
+
+    await Promise.all([unfriend(server, ada, "Bo"), unfriend(server, bo, "Ada")]);
+
+    expect([await isOpen(server, adas), await isOpen(server, bos)]).toEqual([false, false]);
+  });
+
+  test("while taking back a request, or one accepted, leaves the link open", async () => {
+    const server = api();
+    const { ada, bo, cy } = await players(server);
+    const token = await invite(server, ada);
+    await ask(server, ada, "Bo");
+    await onRequest(server, "DELETE", ada, "Bo");
+    await ask(server, cy, "Ada");
+    await onRequest(server, "PUT", ada, "Cy");
+
+    expect(await isOpen(server, token)).toBe(true);
+    expect((await follow(server, bo, token)).status).toBe(200);
+  });
+});
+
+test("no answer about others holds an account's ID, its player's hash or its address's", async () => {
+  const server = api();
+  const { ada, bo, cy } = await players(server);
+  const di = await server.signIn("Di");
+  await ask(server, bo, "Ada");
+  await onRequest(server, "PUT", ada, "Bo");
+  const token = await invite(server, cy);
+  const responses = [
+    await ask(server, ada, "Cy"),
+    await ask(server, di, "Ada"),
+    await ask(server, ada, "Bo"),
+    await server.get("/api/friends", { Cookie: ada.cookie }),
+    await server.get(`/api/invites/${token}`),
+    await follow(server, di, token),
+    await follow(server, ada, token),
+    await server.get("/api/friends", { Cookie: ada.cookie }),
+    await server.get("/api/account/export", { Cookie: ada.cookie }),
+  ];
+
+  const answers = await Promise.all(
+    responses.map(
+      async (response) => JSON.stringify([...response.headers]) + (await response.text()),
+    ),
+  );
+
+  const others = server.sqlite
+    .query<{ id: string; player_hash: string; email_hash: string }, [string]>(
+      "SELECT id, player_hash, email_hash FROM accounts WHERE id <> ?",
+    )
+    .all(ada.id);
+  expect(others).toHaveLength(3);
+  for (const secret of others.flatMap((other) => Object.values(other))) {
+    for (const answer of answers) expect(answer).not.toContain(secret);
+  }
+  // Nor can two players find out that they know the same one by comparing IDs.
+  expect(await idOf(server, ada, "Cy")).not.toBe(await idOf(server, di, "Cy"));
+});
+
+describe("an account that is gone", () => {
+  /** Ada with a friend, a request each way, one she declined, one of hers declined, and a link. */
+  async function connected() {
+    const server = api();
+    const { ada, bo, cy } = await players(server);
+    const [di, ed, flo] = [
+      await server.signIn("Di"),
+      await server.signIn("Ed"),
+      await server.signIn("Flo"),
+    ];
+    await ask(server, ada, "Bo");
+    await onRequest(server, "PUT", bo, "Ada");
+    await ask(server, ada, "Cy");
+    await ask(server, di, "Ada");
+    await ask(server, ed, "Ada");
+    await onRequest(server, "DELETE", ada, "Ed");
+    await ask(server, ada, "Flo");
+    await onRequest(server, "DELETE", flo, "Ada");
+    const token = await invite(server, ada);
+    return { server, ada, others: [bo, cy, di, ed, flo], token };
+  }
+
+  async function expectNoTrace(server: Server, others: SignedInDevice[], token: string) {
+    for (const other of others) expect(await lists(server, other)).toEqual(NOBODY);
+    expect(await isOpen(server, token)).toBe(false);
+    for (const table of ["friendships", "friend_requests", "friend_invites"]) {
+      expect(server.sqlite.query(`SELECT * FROM ${table}`).all()).toEqual([]);
+    }
+  }
+
+  test("by deletion takes its friendships, requests and link with it", async () => {
+    const { server, ada, others, token } = await connected();
+
+    expect((await send(server, "DELETE", "/api/account", ada)).status).toBe(204);
+
+    await expectNoTrace(server, others, token);
+  });
+
+  test("by expiry does too", async () => {
+    const { server, ada, others, token } = await connected();
+    server.sqlite.run("UPDATE players SET last_seen = '2025-12-19' WHERE id_hash = ?", [
+      ada.playerHash,
+    ]);
+
+    await server.worker.scheduled({ scheduledTime: DEC_20 }, testEnv(server.d1));
+
+    await expectNoTrace(server, others, token);
+  });
+});
+
 test("every friends route but reading a link needs the session, from this site", async () => {
   const server = api();
   const { ada, bo } = await players(server);
@@ -398,6 +654,9 @@ test("every friends route but reading a link needs the session, from this site",
     ["PUT", `/api/friends/requests/${id}`],
     ["DELETE", `/api/friends/requests/${id}`],
     ["DELETE", `/api/friends/${id}`],
+    ["POST", "/api/friends/invite"],
+    ["DELETE", "/api/friends/invite"],
+    ["POST", `/api/invites/${"x".repeat(22)}/accept`],
   ] as const) {
     const signedOut = await server.send(method, path, { headers: { Origin: TEST_SITE } });
     const mismatched = await server.send(method, path, {
