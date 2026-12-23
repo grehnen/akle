@@ -145,7 +145,7 @@ The short, spoiler-free summary of a finished daily trip, free-play trip or itin
 _Avoid_: Score card, result string
 
 **Personal stats**:
-What a player's own finished daily trips on this device add up to: how many were played, the win, Perfect, hint-free-win and last-10 win rates, the streaks, hints used, and how the results spread over Perfekt, each extra, and each away of a loss.
+What a player's own finished daily trips add up to: how many were played, the win, Perfect, hint-free-win and last-10 win rates, the streaks, hints used, and how the results spread over Perfekt, each extra, and each away of a loss. They cover the trips finished on this device and, with an **account**, those **synced** from its other devices.
 _Avoid_: My stats, local stats, profile stats
 
 **Pool**:
@@ -153,15 +153,15 @@ The results sent by opted-in players for one daily trip, one free-play trip link
 _Avoid_: Bucket, group, room
 
 **Opt-in** (in the UI: _Gå med_):
-A player's one-time choice to send their finished results to their pools, which also lets them see global stats and leaderboards; withdrawing (in the UI: _Lämna global statistik_) deletes the player ID and every result sent, though the daily trips' pools keep counting them.
-_Avoid_: Sign-up, registration, consent banner
+A player's one-time choice to send their finished results to their pools, which also lets them see global stats and leaderboards. Creating an **account** includes it. Withdrawing (in the UI: _Lämna global statistik_) deletes the player ID and every result sent, though the daily trips' pools keep counting them; an account can't withdraw, only be deleted, with the same effect on its results.
+_Avoid_: Registration, consent banner, sign-up (that creates an account)
 
 **Player ID**:
-The random identifier a device creates when its player opts in and sends with their results; one per device, with no account behind it, so a second device or cleared storage is a new player; withdrawing deletes it, and joining again makes a new one.
-_Avoid_: User ID, account, device ID
+The random identifier a device without an **account** creates when its player opts in and sends with their results; one per device, so a second device or cleared storage is a new player; withdrawing deletes it, and joining again makes a new one. Signing in to an account **merges** it, and the device then acts as the account instead.
+_Avoid_: User ID, device ID, account (a different thing)
 
 **Backfill**:
-Sending, on opt-in, every result finished on the device that hasn't yet reached its pool.
+Sending, on opt-in, every result finished on the device that hasn't yet reached its pool. It goes one way, to the pools; **sync** is what goes between an account's devices.
 _Avoid_: Import, sync, migration
 
 **Global stats** (in the UI: _Global statistik_):
@@ -177,12 +177,64 @@ The share of a daily trip's pool whose result is as good as a player's or better
 _Avoid_: Rank, placement, Standing
 
 **Leaderboard** (in the UI: _Topplista_):
-A pool ranked from best to worst, every opted-in player's first result included and shown under their nickname or as _Anonym_. A free-play trip link's ranks by wins, score and time, an itinerary link's by Standing, and tied results share a rank. A daily trip's ranks by outcome, then fewer hints, then whose result reached the server first; a backfilled result counts as finished when it was sent.
+A pool ranked from best to worst, with one result for every opted-in player: the first for a player without an **account**, the best for one with. Each is shown under the player's username or nickname, or as _Anonym_. A free-play trip link's ranks by wins, score and time, an itinerary link's by Standing, and tied results share a rank. A daily trip's ranks by outcome, then fewer hints, then whose result reached the server first; a backfilled result counts as finished when it was sent, and one that replaced a worse one when the better arrived.
 _Avoid_: High score list, ranking, scoreboard
 
 **Nickname** (in the UI: _Smeknamn_):
-The name a player chooses to be shown by on every leaderboard, one per player ID; changing it renames every row they already have, and clearing it makes them _Anonym_ again.
-_Avoid_: Username, display name, handle, alias
+The optional name a player without an **account** chooses to be shown by on every leaderboard, one per player ID and not unique, though a name that is someone's **username** can't be chosen; changing it renames every row they already have, and clearing it makes them _Anonym_ again.
+_Avoid_: Display name, handle, alias, username (an account's)
+
+**Account** (in the UI: _konto_):
+An optional identity a player can sign in to on several devices, proved by an email address or a **passkey**. It is one player on every leaderboard, always opted in, with a **username**, a synced history and **friends**; its best result counts in each pool. Playing never needs one.
+_Avoid_: User, profile, membership
+
+**Username** (in the UI: _användarnamn_):
+The name an **account** is shown by on every leaderboard and found by when others want to be friends: required, changeable, and unique whatever its letter case, accents (but for å, ä and ö), spaces, hyphens and underscores.
+_Avoid_: Nickname (for an account's), handle, display name
+
+**Login code** (in the UI: _kod_):
+The digits emailed to an address to prove that whoever asked can read its mail, usable once, for a short time and only in the browser that asked. The right one signs in to the address's **account**, or lets the player create it.
+_Avoid_: Password, PIN, OTP, magic link
+
+**Passkey**:
+A key kept by a player's device or password manager that signs in to an **account** without a login code; added once signed in, and never the only way in.
+_Avoid_: Password, security key, biometrics
+
+**Session**:
+One browser being signed in to an **account**, from logging in until it signs out, is signed out from another device, goes unused for a year, logs in anew or the account is deleted.
+_Avoid_: Login (that starts one), connection
+
+**Sync** (in the UI: _synka_):
+Bringing the finished daily trips of an **account**'s devices together, so that each shows the same personal stats; for a trip finished on more than one, the best game stays. Unfinished games, saved games and drafts stay on their device.
+_Avoid_: Backfill (that goes to the pools), backup, import
+
+**Merge** (in the UI: _slå ihop_):
+Making a device's player part of the **account** it signs in to: the better result counts in each pool, and the two count once from then on. Results the device hasn't sent yet go to the account too, and so does an unfinished daily trip once it is finished. It can't be undone.
+_Avoid_: Link, connect, import
+
+**Claimed player**:
+A player whose **player ID** has been merged into an **account**; the ID stands for nobody any more, and no other account can merge it.
+_Avoid_: Linked player, old player
+
+**Keep apart** (in the UI: _hålla isär_):
+To sign in to another **account** than the device last had without merging: the device's own history, unfinished daily trip and player ID are set aside, and come back when it leaves the account. Saved free-play trips and itineraries stay in the device's lists.
+_Avoid_: Park, archive, switch profile
+
+**Friend** (in the UI: _vän_):
+An **account** another account has agreed with that each may see the other in its **board scope** _Vänner_. It always goes both ways, and either can end it.
+_Avoid_: Contact, follower
+
+**Friend request** (in the UI: _vänförfrågan_):
+One **account** asking another, by its username, to be friends. It waits until it is accepted, declined or taken back; the sender isn't told of a decline and still sees it waiting.
+_Avoid_: Invitation (that is a link), follow
+
+**Invite link** (in the UI: _vänlänk_):
+A link an **account** makes that lets anyone signed in who has it become its friend at once, until it runs out, is replaced or is closed. Ending a friendship or declining a request closes one's own.
+_Avoid_: Friend request, share link
+
+**Board scope** (in the UI: _Alla_ / _Vänner_):
+Whom a signed-in player's leaderboards rank: everyone in the pool, or only themselves and their friends, ranked as if nobody else had played. The distribution always covers everyone.
+_Avoid_: Filter, friends list, private leaderboard
 
 **Free play** (in the UI: _Fri resa_):
 Playing outside the schedule; it never touches the streak, personal stats or history.

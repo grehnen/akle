@@ -1,33 +1,51 @@
 import { type ReactNode, useCallback, useState } from "react";
 import type { Leaderboard as Board, LeaderboardRowBase } from "../api/contract";
+import { loadFriends } from "../accounts/accountClient";
 import {
   type ApiFetch,
   type ApiReply,
+  type BoardOptions,
   clearNickname,
   saveNickname,
 } from "../globalStats/apiClient";
+import { accountIdOf, type Caller } from "../globalStats/caller";
 import type { SendStatus } from "../globalStats/sentMarker";
+import {
+  type BoardScope,
+  BoardScopeSwitch,
+  keepBoardScope,
+  type NoFriendsShown,
+  readBoardScope,
+} from "./BoardScope";
 import { boardName } from "./boardName";
 import { JoinCard } from "./JoinCard";
 import {
+  countedResultWord,
   type JoinedTabState,
   OWN_RESULT_NOTES,
   type OwnResultNote,
   useJoinedLoad,
 } from "./joinedTab";
 import type { GlobalStatsSession } from "./useGlobalStatsSession";
-import { NicknameField } from "./NicknameField";
+import { NicknameField, UsernameLine } from "./NicknameField";
+import { SignedOutNote } from "./SignedOutNote";
 import "./Leaderboard.css";
 
-/** A board as its Topplista shows it: its rows, and whether they're all of them. */
-export type ShownBoard<Row extends LeaderboardRowBase> = { board: Board<Row>; all: boolean };
+/** A board as its Topplista shows it. */
+export type ShownBoard<Row extends LeaderboardRowBase> = {
+  board: Board<Row>;
+  /** Whether its rows are all of them. */
+  all: boolean;
+  /** Set for a board among friends that has no friend on it. */
+  noFriendsShown?: NoFriendsShown;
+};
 
-/** Loads a board, every row when `all`; the same for every kind of play. */
+/** Loads a board; the same for every kind of play. */
 export type LoadBoard<Row extends LeaderboardRowBase> = (
   fetch: ApiFetch,
-  playerId: string | undefined,
+  caller: Caller | undefined,
   boardKey: string,
-  options: { all: boolean },
+  options: BoardOptions,
 ) => Promise<ApiReply<Board<Row>>>;
 
 type LeaderboardPanelProps<Row extends LeaderboardRowBase> = {
@@ -41,7 +59,7 @@ type LeaderboardPanelProps<Row extends LeaderboardRowBase> = {
   session: GlobalStatsSession;
   /** Where the result on screen stands with the server; none while it has no save. */
   status: SendStatus | undefined;
-  /** Whether the counted row is the result on the device, else a note says the first counts. */
+  /** Whether the counted row is the result on the device, else a note says which one counts. */
   isDeviceResult: (own: Row) => boolean;
   /** The cells after a row's rank and name, such as its outcome, time and score. */
   renderCells: (row: Row) => ReactNode;
@@ -53,6 +71,7 @@ type LeaderboardPanelProps<Row extends LeaderboardRowBase> = {
  * A pool's Topplista, as every kind of play shares it: the board loads each time
  * the view opens, and again once the result on screen is answered, here or by a sweep, on
  * _Försök igen_, or once the Smeknamn is saved or cleared, so its rows show the new name.
+ * An account chooses between Alla and Vänner, which the device keeps for every board.
  */
 export function LeaderboardPanel<Row extends LeaderboardRowBase>({
   className,
@@ -65,28 +84,55 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
   unrankedNote,
   renderCells,
 }: LeaderboardPanelProps<Row>) {
-  const { fetch, playerId, sending, onJoin, onRetry } = session;
+  const { fetch, caller, signIn, storage, sending, onJoin, onRetry } = session;
+  const accountId = accountIdOf(caller);
   const [attempt, setAttempt] = useState(0);
   const [all, setAll] = useState(false);
+  const [scope, setScope] = useState(() => readBoardScope(storage));
+  const friends = accountId !== undefined && scope === "friends";
   const [nicknameChanges, setNicknameChanges] = useState(0);
   const load = useCallback(async (): Promise<ApiReply<ShownBoard<Row>>> => {
-    const reply = await loadBoard(fetch, playerId, boardKey, { all });
-    return reply.kind === "ok" ? { kind: "ok", value: { board: reply.value, all } } : reply;
-  }, [loadBoard, fetch, playerId, boardKey, all]);
+    const reply = await loadBoard(fetch, caller, boardKey, { all, friends });
+    if (reply.kind !== "ok") return reply;
+    const board = reply.value;
+    if (!friends || board.players > (board.own ? 1 : 0)) {
+      return { kind: "ok", value: { board, all } };
+    }
+    // The board can't tell having no friends from none of them having played.
+    const known = await loadFriends(fetch, accountId);
+    if (known.kind !== "ok") return known;
+    const noFriendsShown = known.value.friends.length === 0 ? "no-friends" : "none-played";
+    return { kind: "ok", value: { board, all, noFriendsShown } };
+  }, [loadBoard, fetch, caller, accountId, boardKey, all, friends]);
   // A Smeknamn change refreshes the board in place, so its line keeps focus where it was.
   const state = useJoinedLoad(load, {
-    playerId,
+    caller,
+    signIn,
     sending,
     reload: `${status}:${attempt}`,
     refresh: nicknameChanges,
   });
   const own = state.kind === "loaded" ? state.loaded.board.own : null;
+  const chooseScope = (chosen: BoardScope) => {
+    keepBoardScope(storage, chosen);
+    setScope(chosen);
+    setAll(false);
+  };
   return (
     <section className={className} aria-label="Topplista">
+      {accountId !== undefined && (
+        <BoardScopeSwitch
+          scope={scope}
+          onChoose={chooseScope}
+          noFriendsShown={state.kind === "loaded" ? state.loaded.noFriendsShown : undefined}
+        />
+      )}
       <LeaderboardTab
         state={state}
         ownResult={status === "counted" ? undefined : status}
-        firstResultCounted={own !== null && !isDeviceResult(own)}
+        otherResultCounted={
+          own !== null && !isDeviceResult(own) ? countedResultWord(caller) : undefined
+        }
         unrankedNote={status === "counted" && own === null ? unrankedNote : undefined}
         onJoin={onJoin}
         onRetry={() => {
@@ -96,14 +142,17 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
         onShowAll={() => setAll(true)}
         renderCells={renderCells}
         renderNickname={(nickname) =>
-          playerId && (
+          caller &&
+          (accountId !== undefined ? (
+            <UsernameLine username={nickname} />
+          ) : (
             <NicknameField
               nickname={nickname}
-              onSave={(name) => saveNickname(fetch, playerId, name)}
-              onClear={() => clearNickname(fetch, playerId)}
+              onSave={(name) => saveNickname(fetch, caller, name)}
+              onClear={() => clearNickname(fetch, caller)}
               onChanged={() => setNicknameChanges((count) => count + 1)}
             />
-          )
+          ))
         }
       />
     </section>
@@ -114,8 +163,8 @@ type LeaderboardTabProps<Row extends LeaderboardRowBase> = {
   state: JoinedTabState<ShownBoard<Row>>;
   /** Set when the player's own result isn't counted (yet): the board shows without _Du_. */
   ownResult?: OwnResultNote;
-  /** Set when the counted result isn't the one on the device: a note says the first counts. */
-  firstResultCounted?: boolean;
+  /** Which result counts, set when it isn't the one on the device: a note says so. */
+  otherResultCounted?: string;
   /** Set when the player's own result counts in the pool but isn't on the board. */
   unrankedNote?: string;
   onJoin: () => void;
@@ -135,7 +184,7 @@ type LeaderboardTabProps<Row extends LeaderboardRowBase> = {
 export function LeaderboardTab<Row extends LeaderboardRowBase>({
   state,
   ownResult,
-  firstResultCounted = false,
+  otherResultCounted,
   unrankedNote,
   onJoin,
   onRetry,
@@ -148,6 +197,8 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
       return <JoinCard teaser="leaderboard" onJoin={onJoin} />;
     case "loading":
       return <p className="leaderboard-note">Laddar topplistan…</p>;
+    case "signed-out":
+      return <SignedOutNote className="leaderboard-note" />;
     case "unavailable":
       return (
         <div role="alert" className="leaderboard-unavailable">
@@ -158,23 +209,27 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
         </div>
       );
     case "loaded": {
-      const { board, all } = state.loaded;
+      const { board, all, noFriendsShown } = state.loaded;
       return (
         <div className="leaderboard">
-          <p className="leaderboard-players">{board.players.toLocaleString("sv-SE")} spelare</p>
-          <LeaderboardRows
-            board={board}
-            hideYou={ownResult !== undefined}
-            renderCells={renderCells}
-          />
+          {noFriendsShown !== "no-friends" && (
+            <>
+              <p className="leaderboard-players">{board.players.toLocaleString("sv-SE")} spelare</p>
+              <LeaderboardRows
+                board={board}
+                hideYou={ownResult !== undefined}
+                renderCells={renderCells}
+              />
+            </>
+          )}
           {!all && board.players > board.rows.length && (
             <button type="button" className="leaderboard-all" onClick={onShowAll}>
               Visa alla {board.players.toLocaleString("sv-SE")}
             </button>
           )}
           {ownResult && <p className="leaderboard-note">{OWN_RESULT_NOTES[ownResult]}</p>}
-          {!ownResult && firstResultCounted && (
-            <p className="leaderboard-note">Topplistan räknar ditt första resultat</p>
+          {!ownResult && otherResultCounted && noFriendsShown !== "no-friends" && (
+            <p className="leaderboard-note">Topplistan räknar ditt {otherResultCounted} resultat</p>
           )}
           {unrankedNote && <p className="leaderboard-note">{unrankedNote}</p>}
           {renderNickname?.(board.nickname)}

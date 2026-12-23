@@ -1,7 +1,8 @@
 import { MAX_RESULTS_BODY_BYTES, MAX_RESULTS_PER_REQUEST, type ResultItem } from "../api/contract";
+import { storedSignIn } from "../accounts/signedInAccount";
 import { type KeyValueStorage, readJson, removeKey, writeJson } from "../progress/storage";
 import { type ApiFetch, type ApiReply, sendResults } from "./apiClient";
-import { readPlayerId } from "./playerId";
+import { type Caller, isAccountCaller, readCaller } from "./caller";
 import { answered, failedOnce, type SendState } from "./sentMarker";
 
 /**
@@ -40,7 +41,9 @@ export type SweepLocks = {
 export type ResultSender = {
   /**
    * Sends every unsent result found as it starts, one request at a time, unless another tab is
-   * sweeping or the wait after a failure hasn't run out. Stops at the first failure.
+   * sweeping or the wait after a failure hasn't run out. Stops at the first failure. Once the
+   * server says the device is signed out, results stay unsent and nothing goes out until the page
+   * loads again or the player signs in.
    */
   sweep(trigger: SweepTrigger): Promise<void>;
   /**
@@ -48,6 +51,12 @@ export type ResultSender = {
    * unexpired `Retry-After`. A failure counts as an attempt and lengthens the wait all the same.
    */
   sendNow(results: UnsentResult[]): Promise<void>;
+  /**
+   * Sends every unsent result once, before the player leaves who they are sent as: waits its turn
+   * after a sweep, and for nothing else but an unexpired `Retry-After`. A failure isn't counted as an
+   * attempt, so trying again and again gives no result up and holds back no later sweep.
+   */
+  sendBeforeLeaving(): Promise<void>;
   /** The unsent results on the device, in send order. */
   unsent(): UnsentResult[];
   /**
@@ -58,7 +67,9 @@ export type ResultSender = {
   /**
    * Runs `task` while no tab sweeps and this tab sends nothing: waits for this tab's request in
    * flight and for the sweep lock, and starts no new request until `task` settles. Withdrawing from global
-   * statistik erases under it, so no swept result arrives after the erasure.
+   * statistik erases under it, so no swept result arrives after the erasure, and signing in and
+   * out change under it who results are sent as. Sending may go on afterwards, even where the
+   * server had said that the device was signed out.
    */
   whileStopped<T>(task: () => Promise<T>): Promise<T>;
 };
@@ -105,26 +116,49 @@ export function createResultSender({
   let sweepingHere = false;
   let stops = 0;
   let inFlight: Promise<unknown> = Promise.resolve();
+  /** The caller the server no longer knows as signed in: nothing more is sent as them. */
+  let signedOut: { caller: Caller; signIn: string | null } | undefined;
+  const isSignedOut = (caller: Caller) =>
+    // Since another sign-in, here or in another tab, the account is signed in to again.
+    caller === signedOut?.caller && storedSignIn(storage) === signedOut.signIn;
   const unsent = () => sources.flatMap((source) => source(storage));
 
-  /** Sends one request and records its outcome; true when the server answered. */
-  async function send(results: UnsentResult[]): Promise<boolean> {
+  /**
+   * Sends one request and records its outcome. `moved-on` means another tab signed in or out
+   * meanwhile: nothing is recorded, and what is unsent now must be found afresh.
+   */
+  async function send(
+    results: UnsentResult[],
+    { countFailures = true } = {},
+  ): Promise<"answered" | "failed" | "moved-on"> {
     // Read afresh for every request, so sending stops as soon as the player withdraws in any tab.
-    const playerId = readPlayerId(storage);
-    if (!playerId || stops > 0 || results.length === 0) return false;
+    const caller = readCaller(storage);
+    if (!caller || stops > 0 || results.length === 0 || isSignedOut(caller)) {
+      return "failed";
+    }
+    const signIn = storedSignIn(storage);
     const sending = sendResults(
       fetch,
-      playerId,
+      caller,
       results.map((result) => result.item),
     );
     inFlight = sending;
     const reply = await sending;
-    record(results, reply);
+    const callerNow = readCaller(storage);
+    if (callerNow !== caller && (isAccountCaller(callerNow) || isAccountCaller(caller))) {
+      return "moved-on";
+    }
+    if (reply.kind === "signed-out") signedOut = { caller, signIn };
+    else record(results, reply, countFailures);
     for (const listener of listeners) listener();
-    return reply.kind === "ok";
+    return reply.kind === "ok" ? "answered" : "failed";
   }
 
-  function record(results: UnsentResult[], reply: ApiReply<string[]>) {
+  function record(
+    results: UnsentResult[],
+    reply: Exclude<ApiReply<string[]>, { kind: "signed-out" }>,
+    countFailures: boolean,
+  ) {
     if (reply.kind === "ok") {
       removeKey(storage, SEND_WAIT_KEY);
       results.forEach((result, index) => {
@@ -135,12 +169,15 @@ export function createResultSender({
       // Any 4xx but 429 says the request can never succeed as it is.
       for (const result of results) result.record(storage, () => answered("rejected"));
     } else {
-      for (const result of results) result.record(storage, failedOnce);
-      lengthenWait(reply);
+      if (countFailures) for (const result of results) result.record(storage, failedOnce);
+      const hasRetryAfter = reply.kind === "retry-later" && reply.retryAfterSeconds !== undefined;
+      if (countFailures || hasRetryAfter) lengthenWait(reply);
     }
   }
 
-  function lengthenWait(reply: Exclude<ApiReply<unknown>, { kind: "ok" | "refused" }>) {
+  function lengthenWait(
+    reply: Exclude<ApiReply<unknown>, { kind: "ok" | "refused" | "signed-out" }>,
+  ) {
     const previous = readWait();
     const failures = (previous?.failures ?? 0) + 1;
     const retryAfterSeconds = reply.kind === "retry-later" ? reply.retryAfterSeconds : undefined;
@@ -163,18 +200,26 @@ export function createResultSender({
     return stored as SendWait;
   }
 
+  /** Whether a `Retry-After` hasn't run out, which binds even a live send. */
+  function toldToWait(): boolean {
+    const wait = readWait();
+    return wait?.cause === "retry-after" && clock() < wait.notBefore;
+  }
+
   async function sweepUnlocked(): Promise<boolean> {
     let sentAny = false;
     for (const request of packed(unsent())) {
-      if (!(await send(request))) return sentAny;
+      const outcome = await send(request);
+      if (outcome === "failed") return sentAny;
       sentAny = true;
+      if (outcome === "moved-on") return sentAny;
     }
     return sentAny;
   }
 
   const sender: ResultSender = {
     async sweep(trigger) {
-      if (!readPlayerId(storage) || sweepingHere) return;
+      if (!readCaller(storage) || sweepingHere) return;
       const wait = readWait();
       const waiting = wait !== undefined && clock() < wait.notBefore;
       if (waiting && !(trigger === "online" && wait.cause === "network-error")) return;
@@ -193,9 +238,18 @@ export function createResultSender({
       if (sentAny) await sender.sweep("after-send");
     },
     async sendNow(results) {
-      const wait = readWait();
-      if (wait?.cause === "retry-after" && clock() < wait.notBefore) return;
-      if (await send(results)) await sender.sweep("after-send");
+      if (toldToWait()) return;
+      if ((await send(results)) !== "failed") await sender.sweep("after-send");
+    },
+    async sendBeforeLeaving() {
+      if (toldToWait()) return;
+      await beforeSweep?.().catch(() => {});
+      const sendAll = async () => {
+        for (const request of packed(unsent())) {
+          if ((await send(request, { countFailures: false })) !== "answered") return;
+        }
+      };
+      await (locks ? locks.request(SWEEP_LOCK, {}, sendAll) : sendAll());
     },
     unsent,
     subscribe(listener) {
@@ -212,9 +266,10 @@ export function createResultSender({
       try {
         await inFlight;
         // Another tab's live send (_Försök igen_, a finish) runs without the lock and can still
-        // land after `task`; its next request reads the player ID afresh and finds it gone.
+        // land after `task`; its next request reads the caller afresh and finds it gone.
         return await (locks ? locks.request(SWEEP_LOCK, {}, task) : task());
       } finally {
+        signedOut = undefined;
         stops--;
       }
     },

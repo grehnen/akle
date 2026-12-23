@@ -38,7 +38,8 @@ Every borderline case was checked by hand. Think two kommuner should (or shouldn
 
 - Each day's trip is picked in advance from a reviewed schedule, so it's the same for everyone and never changes.
 - The kommun borders come from [OpenStreetMap](https://www.openstreetmap.org/), and the neighbors are computed from them.
-- No account, no tracking: your stats and streak stay in your browser.
+- No account needed, no tracking: your stats and streak stay in your browser unless you choose to join the leaderboards or create an account.
+- An account is optional. It keeps your stats and streak in step between your devices and lets you compare yourself with friends.
 
 ## Inspiration and credits
 

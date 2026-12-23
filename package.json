@@ -14,6 +14,7 @@
     "graph-versions:check": "bun scripts/check-graph-versions.ts",
     "bun-version:check": "bun scripts/check-bun-version.ts",
     "headers:check": "bun scripts/check-static-headers.ts",
+    "stand-ins:check": "bun scripts/check-stand-ins.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings",
@@ -22,12 +23,15 @@
     "graph:build": "bun scripts/graph/build.ts",
     "graph:review": "bun scripts/graph/review.ts",
     "graph:check": "bun scripts/graph/review.ts --check",
-    "check": "oxfmt --check && oxlint --deny-warnings && tsc --noEmit && bun test && bun run schedule:check && bun run runway:check && bun run graph-versions:check && bun run bun-version:check && vite build && bun run headers:check && bun run graph:check"
+    "check": "oxfmt --check && oxlint --deny-warnings && tsc --noEmit && bun test && bun run schedule:check && bun run runway:check && bun run graph-versions:check && bun run bun-version:check && vite build && bun run headers:check && bun run stand-ins:check && bun run graph:check"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1",
     "maplibre-gl": "6.22.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "reflect-metadata": "0.2.2"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.3",

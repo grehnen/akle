@@ -1,0 +1,160 @@
+import {
+  type CleanedNickname,
+  cleanNickname,
+  NICKNAME_MAX_GRAPHEMES,
+  NICKNAME_MIN_GRAPHEMES,
+} from "../../engine/nickname";
+import type { PasskeyAttempt } from "../../accounts/passkeys";
+import { MAX_FRIENDS, MAX_PASSKEYS, MAX_WAITING_REQUESTS } from "../../api/accountContract";
+import type { ApiReply } from "../../globalStats/apiClient";
+
+/** What went wrong with a field's form, and whether it is what the field holds. */
+export type FieldError = { message: string; valueRefused: boolean };
+
+type Failure = Exclude<ApiReply<unknown>, { kind: "ok" }>;
+
+const refusedValue = (message: string): FieldError => ({ message, valueRefused: true });
+const failed = (message: string): FieldError => ({ message, valueRefused: false });
+
+const UNREACHABLE = "Åkles server går inte att nå. Kontrollera anslutningen och försök igen.";
+
+export const NO_ADDRESS = refusedValue("Skriv en giltig mejladress.");
+export const NOT_A_CODE = refusedValue("Koden har 8 siffror.");
+export const CODE_GONE = refusedValue("Koden gäller inte längre. Skicka en ny.");
+export const WRONG_ACCOUNT = refusedValue(
+  "Den adressen hör inte till kontot. Skriv adressen du loggar in med, så skickar vi en ny kod.",
+);
+
+/** A 429's waiting time, in words: _ungefär 5 minuter_. */
+function waitingTime(seconds: number | undefined): string {
+  if (seconds === undefined) return "en stund";
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes <= 1) return "en minut";
+  if (minutes < 60) return `ungefär ${minutes} minuter`;
+  const hours = Math.ceil(minutes / 60);
+  return hours === 1 ? "ungefär en timme" : `ungefär ${hours} timmar`;
+}
+
+/** Why no code was sent. */
+export function codeRequestError(reply: Failure): FieldError {
+  if (reply.kind === "refused" && reply.status === 400) return NO_ADDRESS;
+  if (reply.kind === "refused" && reply.status === 422) {
+    return refusedValue("Det går inte att skicka mejl till den adressen. Använd en annan.");
+  }
+  if (reply.kind === "network-error") return failed(UNREACHABLE);
+  if (reply.kind === "retry-later" && reply.status === 429) {
+    const wait = waitingTime(reply.retryAfterSeconds);
+    return failed(`Du har bett om många koder. Vänta ${wait} och försök igen.`);
+  }
+  return failed(
+    "Vi kan inte skicka koder just nu. Försök igen senare. Spelet fungerar som vanligt.",
+  );
+}
+
+/** Why a code didn't log anyone in. */
+export function codeCheckError(reply: Failure): FieldError {
+  if (reply.kind === "refused" && reply.status === 422) {
+    return refusedValue("Koden stämmer inte. Försök igen.");
+  }
+  if (reply.kind === "refused" && reply.status === 410) return CODE_GONE;
+  if (reply.kind === "network-error") return failed(UNREACHABLE);
+  if (reply.kind === "retry-later" && reply.status === 429) {
+    const wait = waitingTime(reply.retryAfterSeconds);
+    return failed(`Du har försökt många gånger. Vänta ${wait} och försök igen.`);
+  }
+  return failed("Det går inte att logga in just nu. Försök igen senare.");
+}
+
+/** Why someone couldn't be asked by username. */
+export function friendRequestError(reply: Failure): FieldError {
+  if (reply.kind === "refused" && reply.status === 400) {
+    return refusedValue("Det är ditt eget användarnamn.");
+  }
+  if (reply.kind === "refused" && reply.status === 404) {
+    return refusedValue("Det finns inget konto med det användarnamnet. Kontrollera stavningen.");
+  }
+  if (reply.kind === "refused" && reply.status === 409) {
+    return failed(
+      `Det går inte att skicka fler. Du kan ha högst ${MAX_FRIENDS} vänner och ${MAX_WAITING_REQUESTS} förfrågningar som väntar på svar.`,
+    );
+  }
+  if (reply.kind === "network-error") return failed(UNREACHABLE);
+  return failed("Förfrågan kunde inte skickas just nu. Försök igen senare.");
+}
+
+/** Why accepting, a request or an invite, made nobody friends. */
+export function friendshipError(reply: Failure): string {
+  if (reply.kind === "refused" && reply.status === 409) {
+    return `Det går inte, för en av er har redan ${MAX_FRIENDS} vänner.`;
+  }
+  if (reply.kind === "network-error") return UNREACHABLE;
+  return "Det gick inte just nu. Försök igen.";
+}
+
+type PasskeyFailure = Exclude<PasskeyAttempt<unknown>, { kind: "ok" }>;
+
+const TOO_SLOW = "Det tog för lång tid. Försök igen.";
+
+/** Why a passkey didn't log anyone in; nothing when the player closed the browser's dialog. */
+export function passkeyLoginError(attempt: PasskeyFailure): string | undefined {
+  if (attempt.kind === "cancelled") return undefined;
+  if (attempt.kind === "refused" && attempt.status === 409) {
+    return "Den passkeyn hör till ett annat konto. Välj en annan, eller använd en kod.";
+  }
+  if (attempt.kind === "refused" && attempt.status === 410) return TOO_SLOW;
+  if (attempt.kind === "refused" && attempt.status === 422) {
+    return "Det går inte att logga in med den passkeyn. Den kan vara borttagen från kontot. Använd en kod i stället.";
+  }
+  if (attempt.kind === "network-error") return UNREACHABLE;
+  if (attempt.kind === "retry-later" && attempt.status === 429) {
+    const wait = waitingTime(attempt.retryAfterSeconds);
+    return `Du har försökt många gånger. Vänta ${wait} och försök igen.`;
+  }
+  return "Det går inte att logga in med passkey just nu. Använd en kod i stället.";
+}
+
+/** Why a passkey wasn't added; nothing when the player closed the browser's dialog. */
+export function passkeyAddError(attempt: PasskeyFailure): string | undefined {
+  if (attempt.kind === "cancelled") return undefined;
+  if (attempt.kind === "already-here") return "Den här enheten har redan en passkey för kontot.";
+  if (attempt.kind === "refused" && attempt.status === 409) {
+    return `Kontot har redan ${MAX_PASSKEYS} passkeys. Ta bort en först.`;
+  }
+  if (attempt.kind === "refused" && attempt.status === 410) return TOO_SLOW;
+  if (attempt.kind === "refused" && attempt.status === 422) {
+    return "Passkeyn kunde inte läggas till. Den kan redan finnas på ett konto.";
+  }
+  if (attempt.kind === "network-error") return UNREACHABLE;
+  return "Det går inte att lägga till en passkey just nu. Försök igen senare.";
+}
+
+/** Why a username wasn't saved, at sign-up or when changing it. */
+export function usernameError(reply: Failure): FieldError {
+  if (reply.kind === "refused" && reply.status === 409) {
+    return refusedValue("Namnet är upptaget. Välj ett annat.");
+  }
+  if (reply.kind === "refused" && (reply.status === 400 || reply.status === 422)) {
+    return refusedValue("Det namnet går inte att använda. Välj ett annat.");
+  }
+  if (reply.kind === "network-error") return failed(UNREACHABLE);
+  return failed("Användarnamnet kunde inte sparas just nu. Försök igen senare.");
+}
+
+/** Checks a typed username before it is sent: the name as saved, or what is wrong with it. */
+export function checkUsername(typed: string): { username: string } | { error: FieldError } {
+  const cleaned = cleanNickname(typed);
+  return cleaned.kind === "ok"
+    ? { username: cleaned.nickname }
+    : { error: refusedValue(ruleMessage(cleaned)) };
+}
+
+function ruleMessage(cleaned: Extract<CleanedNickname, { kind: "invalid" }>): string {
+  switch (cleaned.reason) {
+    case "too-short":
+      return `Användarnamnet behöver minst ${NICKNAME_MIN_GRAPHEMES} tecken.`;
+    case "too-long":
+      return `Användarnamnet får vara högst ${NICKNAME_MAX_GRAPHEMES} tecken.`;
+    case "disallowed-character":
+      return `Användarnamnet får inte innehålla ”${cleaned.character}”.`;
+  }
+}

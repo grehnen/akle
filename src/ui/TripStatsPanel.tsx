@@ -36,7 +36,7 @@ export function TripStatsPanel({
   const trip = { distance: review.n, unlimited: game.rules.guessLimit === "none" };
   return (
     <section className="link-stats" aria-label="Global statistik">
-      <StatsViews joined={session.playerId !== undefined} defaultView="leaderboard">
+      <StatsViews joined={session.caller !== undefined} defaultView="leaderboard">
         {(view) =>
           view === "leaderboard" ? (
             <TripLeaderboardPanel

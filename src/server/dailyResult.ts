@@ -5,7 +5,7 @@ import { onlyFeedback, onRouteGuesses } from "../engine/emojiLine";
 import { guessLimit } from "../engine/guessLimit";
 import type { D1PreparedStatement, D1Database } from "./d1";
 import type { GameData } from "./gameData";
-import type { BoardTable, RowFields } from "./leaderboard";
+import { type BoardTable, onExistingResult, type RowFields } from "./leaderboard";
 import type { Player } from "./player";
 import { type SubmittedGame, replayGame } from "./replay";
 import { SCORING_VERSION } from "./scoringVersion";
@@ -52,9 +52,9 @@ export async function replayDailyGame(
 /**
  * Derives a backfilled daily result from its emoji line and the trip's distance: won when its
  * ✅ + 🟩 reach the distance, extra = guesses − distance, away = distance − (✅ + 🟩), Perfekt
- * a win with extra 0 and no hints. Undefined when the trip can't count (as for a live game) or
- * the line is implausible: not ✅🟩🟧🟥 only, longer than the trip's guess limit, or more ✅ + 🟩
- * than the distance.
+ * a win on ✅ alone without hints, as for a live game. Undefined when the trip can't count (as
+ * for a live game) or the line is implausible: not ✅🟩🟧🟥 only, longer than the trip's guess
+ * limit, or more ✅ + 🟩 than the distance.
  */
 export async function deriveBackfilledDaily(
   data: GameData,
@@ -78,7 +78,7 @@ export async function deriveBackfilledDaily(
     trip: tripNumber,
     won,
     ...(won ? { extra } : { away: distance - onRoute }),
-    perfect: won && extra === 0 && hintsUsed === 0,
+    perfect: won && hintsUsed === 0 && feedback.every((mark) => mark === "✅"),
     hintsUsed,
     backfilled: true,
   };
@@ -97,9 +97,9 @@ async function openedDailyTrip(data: GameData, receivedAt: number, tripNumber: n
 }
 
 /**
- * The insert for a daily result under the current scoring version. It hits the unique key when
- * the player already has one for the trip and then does nothing, so the histogram's trigger never
- * counts a duplicate; it returns a row only when it stored one.
+ * The insert for a daily result under the current scoring version, as `insertResult` does for
+ * links. The histogram's triggers follow it: they count a new result, move the count of one that
+ * is replaced, and never see a duplicate.
  */
 export function insertDailyResult(
   db: D1Database,
@@ -112,7 +112,7 @@ export function insertDailyResult(
       `INSERT INTO daily_results (trip_number, scoring_version, player_hash, won, extra, away,
          perfect, hints_used, backfilled, received_at)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
-       ON CONFLICT DO NOTHING RETURNING trip_number`,
+       ${onExistingResult(DAILY_BOARD, player)} RETURNING trip_number`,
     )
     .bind(
       result.trip,
@@ -151,4 +151,5 @@ export const DAILY_BOARD: BoardTable<RowFields<DailyLeaderboardRow>> = {
     { field: "away", column: "away" },
     { field: "hintsUsed", column: "hints_used" },
   ],
+  hiddenColumns: ["backfilled"],
 };

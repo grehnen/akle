@@ -1,7 +1,5 @@
 import type { ItineraryLeaderboard, TripLeaderboard, TripLeaderboardRow } from "../api/contract";
-import { afterAll, describe, expect, test } from "bun:test";
-import { JSDOM } from "jsdom";
-import type { ReactElement } from "react";
+import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DAILY_OUTCOMES } from "../api/contract";
 import { buildGraphVersion } from "../graph/graphVersion";
@@ -9,6 +7,7 @@ import { joinGlobalStats } from "../globalStats/playerId";
 import { createResultSender } from "../globalStats/resultSender";
 import { saveGame } from "../progress/savedGame";
 import { memoryStorage } from "../progress/storage";
+import { setUpAxe } from "../testSupport/axe";
 import { DailyTripView } from "./DailyTripView";
 import { EndpointField } from "./EndpointField";
 import { FreePlayLinkError } from "./FreePlayLinkError";
@@ -47,36 +46,7 @@ const graph = buildGraphVersion({
 
 const trip = { number: 21, start: "0192", destination: "0488", n: 1 };
 
-const dom = new JSDOM(
-  '<!doctype html><html lang="sv"><head><title>Åkle</title></head><body></body></html>',
-  { pretendToBeVisual: true },
-);
-// axe-core reads the page through the globals it finds when it loads.
-Object.assign(globalThis, { window: dom.window, document: dom.window.document });
-const { default: axe } = await import("axe-core");
-afterAll(() => {
-  Reflect.deleteProperty(globalThis, "window");
-  Reflect.deleteProperty(globalThis, "document");
-});
-
-/** Serious and critical axe violations on a page made of `body`, as App lays it out. */
-async function seriousViolations(body: ReactElement): Promise<string[]> {
-  dom.window.document.body.innerHTML = renderToStaticMarkup(
-    <main>
-      <header className="site-header">
-        <h1>Åkle</h1>
-      </header>
-      {body}
-    </main>,
-  );
-  const results = await axe.run(dom.window.document.documentElement, {
-    // jsdom can't lay out or paint, so contrast is checked by eye.
-    rules: { "color-contrast": { enabled: false } },
-  });
-  return results.violations
-    .filter((violation) => violation.impact === "serious" || violation.impact === "critical")
-    .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.html).join(" ")}`);
-}
+const { dom, seriousViolations } = await setUpAxe();
 
 function playScreen(guesses: string[], hintsTaken = 0, sessionStorage = memoryStorage()) {
   const storage = memoryStorage();

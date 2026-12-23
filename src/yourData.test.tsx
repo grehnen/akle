@@ -225,6 +225,47 @@ async function exported(server: Server, id = PLAYER_ID) {
   return (await server.get("/api/player", { "Akle-Player-Id": id })).json();
 }
 
+describe("Din data and an account", () => {
+  const ADA = { id: "acc-1", username: "Ada" };
+  const unanswered: ApiFetch = async () => new Response(null, { status: 500 });
+
+  test("signed in, it leads to the account page", async () => {
+    const storage = memoryStorage();
+    storage.setItem("akle:account", JSON.stringify({ ...ADA, historyRevision: null }));
+
+    const section = yourData(await mountApp(storage, unanswered));
+
+    expect(section.textContent).toContain(
+      "Du har kontot Ada. Exportera eller radera det på kontosidan.",
+    );
+    expect(section.querySelector("a")?.getAttribute("href")).toBe("/konto");
+    expect(section.textContent).not.toContain("inte gått med");
+    expect(hasButton(section, "Exportera")).toBe(false);
+  });
+
+  test("signed out, it doesn't claim that the server has nothing", async () => {
+    const storage = memoryStorage();
+    storage.setItem("akle:last-account", JSON.stringify(ADA));
+
+    const section = yourData(await mountApp(storage, unanswered));
+
+    expect(section.textContent).toContain(
+      "Du har varit inloggad på kontot Ada. Logga in på kontosidan om du vill exportera eller radera det.",
+    );
+    expect(section.textContent).not.toContain("inga uppgifter om dig");
+  });
+
+  test("joined again after signing out, it tells of both", async () => {
+    const storage = joined();
+    storage.setItem("akle:last-account", JSON.stringify(ADA));
+
+    const section = yourData(await mountApp(storage, unanswered));
+
+    expect(section.textContent).toContain("Du har varit inloggad på kontot Ada.");
+    expect(hasButton(section, "Exportera")).toBe(true);
+  });
+});
+
 describe("Din data", () => {
   test("says a player who hasn't joined has nothing on the server, with no actions", async () => {
     const container = await mountApp(memoryStorage(), serverFetch(api()).fetch);

@@ -1,6 +1,6 @@
 # Development and operations
 
-Domain terms are in [GLOSSARY.md](../GLOSSARY.md), decisions in [adr/](adr/), the committed data in [data/README.md](../data/README.md), and data requests, abusive players and the preview database in the [maintainer runbook](runbook.md).
+Domain terms are in [GLOSSARY.md](../GLOSSARY.md), decisions in [adr/](adr/), the committed data in [data/README.md](../data/README.md), and opening and closing accounts, data requests, abusive players and the preview database in the [maintainer runbook](runbook.md).
 
 ## Development
 
@@ -16,9 +16,13 @@ The dev server runs the Worker locally with a local D1 database under `.cloudfla
 
 `bun install` points Git at [`.githooks/`](../.githooks/), whose `pre-push` hook runs the quick checks (format, lint, typecheck, tests) before every push.
 
+### Logging in locally
+
+Accounts are always open on the dev server. Apply the migrations as above, open `http://localhost:<port>/konto` (login refuses `127.0.0.1`) and ask for a code with any address. No email is sent: the code is printed in the terminal that runs `bun run dev`, as `[akle-login-stand-in] Login code: 1234 5678`. Passkeys made there work only on `localhost`.
+
 ## Deployment
 
-Åkle is one Cloudflare Worker, `akle`. It serves the pages and assets statically, and runs code only for the results API under `/api/*` ([ADR 0009](adr/0009-results-api-on-the-worker-with-d1.md)), whose server code is in [`src/server/`](../src/server/). [`cloudflare.config.ts`](../cloudflare.config.ts) configures it, and the [`cf` CLI](https://developers.cloudflare.com/cf/) builds and deploys it. `vite build` writes the Worker's Build Output to `.cloudflare/output/`. [`public/_headers`](../public/_headers) sets the caching: hashed files under `/assets/` (graph version data included) are `immutable`, and the pages (`index.html`, `fri.html` served at `/fri`, `resplan.html` served at `/resplan` and `integritet.html` served at `/integritet`) are `no-cache`. `bun run headers:check` checks the build against it.
+Åkle is one Cloudflare Worker, `akle`. It serves the pages and assets statically, and runs code only for the API under `/api/*`: results and leaderboards ([ADR 0009](adr/0009-results-api-on-the-worker-with-d1.md)) and accounts ([ADR 0010](adr/0010-optional-accounts-own-a-player.md)). Its server code is in [`src/server/`](../src/server/). [`cloudflare.config.ts`](../cloudflare.config.ts) configures it, and the [`cf` CLI](https://developers.cloudflare.com/cf/) builds and deploys it. `vite build` writes the Worker's Build Output to `.cloudflare/output/`. [`public/_headers`](../public/_headers) sets the caching: hashed files under `/assets/` (graph version data included) are `immutable`, and the pages (`index.html`, `fri.html` served at `/fri`, `resplan.html` served at `/resplan`, `integritet.html` served at `/integritet` and `konto.html` served at `/konto`) are `no-cache`. `bun run headers:check` checks the build against it.
 
 [CI](../.github/workflows/ci.yml) runs the required checks on every PR and every push to `main`, then:
 
@@ -27,6 +31,26 @@ The dev server runs the Worker locally with a local D1 database under `.cloudfla
 - **Previews:** every PR from a branch in this repo gets a public Workers Preview named `pr-<number>` on `workers.dev`, linked from the PR as a deployment to the `preview` environment. `workers.dev` sends `X-Robots-Tag: noindex`, and `_headers` adds it too. [Preview cleanup](../.github/workflows/preview-cleanup.yml) deletes the preview when the PR closes.
 - **Schedule extension:** a [quarterly workflow](../.github/workflows/schedule-extension.yml), also runnable by hand (with a dry-run option) from the Actions tab, opens or updates the PR that extends the schedule when fewer than 2 years (730 days) of trips are left, and turns on its auto-merge under 1 year (365 days). The required runway check fails under 100 days, blocking other PRs until the extension merges. See [data/README.md](../data/README.md#runway-bun-run-runwaycheck-and-bun-run-scheduleextend).
 - **Forks:** PRs from forks run the checks only. They get no preview and no secrets, and no workflow uses `pull_request_target`. Dependabot PRs deliberately get no preview either: they get no environment secrets, and their checks still run.
+
+## Accounts
+
+### Logging in on a preview
+
+Accounts are open on every PR preview, but previews never send email. A preview keeps each code, without the address, in the preview database, so only someone with D1 access can log in. Ask for a code on the preview's `/konto`, then read it, from the repo root and signed in to Cloudflare with `cf`:
+
+```sh
+database="$(bun --eval 'import { DATABASE_IDS } from "./src/server/databases.ts"; console.log(DATABASE_IDS.preview)')"
+bunx cf d1 query "$database" --sql "SELECT code, datetime(sent_at / 1000, 'unixepoch') AS sent_utc
+FROM preview_login_outbox ORDER BY sent_at DESC LIMIT 5;"
+```
+
+All previews share the database, so accounts made on one exist on the others. Sessions and passkeys don't carry over, as each preview has its own hostname. The table is made by the first code sent, and codes over an hour old go when the next one is sent.
+
+`bun run stand-ins:check` fails if the code that prints or keeps login codes is in the built Worker. It must pass on every production build, and fails on a preview's.
+
+### Opening accounts
+
+`LOGIN_EMAIL_SENDER` in [`src/accounts/loginEmailSender.ts`](../src/accounts/loginEmailSender.ts) is the switch. While it is `null`, accounts are closed in production: no icon leads to them, `/konto` says so, and the Worker has no email binding. The steps for [opening](runbook.md#opening-accounts) and [closing](runbook.md#closing-accounts) them are in the runbook.
 
 ## Rollback
 
@@ -43,5 +67,7 @@ bunx cf workers deployments create --worker akle --strategy percentage \
 The Cloudflare dashboard (Workers → `akle` → Deployments) can do the same. Then revert or fix the commit on `main`, because the next push to `main` deploys over the rollback.
 
 **A rollback restores the Worker, never the database.** Migrations only add, so an older Worker still works with the newer schema.
+
+A Worker from before accounts knows nothing about them: signed-in devices look as if they had never joined until accounts are back. Their account and statistics are kept.
 
 **Never roll back across a graph version already in effect.** If a graph version has started (today's trip number has reached its `startsAtTrip`, see [ADR 0004](adr/0004-versioned-graphs-keyed-by-trip-number.md)), never deploy a build from before that version was added: the trips that use it would break. Revert or fix forward instead.

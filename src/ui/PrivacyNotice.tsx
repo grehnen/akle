@@ -1,11 +1,9 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { AppLink } from "./AppLink";
+import { ACCOUNT_PATH } from "./paths";
+import { LAST_CHANGED } from "./privacyNoticeDate";
 import { YourData, type YourDataDevice } from "./YourData";
 import "./PrivacyNotice.css";
-
-export const PRIVACY_PATH = "/integritet";
-
-/** When the notice's wording last changed: bump both with every change to the text. */
-const LAST_CHANGED = { date: "2026-12-23", text: "23 december 2026" };
 
 /** Who answers for the data: the controller, named in the notice. */
 const CONTROLLER = "Emil Grehn";
@@ -24,7 +22,8 @@ const CONTACT_DOMAIN_LABELS = ["grehn", "net"];
 
 /**
  * The privacy notice at /integritet, in Swedish: what joining global statistik and topplistor
- * sends, who sees it, how long it's kept and how to take it back, all before anyone joins.
+ * sends, who sees it, how long it's kept and how to take it back, all before anyone joins. What
+ * only an account adds has a section of its own, so that nobody else has to read it.
  */
 export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
   return (
@@ -34,10 +33,11 @@ export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
         Senast ändrad <time dateTime={LAST_CHANGED.date}>{LAST_CHANGED.text}</time>
       </p>
       <p className="privacy-intro">
-        Åkle fungerar utan konto. Dina resor, din svit och din statistik sparas bara i webbläsaren
-        på din enhet. Global statistik och topplistor är frivilliga: först när du väljer{" "}
-        <em>Gå med</em> skickas dina resultat till Åkles server, och spelet fungerar likadant utan.
-        Här står vad det innebär.
+        Åkle fungerar utan konto. Dina resor, din svit och din statistik sparas då bara i
+        webbläsaren på din enhet. Global statistik och topplistor är frivilliga: först när du väljer{" "}
+        <em>Gå med</em> eller skapar ett konto skickas dina resultat till Åkles server, och spelet
+        fungerar likadant utan. Här står vad det innebär. Det som bara gäller konton står under{" "}
+        <em>Om du skapar ett konto</em>.
       </p>
 
       <PrivacySection title="Vem ansvarar?">
@@ -64,7 +64,10 @@ export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
           </li>
           <li>ditt smeknamn, om du har valt ett</li>
         </ul>
-        <p>Åkle sparar inga IP-adresser och använder inga kakor.</p>
+        <p>
+          Åkle sparar inga IP-adresser och använder inga kakor, förutom en nödvändig kaka om du
+          loggar in på ett konto.
+        </p>
         <p>
           Cloudflare, som driver servern, tar emot din IP-adress när sidan och svaren skickas till
           dig, men Åkle loggar inga anrop. För att stoppa missbruk begränsar Cloudflare hur många
@@ -148,13 +151,16 @@ export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
         <p>
           Under <em>Din data</em> nedan kan du exportera dina uppgifter som en JSON-fil. Där kan du
           också lämna global statistik, vilket raderar dem och tar tillbaka ditt samtycke. Ditt
-          smeknamn kan du ändra eller ta bort på topplistorna när du vill.
+          smeknamn kan du ändra eller ta bort på topplistorna när du vill. Har du ett konto gör du
+          det på kontosidan i stället.
         </p>
         <p>
           Har du tappat bort enheten men sparat ditt ID kan du mejla det till adressen under{" "}
           <em>Vem ansvarar?</em>, så exporterar eller raderar vi dina uppgifter inom en månad.
         </p>
       </PrivacySection>
+
+      <AccountSection />
 
       <PrivacySection title="Bra att veta">
         <ul>
@@ -172,6 +178,185 @@ export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
 
       <YourData device={device} />
     </article>
+  );
+}
+
+/** What an account adds to the rest of the notice: checked against `migrations/0005_accounts.sql`. */
+function AccountSection() {
+  return (
+    <PrivacySection title="Om du skapar ett konto">
+      <p>
+        Ett konto är frivilligt. När du skapar ett går du också med i global statistik och
+        topplistor. Det som står ovan om dina resultat gäller då också, men de hör till kontot i
+        stället för till ett spelar-ID på enheten. Det här tillkommer.
+      </p>
+
+      <h4>Det här sparar servern</h4>
+      <ul>
+        <li>en hash av din mejladress, aldrig själva adressen</li>
+        <li>
+          ditt användarnamn, också i en förenklad form så att inga två namn blir för lika, när
+          kontot skapades och vilket datum den här texten hade när du godkände den
+        </li>
+        <li>en hash av varje spelar-ID som har slagits ihop med kontot</li>
+        <li>
+          dina färdigspelade dagliga resor, så att statistiken och sviten blir likadana på alla dina
+          enheter: resans nummer, en färgmarkering för varje gissning, antal ledtrådar och hur det
+          gick, och hur många gånger listan har ändrats. Vilka kommuner du gissade på sparas inte.
+        </li>
+        <li>
+          för varje webbläsare där du är inloggad: en hash av kakans innehåll, när du loggade in,
+          när inloggningen senast förnyades och när den går ut
+        </li>
+        <li>
+          för varje passkey du lägger till: dess ID och publika nyckel, en räknare, hur den kan nås
+          (till exempel på enheten eller via USB) och när den skapades och senast användes. Ditt
+          fingeravtryck, ditt ansikte och din PIN-kod skickas aldrig till Åkle.
+        </li>
+        <li>medan du lägger till en passkey: en hash av en engångskod och när den går ut</li>
+        <li>
+          dina vänner, dina vänförfrågningar och din vänlänk, med när ni blev vänner, när en
+          förfrågan skickades eller nekades och när länken går ut
+        </li>
+      </ul>
+      <p>
+        Uppgifterna används bara till att logga in dig, synka din statistik, hålla reda på dina
+        vänner och visa global statistik och topplistor. När du väljer{" "}
+        <em>Skapa konto och gå med</em> samtycker du till det. Konton är, precis som global
+        statistik, till för dig som är 13 år eller äldre.
+      </p>
+
+      <h4>Mejladressen och koden</h4>
+      <p>
+        När du ber om en kod lämnar Åkle adressen till Cloudflare, som skickar mejlet. En hash av
+        adressen sparas redan då, även om du aldrig skapar något konto, tillsammans med en hash av
+        koden, när den skickades och hur många gånger någon har försökt använda den.
+      </p>
+      <p>
+        Adressen går inte att läsa ut ur hashen. Men den som kan läsa databasen och redan känner
+        till din adress kan kontrollera om den finns där, så vi behandlar hashen som en
+        personuppgift. Eftersom vi inte har själva adressen kan vi inte höra av oss till dig, till
+        exempel innan ett oanvänt konto raderas.
+      </p>
+      <p>
+        I Cloudflares logg över skickade mejl kan {CONTROLLER} se adressen i upp till 30 dagar. Går
+        ett mejl inte att leverera, eller anmäls det som skräppost, kan Cloudflare spara adressen i
+        en spärrlista, ibland utan slutdatum. Att databaserna finns inom EU gäller inte mejlen.
+      </p>
+      <p>
+        För att stoppa missbruk räknar servern hur ofta samma IP-adress ber om en kod, prövar en kod
+        eller börjar logga in med en passkey. Räkningen finns bara i serverns arbetsminne, tills den
+        rensas eller servern startar om. IP-adressen skrivs aldrig till databasen.
+      </p>
+
+      <h4>Kakan och webbläsarens lagring</h4>
+      <p>
+        Kakan håller dig inloggad och används inte till något annat. Den gäller i ett år efter ditt
+        senaste besök, eller tills du loggar ut.
+      </p>
+      <p>
+        I webbläsaren sparas också kontots ID och användarnamn, ett slumpat ID för inloggningen, som
+        aldrig skickas, hur långt enheten har synkat och om topplistorna ska visa alla eller bara
+        vänner. Medan du loggar in sparar fliken ett inloggnings-ID, en tid och ibland ett
+        föreslaget användarnamn, tills inloggningen är klar eller fliken stängs. Öppnar du någons
+        vänlänk sparar fliken länkens kod, tills du har svarat eller fliken stängs.
+      </p>
+      <p>
+        En passkey sparas av enheten eller din lösenordshanterare, med kontots ID och användarnamn.
+        Där ligger den kvar tills du tar bort den där, även om du tar bort den från kontot eller
+        raderar kontot.
+      </p>
+      <p>
+        När du loggar ut finns statistiken kvar på enheten, även det som kom från dina andra
+        enheter, och en daglig resa som du har börjat på räknas för den som spelar klart den.
+        Enheten minns också vilket konto du hade. Tänk på det om du delar enheten med någon. Har du
+        valt <em>Håll isär</em> får enheten i stället tillbaka det som har legat undansparat i
+        webbläsaren: sin egen statistik, sitt spelar-ID, en daglig resa som inte var färdigspelad
+        och vilket konto den hade innan.
+      </p>
+
+      <h4>Vad andra spelare ser</h4>
+      <ul>
+        <li>
+          Ditt användarnamn står vid dina resultat på topplistorna. Med ett konto kan du inte vara{" "}
+          <em>Anonym</em>.
+        </li>
+        <li>
+          Den som kan ditt användarnamn kan skicka en vänförfrågan till dig, och ser då att namnet
+          finns. Ni blir vänner först om du säger ja. Säger du nej får den andra inte veta det, utan
+          ser att förfrågan väntar.
+        </li>
+        <li>
+          Alla som har din vänlänk ser ditt användarnamn. Den som är inloggad kan också bli din vän
+          direkt, utan att du godkänner det. Länken gäller i 7 dagar, och du kan stänga den
+          tidigare.
+        </li>
+        <li>
+          Vänner ser varandras användarnamn i sina vänlistor och kan visa topplistor med bara
+          vänner. De ser inga resultat som inte också finns på de vanliga topplistorna, och varken
+          din svit eller din övriga statistik.
+        </li>
+        <li>Ingen annan spelare ser din mejladress eller hashen av den.</li>
+      </ul>
+
+      <h4>Hur länge kontot sparas</h4>
+      <ul>
+        <li>
+          Kontot sparas så länge du använder det. Varje gång en inloggad enhet når Åkles server
+          räknas som användning. Har du inte använt det på 12 månader raderas det automatiskt, med
+          allt som hör till det.
+        </li>
+        <li>
+          Raderar du kontot raderas samma uppgifter direkt, och du försvinner från topplistorna och
+          från dina vänners listor. Dina resultat på dagliga resor räknas ändå kvar som anonyma
+          siffror, och raderade uppgifter kan finnas i säkerhetskopiorna i upp till 30 dagar.
+        </li>
+        <li>
+          Uppgifterna om en kod raderas inom tre dagar. Raderar du kontot tas hashen av adressen
+          bort från dem direkt.
+        </li>
+        <li>
+          Inloggningar, vänlänkar och påbörjade försök att lägga till en passkey som har gått ut
+          raderas inom ett dygn.
+        </li>
+        <li>
+          Säger du nej till en vänförfrågan sparas det så länge båda kontona finns, så att samma
+          person inte kan fråga dig igen. Det tas bort om ni blir vänner ändå.
+        </li>
+        <li>
+          Statistiken på dina enheter finns kvar när kontot är raderat, tills du rensar webbläsarens
+          lagring. Har du valt <em>Håll isär</em> får enheten i stället tillbaka sin egen. Annars
+          minns enheten du raderade kontot på att den har haft ett konto, men inte vilket. En
+          passkey finns kvar på din enhet eller i din lösenordshanterare, med kontots ID och ett
+          användarnamn, tills du tar bort den där.
+        </li>
+        <li>Mejl om ditt konto raderas när vi har svarat på din begäran.</li>
+      </ul>
+
+      <h4>Exportera, ändra och radera</h4>
+      <p>
+        På <AppLink href={ACCOUNT_PATH}>kontosidan</AppLink> kan du byta användarnamn, exportera
+        dina uppgifter som en JSON-fil och radera kontot. Det går inte att lämna global statistik
+        och ha kvar kontot: vill du ta tillbaka ditt samtycke raderar du det.
+      </p>
+      <p>
+        Exporten har med allt som servern har sparat om kontot, även vänförfrågningar du har sagt
+        nej till, utom det här: hashen av kakans innehåll, uppgifterna om mejlade koder, påbörjade
+        försök att lägga till en passkey och vänförfrågningar du har tagit tillbaka. När koderna
+        skickades och användes får du veta om du mejlar.
+      </p>
+      <p>
+        Har någon annan sagt nej till din förfrågan står den som väntande i exporten. Tar du
+        tillbaka en förfrågan som den andra har sagt nej till finns den kvar på servern, men den
+        syns varken för dig eller i exporten.
+      </p>
+      <p>
+        Kan du inte logga in, eller går det inte att radera kontot på kontosidan, mejlar du till
+        adressen under <em>Vem ansvarar?</em>. Vem som helst kan förfalska en avsändare, så vi
+        skriver först till kontots adress och väntar på ditt svar. Vi ber aldrig om en
+        inloggningskod.
+      </p>
+    </PrivacySection>
   );
 }
 

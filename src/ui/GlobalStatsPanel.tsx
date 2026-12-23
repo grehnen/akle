@@ -14,6 +14,7 @@ import { OWN_RESULT_NOTES, type OwnResultNote } from "./joinedTab";
 import { PoolChart } from "./PoolChart";
 import { outcomeColumns } from "./poolColumns";
 import { PoolUnavailable } from "./PoolUnavailable";
+import { SignedOutNote } from "./SignedOutNote";
 import { StatsViews } from "./StatsViews";
 import { TripStepper } from "./TripStepper";
 import { type PoolState, useDailyPool } from "./useDailyPool";
@@ -44,7 +45,7 @@ export function GlobalStatsPanel({
   return (
     <section className="global-stats" aria-label="Global statistik">
       <TripStepper tripNumber={tripNumber} today={today} onStep={setTripNumber} />
-      <StatsViews joined={session.playerId !== undefined} defaultView="distribution">
+      <StatsViews joined={session.caller !== undefined} defaultView="distribution">
         {(view) =>
           view === "distribution" ? (
             <DailyDistribution
@@ -87,7 +88,7 @@ function DailyDistribution({
   distances,
   session,
 }: GlobalStatsPanelProps & { today: number }) {
-  const { playerId, fetch, sending, onJoin, onRetry } = session;
+  const { caller, signIn, fetch, sending, onJoin, onRetry } = session;
   const status = history[tripNumber] && sendStatus(history[tripNumber]);
   const [attempt, setAttempt] = useState(0);
   // The pool loads again once the trip's own result is answered, here or by a sweep.
@@ -95,7 +96,8 @@ function DailyDistribution({
     cache: poolCacheFor(fetch),
     tripNumber,
     today,
-    playerId,
+    caller,
+    signIn,
     sending,
     reload: `${status}:${attempt}`,
   });
@@ -145,6 +147,8 @@ export function PoolTab({
       return <p className="global-stats-note">Laddar global statistik…</p>;
     case "unavailable":
       return <PoolUnavailable onRetry={onRetry} />;
+    case "signed-out":
+      return <SignedOutNote className="global-stats-note" />;
     case "loaded":
       return (
         <>

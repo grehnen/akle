@@ -11,9 +11,18 @@ export const MAX_FAILED_SENDS = 5;
  * How the server answered for a result, kept on the result itself (a daily history entry, a
  * saved game). A result without one is unsent: there is no separate queue.
  */
-export type SentMarker =
+export type SentMarker = (
   | { answer: "accepted" | "duplicate" }
-  | { answer: "rejected" | "given-up"; version: number };
+  | { answer: "rejected" | "given-up"; version: number }
+) & {
+  /**
+   * Set once the device has left the account the result was finished as: it is never sent again,
+   * as anyone, whatever would otherwise make it unsent.
+   */
+  settled?: true;
+  /** Set while the result is set aside with the device's own statistics: how many deep. */
+  setAside?: number;
+};
 
 /** What a stored result carries about its sending, beside its own fields. */
 export type SendState = {
@@ -29,11 +38,17 @@ export function sendStatus(state: SendState): SendStatus {
   const { sent } = state;
   if (!isMarker(sent)) return "unsent";
   if (!("version" in sent)) return "counted";
-  return sent.version < RETRY_VERSION ? "unsent" : "not-counted";
+  return sent.version < RETRY_VERSION && !sent.settled ? "unsent" : "not-counted";
 }
 
 /** Whether a sweep should send the result: never answered, or marked under an older version. */
 export const awaitsSending = (state: SendState): boolean => sendStatus(state) === "unsent";
+
+/** Keeps a result from ever being sent again: see `settled`. Unsent, it is then given up. */
+export function settled(state: SendState): SendState {
+  const { sent } = sendStatus(state) === "unsent" ? answered("given-up") : state;
+  return { sent: { ...sent!, settled: true } };
+}
 
 export function answered(answer: SentMarker["answer"]): SendState {
   return answer === "accepted" || answer === "duplicate"
@@ -54,6 +69,15 @@ function isMarker(value: unknown): value is SentMarker {
   return (answer === "rejected" || answer === "given-up") && typeof version === "number";
 }
 
+/** A stored result as it was before the server refused it, for sending once more; else as it is. */
+export function forgetRejected<Stored extends SendState>(stored: Stored): Stored {
+  if (!isMarker(stored.sent) || stored.sent.answer !== "rejected" || stored.sent.settled) {
+    return stored;
+  }
+  const { sent: _sent, failedSends: _failed, ...rest } = stored;
+  return rest as Stored;
+}
+
 /** The send state stored among a result's fields, as read back; a malformed count is dropped. */
 export const readSendState = ({ sent, failedSends }: Record<string, unknown>): SendState => ({
   ...(sent !== undefined && { sent: sent as SendState["sent"] }),
@@ -68,10 +92,10 @@ export const sendStateOf = ({ sent, failedSends }: SendState): SendState => ({
 
 /**
  * A stored result as it was before the server counted it, for sending again under a new player
- * ID; one it hasn't counted (unsent, rejected, given up) is kept as it is.
+ * ID; one it hasn't counted (unsent, rejected, given up), or a settled one, is kept as it is.
  */
 export function forgetCounted<Stored extends SendState>(stored: Stored): Stored {
-  if (sendStatus(stored) !== "counted") return stored;
+  if (sendStatus(stored) !== "counted" || stored.sent?.settled) return stored;
   const { sent: _sent, failedSends: _failed, ...rest } = stored;
   return rest as Stored;
 }

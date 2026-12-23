@@ -1,26 +1,34 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { accountsShown } from "./accounts/accountsShown";
+import { createAccountSync, type SyncTrigger } from "./accounts/accountSync";
+import { readSignedInAccount } from "./accounts/signedInAccount";
 import { type DailyTripSource, loadDailyTrip } from "./daily/loadDailyTrip";
+import { tripNumberOn } from "./daily/tripNumber";
 import { loadTripDistances } from "./daily/tripDistances";
 import { type History, readHistory } from "./progress/history";
 import { deriveStats, type TripDistances } from "./progress/stats";
-import { browserStorage, type KeyValueStorage } from "./progress/storage";
+import { browserSessionStorage, browserStorage, type KeyValueStorage } from "./progress/storage";
 import { ITINERARY_PATH } from "./freePlay/itineraryLink";
 import { loadPinnedVersion } from "./freePlay/currentVersion";
 import { FREE_PLAY_PATH } from "./freePlay/tripLink";
 import { flagFinishedTripSaves } from "./freePlay/tripSaves";
 import { type LoadMapLibre, loadMapLibre, MapLibreLoaderContext } from "./map/mapLibreLoader";
+import { INVITE_PARAMETER } from "./accounts/pendingInvite";
+import { AccountIcon } from "./ui/AccountIcon";
 import { AppLink } from "./ui/AppLink";
 import { NavigationContext } from "./ui/navigation";
 import { type ApiFetch, browserFetch } from "./globalStats/apiClient";
 import { RESULT_SOURCES } from "./globalStats/resultSources";
 import { globalStatsShown } from "./globalStats/launch";
-import { createResultSender, type SweepLocks } from "./globalStats/resultSender";
+import { createResultSender, type SweepLocks, type SweepTrigger } from "./globalStats/resultSender";
 import { DailyTripView } from "./ui/DailyTripView";
 import { FreePlayView } from "./ui/FreePlayView";
 import { ItineraryView } from "./ui/ItineraryView";
-import { PRIVACY_PATH, PrivacyNotice } from "./ui/PrivacyNotice";
+import { LazyAccountPage } from "./ui/konto/LazyAccountPage";
+import { LazyPrivacyNotice } from "./ui/LazyPrivacyNotice";
 import { DEFAULT_PACING, type Pacing, PacingContext } from "./ui/pacing";
 import { RulesDialog, RulesIcon } from "./ui/RulesDialog";
+import { ACCOUNT_PATH, PRIVACY_PATH } from "./ui/paths";
 import { PrivacyLink, SiteFooterContext } from "./ui/siteFooter";
 import { browserSaveFile, type SaveFile } from "./ui/saveFile";
 import { StatsDialog, StatsIcon } from "./ui/StatsDialog";
@@ -45,7 +53,9 @@ type AppProps = {
   apiFetch?: ApiFetch;
   /** The launch switch for global stats; on in development and PR previews only by default. */
   globalStatsOpen?: boolean;
-  /** Lets one tab at a time sweep unsent results; `navigator.locks` by default. */
+  /** Whether the game leads to accounts; as `accountsShown` says by default. */
+  accountsOpen?: boolean;
+  /** Lets one tab at a time sweep unsent results and sync the account; `navigator.locks` by default. */
   sweepLocks?: SweepLocks;
   /** Hands the player a file, such as Din data's export; a browser download by default. */
   saveFile?: SaveFile;
@@ -58,12 +68,13 @@ function lostTripNumbers(history: History): number[] {
 }
 
 /** The app's pages: today's trip at `/`, and those at their own paths. */
-type Page = "daily" | "free-play" | "itinerary" | "privacy";
+type Page = "daily" | "free-play" | "itinerary" | "privacy" | "account";
 
 const PAGE_PATHS: [Page, string][] = [
   ["free-play", FREE_PLAY_PATH],
   ["itinerary", ITINERARY_PATH],
   ["privacy", PRIVACY_PATH],
+  ["account", ACCOUNT_PATH],
 ];
 
 const PAGE_TITLES: Record<Page, string> = {
@@ -71,7 +82,13 @@ const PAGE_TITLES: Record<Page, string> = {
   "free-play": "Åkle – Fri resa",
   itinerary: "Åkle – Resplan",
   privacy: "Åkle – Integritetspolicy",
+  account: "Åkle – Konto",
 };
+
+function accountLinkLabel(friendRequests: number): string {
+  if (friendRequests === 0) return "Konto";
+  return `Konto, ${friendRequests} ${friendRequests === 1 ? "vänförfrågan" : "vänförfrågningar"}`;
+}
 
 /** The page at a path, however the server or the dev server spells it; today's trip otherwise. */
 function pageAt(path: string): Page {
@@ -90,20 +107,35 @@ export function App({
   loadMap = loadMapLibre,
   apiFetch = browserFetch,
   globalStatsOpen = globalStatsShown(),
+  accountsOpen,
   sweepLocks,
   saveFile = browserSaveFile,
 }: AppProps) {
   const [openedAt] = useState(now);
   const [progressStorage] = useState(() => storage ?? browserStorage());
+  const [accountSession] = useState(() => sessionStorage ?? browserSessionStorage());
+  // Read on every render, as signing in and out here or in another tab renders the app again.
+  const showAccounts = accountsOpen ?? accountsShown(progressStorage);
   const { loaded: daily, failed } = useLoaded(
     useCallback(() => loadDailyTrip(source, openedAt), [source, openedAt]),
   );
+  const loadOpenedTrip = useCallback(
+    () =>
+      source.scheduleConfig().then(
+        ({ epoch }) => tripNumberOn(openedAt, epoch),
+        () => undefined,
+      ),
+    [source, openedAt],
+  );
+  // Counts what may have changed the history outside the page: syncs, and signing in or out.
+  const [historyChanges, setHistoryChanges] = useState(0);
   // The losses already recorded need their trips' distances to be placed in the stats. Loaded on
   // its own so a failure never blocks play: those losses just stay unplaced.
   const { loaded: pastDistances } = useLoaded(
     useCallback(
       () => loadTripDistances(source, lostTripNumbers(readHistory(progressStorage))),
-      [source, progressStorage],
+      // oxlint-disable-next-line react/memo-dependencies, react-hooks/exhaustive-deps -- historyChanges only loads again.
+      [source, progressStorage, historyChanges],
     ),
   );
   // A free-play trip's time is read from `now` as it runs, not frozen at opening like the day.
@@ -123,18 +155,33 @@ export function App({
         ),
     }),
   );
-  const globalStats = useMemo(
-    () => (globalStatsOpen ? { fetch: apiFetch, sender } : undefined),
-    [globalStatsOpen, apiFetch, sender],
+  const [accountSync] = useState(() =>
+    createAccountSync({ storage: progressStorage, fetch: apiFetch, sender, locks: sweepLocks }),
   );
-  // A joined player's unsent results go out on load and on coming back online; no timer.
+  useEffect(
+    () => accountSync.subscribe(() => setHistoryChanges((count) => count + 1)),
+    [accountSync],
+  );
+  const globalStats = useMemo(
+    () => (globalStatsOpen ? { fetch: apiFetch, sender, accountSync } : undefined),
+    [globalStatsOpen, apiFetch, sender, accountSync],
+  );
+  // A joined player's unsent results go out on load and on coming back online; no timer. On a
+  // signed-in device the account's history is synced first: that is where a player ID left behind
+  // is merged, and where an ended session shows before any result is sent.
   useEffect(() => {
     if (!globalStatsOpen) return;
-    void sender.sweep("load");
-    const onOnline = () => void sender.sweep("online");
+    const goOut = async (trigger: SyncTrigger & SweepTrigger) => {
+      if (readSignedInAccount(progressStorage)) {
+        if ((await accountSync.sync(trigger)) === "signed-out") return;
+      }
+      await sender.sweep(trigger);
+    };
+    void goOut("load");
+    const onOnline = () => void goOut("online");
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
-  }, [sender, globalStatsOpen]);
+  }, [sender, accountSync, globalStatsOpen, progressStorage]);
   const [statsOpen, setStatsOpen] = useState(false);
   // How many screens' own footers carry the privacy link, such as a trip board's next to
   // Rapportera fel; while any do, the page's footer line is left out.
@@ -153,6 +200,8 @@ export function App({
   // Whether this visit came by a link within the app, rather than loading the page or Back.
   const [arrivedInApp, setArrivedInApp] = useState(false);
   const page = pageAt(path);
+  const friendRequests = accountSync.signedOut() ? 0 : accountSync.friendRequests();
+  const accountLabel = accountLinkLabel(friendRequests);
   // Without today's trip (still loading, or no trip today) there is no streak to keep alive.
   const today = daily?.kind === "trip" ? daily.trip.number : Number.POSITIVE_INFINITY;
   const distances: TripDistances = useMemo(
@@ -207,17 +256,37 @@ export function App({
     }
   }, []);
 
+  // The page has the token by now, and the link must work once only: not on a reload or Back.
+  const forgetInviteLink = useCallback(() => {
+    window.history.replaceState(window.history.state, "", ACCOUNT_PATH);
+    setSearch("");
+  }, []);
+
   function pageContent() {
     switch (page) {
       case "privacy":
         return (
-          <PrivacyNotice
+          <LazyPrivacyNotice
             device={{
               storage: progressStorage,
               fetch: apiFetch,
               sender,
               saveFile,
             }}
+          />
+        );
+      case "account":
+        return (
+          <LazyAccountPage
+            key={visit}
+            open={showAccounts}
+            device={{ storage: progressStorage, fetch: apiFetch, sender, accountSync }}
+            session={accountSession}
+            clock={clock}
+            loadOpenedTrip={loadOpenedTrip}
+            saveFile={saveFile}
+            inviteToken={new URLSearchParams(search).get(INVITE_PARAMETER) ?? undefined}
+            onInviteTaken={forgetInviteLink}
           />
         );
       case "free-play":
@@ -272,7 +341,9 @@ export function App({
         <NavigationContext value={navigation}>
           <SiteFooterContext value={takeOverFooter}>
             <main>
-              <header className="site-header">
+              <header
+                className={showAccounts ? "site-header site-header--accounts" : "site-header"}
+              >
                 {/* In the order they appear, left to right, so Tab follows what the eye sees. */}
                 <button
                   type="button"
@@ -319,6 +390,17 @@ export function App({
                   {/* A placeholder icon until free play gets its own. */}
                   <span aria-hidden="true">🎲</span>
                 </AppLink>
+                {showAccounts && (
+                  <AppLink
+                    href={ACCOUNT_PATH}
+                    className="header-button account-open"
+                    aria-label={accountLabel}
+                    title={accountLabel}
+                    aria-current={page === "account" ? "page" : undefined}
+                  >
+                    <AccountIcon dot={friendRequests > 0} />
+                  </AppLink>
+                )}
               </header>
               {rulesOpen && <RulesDialog onClose={() => setRulesOpen(false)} />}
               {statsOpen && (

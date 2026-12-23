@@ -5,7 +5,6 @@ import {
   type ItineraryPool,
   type NicknameRequest,
   type NicknameResponse,
-  PLAYER_ID_HEADER,
   type PlayerExport,
   type ResultAnswer,
   type ResultItem,
@@ -13,6 +12,7 @@ import {
   type TripLeaderboard,
   type TripPool,
 } from "../api/contract";
+import { type Caller, callerHeader } from "./caller";
 
 /**
  * How the app reaches the results API: the browser's `fetch` in the app, the Worker's handler
@@ -25,23 +25,26 @@ export const browserFetch: ApiFetch = (path, init) => fetch(path, init);
 /**
  * What came of an API call. The client reads only the status and `Retry-After`, never an error
  * body: `retry-later` (429 or 5xx) and `network-error` may be tried again, `refused` (any other
- * 4xx) never.
+ * 4xx) never. `signed-out` (401) says nothing about the request: the device's session has ended,
+ * or its player was merged into an account, so it may be sent again once signed in.
  */
 export type ApiReply<T> =
   | { kind: "ok"; value: T }
   | { kind: "retry-later"; status: number; retryAfterSeconds?: number }
   | { kind: "refused"; status: number }
+  | { kind: "signed-out" }
   | { kind: "network-error" };
 
-async function call<T>(
+/** Makes one call as `caller`, and tells what came of it. */
+export async function call<T>(
   fetch: ApiFetch,
   path: string,
-  playerId: string | undefined,
+  caller: Caller | undefined,
   init: RequestInit = {},
   readBody: (response: Response) => Promise<T> = (response) => response.json() as Promise<T>,
 ): Promise<ApiReply<T>> {
   const headers = new Headers(init.headers);
-  if (playerId) headers.set(PLAYER_ID_HEADER, playerId);
+  if (caller) headers.set(...callerHeader(caller));
   let response: Response;
   try {
     response = await fetch(path, { ...init, headers });
@@ -54,6 +57,7 @@ async function call<T>(
       ? { kind: "retry-later", status: response.status, retryAfterSeconds: retryAfter }
       : { kind: "retry-later", status: response.status };
   }
+  if (response.status === 401) return { kind: "signed-out" };
   if (!response.ok) return { kind: "refused", status: response.status };
   try {
     return { kind: "ok", value: await readBody(response) };
@@ -63,73 +67,83 @@ async function call<T>(
   }
 }
 
-/** `GET /api/daily/<number>`: a daily trip's pool. The player ID, if any, only marks them seen. */
+/** `GET /api/daily/<number>`: a daily trip's pool. The caller, if any, is only marked seen. */
 export function loadDailyPool(
   fetch: ApiFetch,
-  playerId: string | undefined,
+  caller: Caller | undefined,
   tripNumber: number,
 ): Promise<ApiReply<DailyPool>> {
-  return call(fetch, `/api/daily/${tripNumber}`, playerId);
+  return call(fetch, `/api/daily/${tripNumber}`, caller);
 }
+
+export type BoardOptions = {
+  /** Every row, not just the top ones. */
+  all?: boolean;
+  /** Ranks only the caller and their friends, for a signed-in account: `signed-out` without one. */
+  friends?: boolean;
+};
+
+const boardPath = (kind: string, key: string, { all, friends }: BoardOptions) =>
+  `/api/boards/${kind}/${key}${friends ? "/friends" : ""}${all ? "/all" : ""}`;
 
 /**
  * `GET /api/boards/trip/<payload>`: a free-play trip link's board, its top rows or with `all`
- * every row, and the caller's own row when the player ID is given.
+ * every row, and the caller's own row when the caller is given.
  */
 export function loadTripLeaderboard(
   fetch: ApiFetch,
-  playerId: string | undefined,
+  caller: Caller | undefined,
   linkPayload: string,
-  { all = false } = {},
+  { all = false, friends = false }: BoardOptions = {},
 ): Promise<ApiReply<TripLeaderboard>> {
-  return call(fetch, `/api/boards/trip/${linkPayload}${all ? "/all" : ""}`, playerId);
+  return call(fetch, boardPath("trip", linkPayload, { all, friends }), caller);
 }
 
 /** `GET /api/boards/itinerary/<payload>`: an itinerary link's board, every row with `all`. */
 export function loadItineraryLeaderboard(
   fetch: ApiFetch,
-  playerId: string | undefined,
+  caller: Caller | undefined,
   linkPayload: string,
-  { all = false } = {},
+  { all = false, friends = false }: BoardOptions = {},
 ): Promise<ApiReply<ItineraryLeaderboard>> {
-  return call(fetch, `/api/boards/itinerary/${linkPayload}${all ? "/all" : ""}`, playerId);
+  return call(fetch, boardPath("itinerary", linkPayload, { all, friends }), caller);
 }
 
 /** `GET /api/boards/daily/<number>`: a daily trip's board, every row with `all`. */
 export function loadDailyLeaderboard(
   fetch: ApiFetch,
-  playerId: string | undefined,
+  caller: Caller | undefined,
   tripNumber: string,
-  { all = false } = {},
+  { all = false, friends = false }: BoardOptions = {},
 ): Promise<ApiReply<DailyLeaderboard>> {
-  return call(fetch, `/api/boards/daily/${tripNumber}${all ? "/all" : ""}`, playerId);
+  return call(fetch, boardPath("daily", tripNumber, { all, friends }), caller);
 }
 
 /** `GET /api/pools/trip/<payload>`: how a free-play trip link's results spread. */
 export function loadTripPool(
   fetch: ApiFetch,
-  playerId: string | undefined,
+  caller: Caller | undefined,
   linkPayload: string,
 ): Promise<ApiReply<TripPool>> {
-  return call(fetch, `/api/pools/trip/${linkPayload}`, playerId);
+  return call(fetch, `/api/pools/trip/${linkPayload}`, caller);
 }
 
 /** `GET /api/pools/itinerary/<payload>`: how many trips an itinerary link's players won. */
 export function loadItineraryPool(
   fetch: ApiFetch,
-  playerId: string | undefined,
+  caller: Caller | undefined,
   linkPayload: string,
 ): Promise<ApiReply<ItineraryPool>> {
-  return call(fetch, `/api/pools/itinerary/${linkPayload}`, playerId);
+  return call(fetch, `/api/pools/itinerary/${linkPayload}`, caller);
 }
 
 /** `POST /api/results`: one answer per item, in item order. */
 export async function sendResults(
   fetch: ApiFetch,
-  playerId: string,
+  caller: Caller,
   items: ResultItem[],
 ): Promise<ApiReply<ResultAnswer[]>> {
-  const reply = await call<ResultsResponse>(fetch, "/api/results", playerId, {
+  const reply = await call<ResultsResponse>(fetch, "/api/results", caller, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ items }),
@@ -138,13 +152,13 @@ export async function sendResults(
 }
 
 /** `GET /api/player`: everything the server holds for the player, for _Exportera_. */
-export function loadPlayerData(fetch: ApiFetch, playerId: string): Promise<ApiReply<PlayerExport>> {
-  return call(fetch, "/api/player", playerId);
+export function loadPlayerData(fetch: ApiFetch, caller: Caller): Promise<ApiReply<PlayerExport>> {
+  return call(fetch, "/api/player", caller);
 }
 
 /** `DELETE /api/player`: erases the player's server data, for _Lämna global statistik_. */
-export function deletePlayer(fetch: ApiFetch, playerId: string): Promise<ApiReply<void>> {
-  return call(fetch, "/api/player", playerId, { method: "DELETE" }, async () => {});
+export function deletePlayer(fetch: ApiFetch, caller: Caller): Promise<ApiReply<void>> {
+  return call(fetch, "/api/player", caller, { method: "DELETE" }, async () => {});
 }
 
 /**
@@ -154,10 +168,10 @@ export function deletePlayer(fetch: ApiFetch, playerId: string): Promise<ApiRepl
  */
 export async function saveNickname(
   fetch: ApiFetch,
-  playerId: string,
+  caller: Caller,
   nickname: string,
 ): Promise<ApiReply<string>> {
-  const reply = await call<NicknameResponse>(fetch, "/api/player/nickname", playerId, {
+  const reply = await call<NicknameResponse>(fetch, "/api/player/nickname", caller, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ nickname } satisfies NicknameRequest),
@@ -166,6 +180,6 @@ export async function saveNickname(
 }
 
 /** `DELETE /api/player/nickname`: clears the Smeknamn, making the player _Anonym_ again. */
-export function clearNickname(fetch: ApiFetch, playerId: string): Promise<ApiReply<void>> {
-  return call(fetch, "/api/player/nickname", playerId, { method: "DELETE" }, async () => {});
+export function clearNickname(fetch: ApiFetch, caller: Caller): Promise<ApiReply<void>> {
+  return call(fetch, "/api/player/nickname", caller, { method: "DELETE" }, async () => {});
 }

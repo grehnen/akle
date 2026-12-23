@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { ViewSwitch } from "./ViewSwitch";
 import "./StatsViews.css";
 
 /** The two ways Global statistik shows a pool: how its results spread, or ranked one by one. */
@@ -23,23 +24,10 @@ export function StatsViews({
   defaultView: StatsView;
   children: (view: StatsView) => ReactNode;
 }) {
-  const [chosen, setChosen] = useState(defaultView);
+  const [chosen, setChosen] = useState<StatsView>(defaultView);
   return (
     <>
-      {joined && (
-        <div className="stats-view-switch" role="group" aria-label="Visa">
-          {VIEWS.map(({ view, name }) => (
-            <button
-              key={view}
-              type="button"
-              aria-pressed={view === chosen}
-              onClick={() => setChosen(view)}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      )}
+      {joined && <ViewSwitch label="Visa" views={VIEWS} chosen={chosen} onChoose={setChosen} />}
       {children(joined ? chosen : defaultView)}
     </>
   );

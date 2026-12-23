@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from "react";
+import { isDeleted, readLastAccount, readSignedInAccount } from "../accounts/signedInAccount";
 import { type ApiFetch, loadPlayerData } from "../globalStats/apiClient";
+import { playerCaller } from "../globalStats/caller";
 import { withdrawFromGlobalStats } from "../globalStats/withdraw";
 import { readPlayerId } from "../globalStats/playerId";
 import type { ResultSender } from "../globalStats/resultSender";
 import type { KeyValueStorage } from "../progress/storage";
+import { AppLink } from "./AppLink";
 import { Modal } from "./Modal";
 import type { SaveFile } from "./saveFile";
+import { ACCOUNT_PATH } from "./paths";
 import { useCopyToast } from "./useCopyToast";
 import "./YourData.css";
 
@@ -22,7 +26,8 @@ const EXPORT_FILE_NAME = "akle-din-data.json";
 /**
  * The privacy notice's Din data section: what Åkle's server holds for this device's player.
  * A joined player can see their ID, export their data and withdraw (_Lämna_), which erases it; without an
- * ID on the device the server has nothing on it.
+ * ID on the device the server has nothing on it. An account's data is on the account page instead,
+ * which this leads to, also from a device that has signed out: the account is still there.
  */
 export function YourData({ device }: { device?: YourDataDevice }) {
   const [playerId, setPlayerId] = useState(() => device && readPlayerId(device.storage));
@@ -33,18 +38,34 @@ export function YourData({ device }: { device?: YourDataDevice }) {
     () => storage && sender?.subscribe(() => setPlayerId(readPlayerId(storage))),
     [sender, storage],
   );
+  const account = storage && readSignedInAccount(storage);
+  const last = storage && readLastAccount(storage);
+  const lastAccount = last && !isDeleted(last) ? last : undefined;
 
   return (
     <section className="privacy-section your-data" aria-labelledby="privacy-your-data">
       <h3 id="privacy-your-data">Din data</h3>
-      {device && playerId ? (
+      {account && (
+        <p>
+          Du har kontot <strong>{account.username}</strong>. Exportera eller radera det på{" "}
+          <AppLink href={ACCOUNT_PATH}>kontosidan</AppLink>.
+        </p>
+      )}
+      {!account && device && playerId && (
         <JoinedData
           key={playerId}
           device={device}
           playerId={playerId}
           onWithdrawn={() => setPlayerId(readPlayerId(device.storage))}
         />
-      ) : (
+      )}
+      {!account && lastAccount && (
+        <p>
+          Du har varit inloggad på kontot <strong>{lastAccount.username}</strong>. Logga in på{" "}
+          <AppLink href={ACCOUNT_PATH}>kontosidan</AppLink> om du vill exportera eller radera det.
+        </p>
+      )}
+      {!account && !lastAccount && !playerId && (
         <p>Du har inte gått med, så Åkles server har inga uppgifter om dig.</p>
       )}
     </section>
@@ -79,7 +100,7 @@ function JoinedData({
 
   async function exportData() {
     setError(undefined);
-    const reply = await loadPlayerData(device.fetch, playerId);
+    const reply = await loadPlayerData(device.fetch, playerCaller(playerId));
     if (reply.kind !== "ok") {
       setError("Det gick inte att exportera din data just nu. Försök igen senare.");
       return;

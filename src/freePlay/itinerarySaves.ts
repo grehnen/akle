@@ -11,7 +11,9 @@ import {
   markPlayed,
   putSave,
   readSaves,
+  rewriteSaves,
   type SavedGameKind,
+  type SaveList,
   saveSendState,
   updateSaveSendState,
 } from "./savedGames";
@@ -80,11 +82,12 @@ export function saveItinerary(storage: KeyValueStorage, saved: SavedItinerary): 
  * Whether a save's itinerary is finished: past its last trip, which only `Visa sammanfattning`
  * after a trip over reaches. Unlike a trip's, this needs no graph.
  */
-const isFinished = (save: StoredItinerarySave) => save.play.current >= save.trips.length;
+export const isFinishedItinerary = (save: StoredItinerarySave) =>
+  save.play.current >= save.trips.length;
 
 /** The finished itinerary saves, most recently played first. */
 export function finishedItinerarySaves(storage: KeyValueStorage): StoredItinerarySave[] {
-  return readSaves(storage, ITINERARY_SAVES).filter(isFinished);
+  return readSaves(storage, ITINERARY_SAVES).filter(isFinishedItinerary);
 }
 
 /** The send state of this itinerary's save, or undefined without a save. */
@@ -220,3 +223,10 @@ function readItinerarySave(stored: unknown): StoredItinerarySave | undefined {
 /** {@link forgetCountedSends} for every itinerary save. */
 export const forgetCountedItinerarySends = (storage: KeyValueStorage) =>
   forgetCountedSends(storage, ITINERARY_SAVES);
+
+/** The itinerary saves as a whole, for changing who the device is. */
+export const itinerarySaveList: SaveList<StoredItinerarySave> = {
+  rewrite: (storage, change) => rewriteSaves(storage, ITINERARY_SAVES, change),
+  isSameLink: (one, other) => isSaveOf(one, other),
+  isFinished: isFinishedItinerary,
+};

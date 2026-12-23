@@ -11,7 +11,9 @@ import {
   markPlayed,
   putSave,
   readSaves,
+  rewriteSaves,
   type SavedGameKind,
+  type SaveList,
   saveSendState,
   updateSave,
   updateSaveSendState,
@@ -236,3 +238,11 @@ function readTripSave(stored: unknown): StoredTripSave | undefined {
 /** {@link forgetCountedSends} for every trip save. */
 export const forgetCountedTripSends = (storage: KeyValueStorage) =>
   forgetCountedSends(storage, TRIP_SAVES);
+
+/** The trip saves as a whole, for changing who the device is. */
+export const tripSaveList: SaveList<StoredTripSave> = {
+  rewrite: (storage, change) => rewriteSaves(storage, TRIP_SAVES, change),
+  isSameLink: (one, other) => isSaveOf(one, other.versionOrdinal, other.trip),
+  /** Also one from before saves said whether they were finished, as it may turn out to be. */
+  isFinished: (save: StoredTripSave) => save.finished !== false,
+};

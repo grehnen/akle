@@ -164,8 +164,10 @@ export interface ResultsRequest {
 }
 
 /**
- * What became of one item: `accepted` and counted, `duplicate` (an earlier result for the same
- * pool counts instead) or `rejected` (it can't count, and resending won't change that).
+ * What became of one item: `accepted` and counted, `duplicate` (what already counts for the same
+ * pool stays) or `rejected` (it can't count, and resending won't change that). Without an account
+ * the first result counts, so any later one is a `duplicate`; for an account the best one does, so
+ * a `duplicate` is one that is not better than what already counts.
  */
 export type ResultAnswer = "accepted" | "duplicate" | "rejected";
 
@@ -209,6 +211,9 @@ export interface TripLeaderboardRow extends LeaderboardRowBase {
  * A leaderboard: how many players it ranks, its top `LEADERBOARD_TOP` rows (every row when asked
  * for all), the caller's own row with its rank, wherever it is, or null without one, and the
  * caller's saved Smeknamn.
+ *
+ * Every board below is also there among the caller and their friends only, ranks and player count
+ * included, with `/friends` after its path and before `/all`: a 401 without a signed-in account.
  */
 export interface Leaderboard<Row extends LeaderboardRowBase> {
   players: number;

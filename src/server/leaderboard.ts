@@ -19,10 +19,14 @@ export type BoardTable<Fields> = {
   /** The column holding a result's pool; `pool_key` by default. */
   poolColumn?: string;
   /** The columns that rank a result, best first; results equal in all of them tie. */
-  ranking: { column: string; direction: "ASC" | "DESC" }[];
+  ranking: Ranking;
   /** Every field a result stores besides those every such table has, in column order. */
   fields: StoredField<Fields>[];
+  /** Columns a result also fills in that no board shows. */
+  hiddenColumns?: string[];
 };
+
+type Ranking = { column: string; direction: "ASC" | "DESC" }[];
 
 type Board<Fields> = Leaderboard<Fields & LeaderboardRowBase>;
 
@@ -36,10 +40,37 @@ export function storedFields<Fields>(board: BoardTable<Fields>, record: Record<s
   ) as Fields;
 }
 
+/** The column holding a result's pool. */
+export const poolColumnOf = <Fields>({ poolColumn = "pool_key" }: BoardTable<Fields>) => poolColumn;
+
+/** Every column that makes up a result, whoever's it is and whichever pool it is in. */
+export const resultColumns = <Fields>({ fields, hiddenColumns = [] }: BoardTable<Fields>) => [
+  ...fields.map(({ column }) => column),
+  ...hiddenColumns,
+  "received_at",
+];
+
+/** The columns that say how good a result is: its ranking without the time it was received. */
+export const meritsOf = <Fields>({ ranking }: BoardTable<Fields>) =>
+  ranking.filter(({ column }) => column !== "received_at");
+
+/**
+ * What an insert does when the player already has a result in the pool: nothing for a player
+ * without an account, whose first result counts. An account's best counts: a result that ranks
+ * ahead replaces the old one, time received included. That time itself never makes one better, so
+ * an equal result, or the same one sent again, changes nothing.
+ */
+export function onExistingResult<Fields>(board: BoardTable<Fields>, player: Player): string {
+  if (player.accountId === undefined) return "ON CONFLICT DO NOTHING";
+  const replaced = resultColumns(board).map((column) => `${column} = excluded.${column}`);
+  return `ON CONFLICT (${poolColumnOf(board)}, scoring_version, player_hash)
+    DO UPDATE SET ${replaced.join(", ")} WHERE ${ranksAhead(meritsOf(board), "excluded", board.table)}`;
+}
+
 /**
  * The insert for a result under the current scoring version. It hits the unique key when the
- * player already has one for the pool and then does nothing; it returns a row only when it
- * stored one.
+ * player already has one for the pool, and then follows `onExistingResult`; it returns a row only
+ * when it stored the result.
  */
 export function insertResult<Fields>(
   db: D1Database,
@@ -59,23 +90,33 @@ export function insertResult<Fields>(
       `INSERT INTO ${board.table} (pool_key, scoring_version, player_hash, ${columns.join(", ")},
          received_at)
        VALUES (${placeholders.join(", ")})
-       ON CONFLICT DO NOTHING RETURNING pool_key`,
+       ${onExistingResult(board, player)} RETURNING pool_key`,
     )
     .bind(result.poolKey, SCORING_VERSION, player.idHash, ...values, receivedAt);
 }
+
+/** The players of the account whose player is ?3 and of its friends; none without an account. */
+const CALLER_AND_FRIENDS = `
+  SELECT player_hash FROM accounts WHERE player_hash = ?3
+  UNION ALL
+  SELECT friends.player_hash FROM accounts
+    JOIN friendships ON friendships.account_id = accounts.id
+    JOIN accounts AS friends ON friends.id = friendships.friend_id
+  WHERE accounts.player_hash = ?3`;
 
 /**
  * A pool's board: its player count, its top rows (every row with `all`) and the caller's own
  * row, each with its rank, and the caller's saved Smeknamn. Results that tie share a rank and
  * keep the order they were received in. A row's name is its player's Smeknamn, null for a player
- * without one.
+ * without one. With `friendsOnly` the board is the caller's account and its friends, as if nobody
+ * else had played.
  */
 export async function readLeaderboard<Fields>(
   db: D1Database,
   board: BoardTable<Fields>,
   poolKey: string | number,
   player: Player | undefined,
-  { all = false } = {},
+  { all = false, friendsOnly = false } = {},
 ): Promise<Board<Fields>> {
   const { table, ranking } = board;
   // A board that ranks by the time received has it in its ranking already.
@@ -89,13 +130,15 @@ export async function readLeaderboard<Fields>(
     .join(", ");
   const ownHash: D1Value = player?.idHash ?? null;
   const inPool = (alias: string) =>
-    `${alias}.${board.poolColumn ?? "pool_key"} = ?1 AND ${alias}.scoring_version = ?2`;
+    `${alias}.${poolColumnOf(board)} = ?1 AND ${alias}.scoring_version = ?2${
+      friendsOnly ? ` AND ${alias}.player_hash IN (${CALLER_AND_FRIENDS})` : ""
+    }`;
   const pool = inPool("results");
 
   const [counted, listed, owned, caller] = await db.batch([
     db
       .prepare(`SELECT COUNT(*) AS players FROM ${table} AS results WHERE ${pool}`)
-      .bind(poolKey, SCORING_VERSION),
+      .bind(poolKey, SCORING_VERSION, ...(friendsOnly ? [ownHash] : [])),
     db
       .prepare(
         `SELECT ${selected}, players.nickname AS name, results.player_hash = ?3 AS you
@@ -108,7 +151,7 @@ export async function readLeaderboard<Fields>(
         `SELECT ${selected}, players.nickname AS name, 1 AS you,
            (SELECT COUNT(*) FROM ${table} AS better
             WHERE ${inPool("better")}
-              AND (${betterThanOwn(ranking)})) + 1 AS rank
+              AND ${ranksAhead(ranking, "better", "results")}) + 1 AS rank
          FROM ${table} AS results JOIN players ON players.id_hash = results.player_hash
          WHERE ${pool} AND results.player_hash = ?3`,
       )
@@ -142,17 +185,17 @@ export async function readLeaderboard<Fields>(
 }
 
 /**
- * Whether a row `better` ranks strictly ahead of the caller's row `results`: ahead in the first
- * ranking column they differ in. A NULL never compares, so NULLs tie with each other.
+ * The SQL condition that row `ahead` ranks strictly ahead of row `behind`, both named by their
+ * alias: it is ahead in the first ranking column they differ in. A NULL never compares, so NULLs
+ * tie with each other.
  */
-function betterThanOwn(ranking: BoardTable<unknown>["ranking"]): string {
-  return ranking
-    .map(({ column, direction }, index) => {
-      const equalBefore = ranking
-        .slice(0, index)
-        .map((earlier) => `better.${earlier.column} IS results.${earlier.column}`);
-      const ahead = `better.${column} ${direction === "DESC" ? ">" : "<"} results.${column}`;
-      return `(${[...equalBefore, ahead].join(" AND ")})`;
-    })
-    .join(" OR ");
+export function ranksAhead(ranking: Ranking, ahead: string, behind: string): string {
+  const conditions = ranking.map(({ column, direction }, index) => {
+    const equalBefore = ranking
+      .slice(0, index)
+      .map((earlier) => `${ahead}.${earlier.column} IS ${behind}.${earlier.column}`);
+    const isAhead = `${ahead}.${column} ${direction === "DESC" ? ">" : "<"} ${behind}.${column}`;
+    return `(${[...equalBefore, isAhead].join(" AND ")})`;
+  });
+  return `(${conditions.join(" OR ")})`;
 }

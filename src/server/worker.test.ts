@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 import { PLAYER_ID_HEADER } from "../api/contract";
 import { migratedD1, rowsWritten } from "../testSupport/sqliteD1";
 import { gameDataFrom } from "./gameData";
-import { testEnv, testSource } from "./testApi";
+import { testDeployment, testEnv, testSource } from "./testApi";
 import { createWorker } from "./worker";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -12,7 +12,11 @@ const DEC_20 = Date.UTC(2026, 11, 20, 12, 0);
 function api(startAt = DEC_20) {
   const { d1, sqlite } = migratedD1();
   let now = startAt;
-  const worker = createWorker({ clock: () => now, gameData: gameDataFrom(testSource()) });
+  const worker = createWorker({
+    clock: () => now,
+    gameData: gameDataFrom(testSource()),
+    deployment: testDeployment(),
+  });
   const get = (path: string, headers: Record<string, string> = {}) =>
     worker.fetch(new Request(`https://akle.example${path}`, { headers }), testEnv(d1));
   const passTime = (ms: number) => {

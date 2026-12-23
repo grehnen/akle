@@ -8,7 +8,9 @@ import {
 } from "../engine/nickname";
 import { randomNickname } from "../engine/randomNickname";
 import type { ApiReply } from "../globalStats/apiClient";
+import { AppLink } from "./AppLink";
 import { boardName } from "./boardName";
+import { ACCOUNT_PATH } from "./paths";
 
 /** What the line and its form do with a Smeknamn. */
 type NicknameActions = {
@@ -81,6 +83,16 @@ export function NicknameField({
   );
 }
 
+/** In place of `NicknameField` for an account, whose username is its name on every board. */
+export function UsernameLine({ username }: { username: string | null }) {
+  return (
+    <p className="leaderboard-nickname">
+      Du syns som <strong className="leaderboard-nickname-name">{boardName(username)}</strong>.{" "}
+      <AppLink href={ACCOUNT_PATH}>Ändra på kontosidan</AppLink>
+    </p>
+  );
+}
+
 type NicknameFormProps = Required<NicknameActions> & {
   saved: string | null;
   onCancel: () => void;
@@ -130,11 +142,12 @@ export function NicknameForm({
     setBusy(true);
     setError(undefined);
     const reply = await onSave(cleaned.nickname);
+    const nameFault = reply.kind === "refused" ? NAME_FAULTS[reply.status] : undefined;
     handleReply(
       reply,
-      reply.kind === "refused" && reply.status === 422
-        ? { message: "Det smeknamnet går inte att använda. Välj ett annat.", nameRefused: true }
-        : { message: "Smeknamnet kunde inte sparas just nu. Försök igen.", nameRefused: false },
+      nameFault === undefined
+        ? { message: "Smeknamnet kunde inte sparas just nu. Försök igen.", nameRefused: false }
+        : { message: nameFault, nameRefused: true },
     );
   };
 
@@ -214,6 +227,12 @@ export function NicknameForm({
     </form>
   );
 }
+
+/** Why the server refused the name itself, by status. */
+const NAME_FAULTS: Partial<Record<number, string>> = {
+  409: "Namnet är upptaget. Välj ett annat.",
+  422: "Det smeknamnet går inte att använda. Välj ett annat.",
+};
 
 function ruleMessage(cleaned: Extract<CleanedNickname, { kind: "invalid" }>): string {
   switch (cleaned.reason) {

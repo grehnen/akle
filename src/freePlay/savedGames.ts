@@ -24,6 +24,14 @@ export type SavedGameKind<Save> = {
   readSave: (stored: unknown) => Save | undefined;
 };
 
+/** All the saves of a kind, for changing them together. */
+export type SaveList<Save> = {
+  /** Replaces the list, most recently played first, with `change` of it. */
+  rewrite(storage: KeyValueStorage, change: (saves: Save[]) => Save[]): void;
+  isSameLink(one: Save, other: Save): boolean;
+  isFinished(save: Save): boolean;
+};
+
 /**
  * The kind's saves, most recently played first, skipping any out of shape. On first reading
  * after the upgrade, the old slot's game becomes the only save and the slot is cleared.
@@ -80,16 +88,6 @@ export function updateSave<Save>(
   );
 }
 
-/** Rewrites every save with `change`, each in its place in the list. */
-export function updateEverySave<Save>(
-  storage: KeyValueStorage,
-  kind: SavedGameKind<Save>,
-  change: (save: Save) => Save,
-): void {
-  const saves = readSaves(storage, kind);
-  if (saves.length > 0) writeSaves(storage, kind, saves.map(change));
-}
-
 /**
  * The send state a save keeps when saved again: what the server answered belongs to that very
  * result (`played`), so a new one of the same link starts unsent.
@@ -123,10 +121,23 @@ export function updateSaveSendState<Save extends SendState>(
   isSame: (stored: Save) => boolean,
   change: (state: SendState) => SendState,
 ): void {
-  updateSave(storage, kind, isSame, (save) => {
-    const { sent: _sent, failedSends: _failed, ...rest } = save;
-    return { ...rest, ...change(sendStateOf(save)) } as Save;
-  });
+  updateSave(storage, kind, isSame, (save) => withSendState(save, change(sendStateOf(save))));
+}
+
+/** The save with another send state. */
+export function withSendState<Save extends SendState>(save: Save, state: SendState): Save {
+  const { sent: _sent, failedSends: _failed, ...rest } = save;
+  return { ...rest, ...state } as Save;
+}
+
+/** Replaces the whole list of saves with `change` of it, most recently played first. */
+export function rewriteSaves<Save>(
+  storage: KeyValueStorage,
+  kind: SavedGameKind<Save>,
+  change: (saves: Save[]) => Save[],
+): void {
+  const saves = change(readSaves(storage, kind));
+  if (saves.length > 0) writeSaves(storage, kind, saves);
 }
 
 /**
@@ -137,7 +148,7 @@ export function forgetCountedSends<Save extends SendState>(
   storage: KeyValueStorage,
   kind: SavedGameKind<Save>,
 ): void {
-  updateEverySave(storage, kind, (save) => forgetCounted(save));
+  rewriteSaves(storage, kind, (saves) => saves.map(forgetCounted));
 }
 
 function writeSaves<Save>(storage: KeyValueStorage, kind: SavedGameKind<Save>, saves: Save[]) {

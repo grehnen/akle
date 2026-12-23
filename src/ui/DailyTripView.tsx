@@ -27,6 +27,8 @@ export function DailyTripView({
 }: DailyTripViewProps) {
   const [fallbackStorage] = useState(browserStorage);
   const [fallbackSessionStorage] = useState(browserSessionStorage);
+  // Counts the times another player's game took the place of the one on the board.
+  const [gamesReplaced, setGamesReplaced] = useState(0);
   const [openedAt] = useState(() => now ?? new Date());
   if (daily === undefined) {
     return <p>Laddar dagens resa…</p>;
@@ -36,7 +38,7 @@ export function DailyTripView({
   }
   return (
     <DailyPlayScreen
-      key={daily.trip.number}
+      key={`${daily.trip.number}:${gamesReplaced}`}
       graph={daily.graph}
       trip={daily.trip}
       distances={distances ?? { [daily.trip.number]: daily.trip.n }}
@@ -44,6 +46,7 @@ export function DailyTripView({
       sessionStorage={sessionStorage ?? fallbackSessionStorage}
       now={openedAt}
       globalStats={globalStats}
+      onGameReplaced={() => setGamesReplaced((count) => count + 1)}
     />
   );
 }
