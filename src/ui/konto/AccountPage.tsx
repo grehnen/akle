@@ -17,7 +17,10 @@ import {
   checkSession,
   completeSignIn,
   hasRefusedTrips,
+  isSameQuestion,
   losesResults,
+  type MergeAnswer,
+  type MergeQuestion as Question,
   mergeQuestion,
 } from "../../accounts/signIn";
 import type { AccountName, AccountResponse } from "../../api/accountContract";
@@ -28,14 +31,12 @@ import type { SaveFile } from "../saveFile";
 import { type AwaitedCode, CodeForm } from "./CodeForm";
 import { InviteView } from "./InviteView";
 import { LogIn } from "./LogIn";
-import { type MergeAnswer, MergeQuestion } from "./MergeQuestion";
+import { MergeQuestion } from "./MergeQuestion";
 import { SignedIn } from "./SignedIn";
 import { SignUpForm } from "./SignUpForm";
 import { MovedOnContext, StepHeading } from "./StepHeading";
 import { WithoutAccount } from "./WithoutAccount";
 import "./AccountPage.css";
-
-type HowToSignIn = NonNullable<Parameters<typeof completeSignIn>[2]>;
 
 /** Where the page is. Whether a logged-out device still has an account is read from the device. */
 type Step =
@@ -44,9 +45,9 @@ type Step =
   | { kind: "log-in" }
   | { kind: "code"; code: AwaitedCode }
   | { kind: "sign-up"; loginId: string; suggestedUsername: string | null }
-  | { kind: "merge"; account: AccountName; previousUsername: string | null }
+  | { kind: "merge"; account: AccountName; question: Question; unreachable?: true }
   | { kind: "signing-in" }
-  | { kind: "no-room"; account: AccountName; how: HowToSignIn }
+  | { kind: "no-room"; account: AccountName; answer: MergeAnswer }
   | { kind: "signed-in"; account: AccountResponse };
 
 type AccountPageProps = {
@@ -108,7 +109,7 @@ function OpenAccountPage({
   };
 
   /** Finds the step that the browser's session and the device say. */
-  const check = async (show: (next: Step) => void) => {
+  const check = async (show: (next: Step) => void, news?: string) => {
     const thisCheck = ++checks.current;
     checking.current = true;
     const found = await checkSession(device);
@@ -121,7 +122,7 @@ function OpenAccountPage({
         return;
       case "unfinished":
         forgetPendingLogin(session);
-        await enter(found.account);
+        await enter(found.account, news);
         return;
       case "unavailable":
         show({ kind: "unavailable" });
@@ -139,19 +140,24 @@ function OpenAccountPage({
     return pending ? { ...pending, kind: "sign-up" } : { kind: "log-in" };
   }
 
-  const checkAgain = (news?: string) => check((next) => moveOn(next, news));
+  const checkAgain = (news?: string) => check((next) => moveOn(next, news), news);
 
   /** The browser has the account's session: signs the device in too, asking first if need be. */
-  const enter = async (account: AccountName) => {
+  const enter = async (account: AccountName, news?: string) => {
     const question = mergeQuestion(storage, account);
-    if (question) moveOn({ kind: "merge", account, ...question });
-    else await finishSignIn(account, "merge");
+    if (question) moveOn({ kind: "merge", account, question }, news);
+    else await finishSignIn(account, { how: "merge", question });
   };
 
-  const finishSignIn = async (account: AccountName, how: HowToSignIn) => {
+  const finishSignIn = async (account: AccountName, answer: MergeAnswer) => {
     moveOn({ kind: "signing-in" });
-    if (await completeSignIn(device, account, how)) await checkAgain();
-    else moveOn({ kind: "no-room", account, how });
+    const outcome = await completeSignIn(device, account, answer);
+    const { question } = answer;
+    if (outcome === "signed-in") await checkAgain();
+    else if (outcome === "ask-again") await checkAgain("Inloggningen har ändrats i en annan flik.");
+    else if (outcome === "unreachable" && question) {
+      moveOn({ kind: "merge", account, question, unreachable: true });
+    } else moveOn({ kind: "no-room", account, answer });
   };
 
   const cancel = async (account: AccountName) => {
@@ -192,7 +198,8 @@ function OpenAccountPage({
         ? onDevice?.id !== step.account.id || accountSync.signedOut()
         : step.kind === "log-in"
           ? onDevice !== undefined && !accountSync.signedOut()
-          : step.kind === "merge" && onDevice?.id === step.account.id;
+          : step.kind === "merge" &&
+            !isSameQuestion(mergeQuestion(storage, step.account), step.question);
     if (outOfDate && !checking.current) void checkAgain();
   });
   useEffect(
@@ -327,13 +334,16 @@ function OpenAccountPage({
             <StepHeading>Slå ihop statistiken?</StepHeading>
             <MergeQuestion
               username={step.account.username}
-              previousUsername={step.previousUsername}
+              previousUsername={step.question.previousUsername}
               busy={cancelling}
-              error={cancelError}
-              onAnswer={(answer: MergeAnswer) =>
-                void (answer === "cancel"
+              error={
+                cancelError ??
+                (step.unreachable && "Det gick inte att logga in just nu. Försök igen.")
+              }
+              onAnswer={(choice) =>
+                void (choice === "cancel"
                   ? cancel(step.account)
-                  : finishSignIn(step.account, answer))
+                  : finishSignIn(step.account, { how: choice, question: step.question }))
               }
             />
           </>
@@ -352,7 +362,7 @@ function OpenAccountPage({
               <button
                 type="button"
                 className="account-primary"
-                onClick={() => !cancelling && void finishSignIn(step.account, step.how)}
+                onClick={() => !cancelling && void finishSignIn(step.account, step.answer)}
               >
                 Försök igen
               </button>
