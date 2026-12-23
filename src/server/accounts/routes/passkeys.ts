@@ -1,12 +1,54 @@
-import { MAX_PASSKEY_BODY_BYTES, type PasskeyResponse } from "../../../api/accountContract";
+import {
+  MAX_PASSKEY_BODY_BYTES,
+  type PasskeyLoginResponse,
+  type PasskeyResponse,
+} from "../../../api/accountContract";
 import { emptyAnswer, json, readJsonObject } from "../../http";
 import type { Route } from "../../route";
-import { addPasskey, removePasskey, startAddingPasskey } from "../passkeys";
+import { secondsOverClientLimit } from "../clientLimit";
+import {
+  addPasskey,
+  logInWithPasskey,
+  removePasskey,
+  startAddingPasskey,
+  startPasskeyLogin,
+} from "../passkeys";
 import { isRecentLogin } from "../sessions";
 
 const ADDED = { added: 201, gone: 410, unverified: 422 } as const;
 
+const LOGIN_REFUSED = { "other-account": 409, gone: 410, unverified: 422 } as const;
+
 export const passkeysRoutes: Route[] = [
+  {
+    method: "POST",
+    path: /^\/api\/passkeys\/login\/options$/,
+    access: "open",
+    handle: async ({ request, db, site, receivedAt }) => {
+      const retryAfter = secondsOverClientLimit("passkey-options", request, receivedAt);
+      if (retryAfter !== undefined) return emptyAnswer(429, { "Retry-After": String(retryAfter) });
+      const options = await startPasskeyLogin(db, site, receivedAt);
+      return options ? json(options) : emptyAnswer(503);
+    },
+  },
+  {
+    method: "POST",
+    path: /^\/api\/passkeys\/login$/,
+    access: "open",
+    handle: async ({ request, db, site, receivedAt }) => {
+      const read = await readJsonObject(request, MAX_PASSKEY_BODY_BYTES);
+      if ("refusal" in read) return read.refusal;
+      const { response, confirmAccount } = read.body;
+      if (!isPasskeyResponse(response)) return emptyAnswer(400);
+      if (confirmAccount !== undefined && typeof confirmAccount !== "string") {
+        return emptyAnswer(400);
+      }
+      const login = await logInWithPasskey(db, site, request, response, confirmAccount, receivedAt);
+      if (login.kind !== "signed-in") return emptyAnswer(LOGIN_REFUSED[login.kind]);
+      const answer: PasskeyLoginResponse = { account: login.account };
+      return json(answer, 200, { "Set-Cookie": login.cookie });
+    },
+  },
   {
     method: "POST",
     path: /^\/api\/account\/passkeys\/options$/,
