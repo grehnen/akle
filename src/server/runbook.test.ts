@@ -4,8 +4,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PLAYER_ID_HEADER } from "../api/contract";
 import { cleanNickname } from "../engine/nickname";
+import { usernameKey } from "../engine/usernameKey";
 import { encodeLinkPayload, type LinkedTrip } from "../freePlay/linkPayload";
-import { api, DEC_20, PLAYER_HASH, PLAYER_ID } from "./testApi";
+import { normalizeEmailAddress } from "./accounts/emailAddress";
+import { sha256Hex } from "./crypto";
+import { api, DEC_20, PLAYER_HASH, PLAYER_ID, type SignedInDevice, TEST_SITE } from "./testApi";
 
 const RUNBOOK = readFileSync(join(import.meta.dir, "../../docs/runbook.md"), "utf8");
 
@@ -78,23 +81,208 @@ async function withResultsFrom(...playerIds: string[]) {
   return server;
 }
 
+/** What the runbook's line that sets `$name`, under the heading, sets it to in a shell at the root. */
+async function shellValue(heading: string, name: string, env: Record<string, string>) {
+  const [line] = section(heading).match(new RegExp(`^${name}=\\$.*$`, "m")) ?? [];
+  if (!line) throw new Error(`"${heading}" doesn't work out $${name}`);
+  const shell = Bun.spawn(["bash", "-c", `${line}\nprintf %s "$${name}"`], {
+    cwd: join(import.meta.dir, "../.."),
+    env: { ...process.env, ...env },
+    stderr: "ignore",
+  });
+  return new Response(shell.stdout).text();
+}
+
+const signedInSubmit = (server: ReturnType<typeof api>, device: SignedInDevice) =>
+  server.post("/api/results", JSON.stringify({ items: ONE_OF_EACH }), device.gameHeaders);
+
+/** Every table that holds something about an account, by how many rows `sqlite` has in it. */
+const accountRows = (sqlite: Database) =>
+  Object.fromEntries(
+    [
+      "accounts",
+      "sessions",
+      "passkeys",
+      "claimed_players",
+      "history_entries",
+      "friendships",
+      "friend_requests",
+      "friend_invites",
+    ].map((table) => [
+      table,
+      sqlite.query<{ rows: number }, []>(`SELECT COUNT(*) AS rows FROM ${table}`).get()!.rows,
+    ]),
+  );
+
+/** Ada's account with something in every table, beside Bo, Cy, Di and Ed, whom she knows. */
+async function withFullAccount() {
+  const server = await withResultsFrom(PLAYER_ID);
+  const { sqlite, post, send, signIn } = server;
+  const ada = await signIn("Ada");
+  const others = {
+    bo: await signIn("Bo"),
+    cy: await signIn("Cy"),
+    di: await signIn("Di"),
+    ed: await signIn("Ed"),
+  };
+  await post("/api/account/device", JSON.stringify({ playerId: PLAYER_ID }), {
+    ...ada.gameHeaders,
+    Origin: TEST_SITE,
+  });
+  await post(
+    "/api/account/sync",
+    JSON.stringify({ revision: null, entries: [{ trip: 49, emojiLine: "✅✅✅✅", hints: 0 }] }),
+    { ...ada.gameHeaders, Origin: TEST_SITE },
+  );
+  const ask = (from: SignedInDevice, username: string) =>
+    post("/api/friends/requests", JSON.stringify({ username }), from.accountHeaders);
+  await ask(ada, "Bo");
+  await ask(others.bo, "Ada");
+  await ask(others.cy, "Ada");
+  const { incoming } = await (await server.get("/api/friends", ada.accountHeaders)).json();
+  await send("DELETE", `/api/friends/requests/${incoming[0].id}`, { headers: ada.accountHeaders });
+  await ask(others.di, "Ada");
+  await ask(ada, "Ed");
+  await send("POST", "/api/friends/invite", { headers: ada.accountHeaders });
+  sqlite.run(
+    "INSERT INTO passkeys VALUES ('credential', ?, 'public key', 3, '[\"internal\"]', 1, 2)",
+    [ada.id],
+  );
+  const emailHash = sqlite
+    .query<{ email_hash: string }, [string]>("SELECT email_hash FROM accounts WHERE id = ?")
+    .get(ada.id)!.email_hash;
+  sqlite.run("INSERT INTO login_codes VALUES ('login', ?, 'code', 1, ?, ?, NULL, NULL)", [
+    emailHash,
+    DEC_20,
+    DEC_20 + 600_000,
+  ]);
+  return { ...server, ada, others, emailHash };
+}
+
 describe("the maintainer runbook", () => {
   test("works out a player ID's hash as the API stores it, whatever the ID's case", async () => {
-    const [line] = section("Working out the hash").match(/^hash=.*$/m) ?? [];
-    expect(line).toBeDefined();
+    expect(await shellValue("Working out the hash", "hash", { id: PLAYER_ID.toUpperCase() })).toBe(
+      PLAYER_HASH,
+    );
+  });
 
-    const shell = Bun.spawn(["bash", "-c", `${line}\nprintf %s "$hash"`], {
-      env: { ...process.env, id: PLAYER_ID.toUpperCase() },
+  test.each(["Ada@Example.com ", "o'brien$HOME@example.com", "åsa@räksmörgås.example"])(
+    "works out the hash of the address %p as login does",
+    async (address) => {
+      const normalized = normalizeEmailAddress(address);
+      expect(normalized).toBeDefined();
+      expect(await shellValue("Working out the hash", "email_hash", { address })).toBe(
+        await sha256Hex(normalized!),
+      );
+    },
+  );
+
+  test("tells an ID merged into an account, and finds an account by its address", async () => {
+    const { sqlite, ada, emailHash } = await withFullAccount();
+    const variables = { hash: PLAYER_HASH, email_hash: emailHash };
+    const [mergedSql, accountSql] = sqlIn("Working out the hash", variables);
+
+    expect(runAsBatch(sqlite, mergedSql!)).toEqual([[{ merged: 1 }]]);
+    expect(runAsBatch(sqlite, accountSql!)).toEqual([
+      [{ player_hash: ada.playerHash, username: "Ada", last_seen: "2026-12-20" }],
+    ]);
+    const [otherSql] = sqlIn("Working out the hash", { ...variables, hash: ada.playerHash });
+    expect(runAsBatch(sqlite, otherSql!)).toEqual([[{ merged: 0 }]]);
+  });
+
+  test("exports all an account has, but not that someone declined its request", async () => {
+    const { sqlite, ada, others, get, send } = await withFullAccount();
+    const { incoming } = await (await get("/api/friends", others.ed.accountHeaders)).json();
+    await send("DELETE", `/api/friends/requests/${incoming[0].id}`, {
+      headers: others.ed.accountHeaders,
     });
 
-    expect(await new Response(shell.stdout).text()).toBe(PLAYER_HASH);
+    const lists = runAsBatch(sqlite, sqlIn("Export", { hash: ada.playerHash })[0]!);
+    const [players, daily, trips, itineraries, accounts, history, passkeys, sessions] = lists;
+    const [codes, claimed, friends, received, sent, invites] = lists.slice(8);
+
+    expect(lists).toHaveLength(14);
+    expect([daily, trips, itineraries].map((rows) => rows!.length)).toEqual([2, 1, 1]);
+    expect(players).toMatchObject([{ id_hash: ada.playerHash, nickname: "Ada" }]);
+    expect(accounts).toMatchObject([{ id: ada.id, notice_date: "2026-12-20" }]);
+    expect(history).toMatchObject([{ trip_number: 49, emoji_line: "✅✅✅✅" }]);
+    expect(passkeys).toMatchObject([{ public_key: "public key", counter: 3 }]);
+    expect(sessions).toHaveLength(1);
+    expect(codes).toMatchObject([{ created_at: DEC_20, attempts: 1 }]);
+    expect(claimed).toEqual([{ player_hash: PLAYER_HASH }]);
+    expect(friends).toMatchObject([{ username: "Bo" }]);
+    expect(received).toEqual([
+      { created_at: DEC_20, declined_at: DEC_20, username: "Cy" },
+      { created_at: DEC_20, declined_at: null, username: "Di" },
+    ]);
+    expect(sent).toEqual([{ created_at: DEC_20, username: "Ed" }]);
+    expect(invites).toHaveLength(1);
+  });
+
+  test.each(["Delete", "Removing an abusive player"])(
+    "%s takes an account with all it has, and leaves the others'",
+    async (heading) => {
+      const { sqlite, ada, get } = await withFullAccount();
+
+      for (const sql of sqlIn(heading, { hash: ada.playerHash })) runAsBatch(sqlite, sql);
+
+      expect(accountRows(sqlite)).toEqual({
+        accounts: 4,
+        sessions: 4,
+        passkeys: 0,
+        claimed_players: 0,
+        history_entries: 0,
+        friendships: 0,
+        friend_requests: 0,
+        friend_invites: 0,
+      });
+      expect((await get("/api/account", ada.accountHeaders)).status).toBe(401);
+      for (const table of ["daily_results", "trip_results", "itinerary_results"]) {
+        expect(sqlite.query(`SELECT * FROM ${table}`).all()).toEqual([]);
+      }
+      expect(sqlite.query("SELECT email_hash, used_at > 0 AS used FROM login_codes").all()).toEqual(
+        [{ email_hash: "", used: 1 }],
+      );
+      const counted = heading === "Delete" ? [1, 1] : [0, 0];
+      expect((await dailyPools(get)).map((pool) => pool.players)).toEqual(counted);
+    },
+  );
+
+  test("renames an account, but not to another's username", async () => {
+    const { sqlite, ada, get } = await withFullAccount();
+    const rename = async (username: string) => {
+      const username_key = await shellValue("Renaming an account", "username_key", { username });
+      expect(username_key).toBe(usernameKey(username));
+      const variables = { hash: ada.playerHash, username, username_key };
+      runAsBatch(sqlite, sqlIn("Renaming an account", variables)[0]!);
+    };
+    const username = async () =>
+      (await (await get("/api/account", ada.accountHeaders)).json()).username;
+
+    await expect(rename("BO")).rejects.toThrow("UNIQUE");
+    expect(await username()).toBe("Ada");
+    await rename("Spelare17");
+    expect(await username()).toBe("Spelare17");
+  });
+
+  test("removes an account's results from the counts as if they had never been sent", async () => {
+    const server = await withResultsFrom(OTHER_PLAYER_ID);
+    const before = histogram(server.sqlite);
+    const ada = await server.signIn("Ada");
+    await signedInSubmit(server, ada);
+    expect(histogram(server.sqlite)).not.toEqual(before);
+
+    const [sql] = sqlIn("Removing an abusive player", { hash: ada.playerHash });
+    runAsBatch(server.sqlite, sql!);
+
+    expect(histogram(server.sqlite)).toEqual(before);
   });
 
   test("exports the player's row and every result row, and nobody else's", async () => {
     const { sqlite } = await withResultsFrom(PLAYER_ID, OTHER_PLAYER_ID);
     const [exportSql] = sqlIn("Export", { hash: PLAYER_HASH });
 
-    const [players, daily, trips, itineraries] = runAsBatch(sqlite, exportSql!);
+    const [players, daily, trips, itineraries, ...ofAccount] = runAsBatch(sqlite, exportSql!);
 
     expect(players).toEqual([
       { id_hash: PLAYER_HASH, first_seen: "2026-12-20", last_seen: "2026-12-20", nickname: null },
@@ -109,6 +297,7 @@ describe("the maintainer runbook", () => {
     expect(itineraries!.map((row) => [row.pool_key, row.player_hash])).toEqual([
       [ITINERARY_LINK, PLAYER_HASH],
     ]);
+    expect(ofAccount.flat()).toEqual([]);
   });
 
   test("deletes the player as leaving does, keeping their daily results in the counts", async () => {
@@ -139,6 +328,7 @@ describe("the maintainer runbook", () => {
         nickname: "SnabbÄlg7",
         first_seen: "2026-12-20",
         last_seen: "2026-12-20",
+        has_account: 0,
         daily_results: 2,
         trip_results: 1,
         itinerary_results: 1,
@@ -147,7 +337,9 @@ describe("the maintainer runbook", () => {
   });
 
   test("can quote a Smeknamn in SQL, as no saved name contains '", () => {
-    expect(section("Finding a player by Smeknamn")).toContain("A Smeknamn can't contain `'`");
+    expect(section("Finding a player by Smeknamn")).toContain(
+      "Neither kind of name can contain `'`",
+    );
     for (const typed of ["O'Brien", "'; DROP TABLE players; --", "Snabb'", "''"]) {
       expect(cleanNickname(typed).kind).toBe("invalid");
     }
