@@ -6,6 +6,7 @@ import type { PinnedVersion } from "./currentVersion";
 import type { DistanceRange } from "./draw";
 import type { LinkedTrip } from "./linkPayload";
 import {
+  changeEverySendState,
   forgetCountedSends,
   keptSendState,
   markPlayed,
@@ -236,3 +237,9 @@ function readTripSave(stored: unknown): StoredTripSave | undefined {
 /** {@link forgetCountedSends} for every trip save. */
 export const forgetCountedTripSends = (storage: KeyValueStorage) =>
   forgetCountedSends(storage, TRIP_SAVES);
+
+/** Replaces every trip save's send state with `change` of it, told which save it is. */
+export const changeEveryTripSendState = (
+  storage: KeyValueStorage,
+  change: (state: SendState, save: StoredTripSave) => SendState,
+) => changeEverySendState(storage, TRIP_SAVES, change);

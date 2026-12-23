@@ -21,8 +21,8 @@ export type GlobalStatsSession = {
 /**
  * Joining and sending for a view whose result on screen is `ownKey`. `sendOwnOnJoin` replaces
  * how joining sends that result, as when it must go out only once. The view renders again, and
- * `onAnswer` runs, whenever a send is answered or fails, here or in a sweep, or another tab
- * changes storage, so stored results are read afresh for their sent markers.
+ * `onAnswer` runs, whenever a send is answered or fails, here or in a sweep, an account's history
+ * is synced, or another tab changes storage, so stored results are read afresh.
  */
 export function useGlobalStatsSession({
   storage,
@@ -53,6 +53,8 @@ export function useGlobalStatsSession({
     onAnswer?.();
   });
   useEffect(() => sender?.subscribe(() => answered()), [sender]);
+  const accountSync = globalStats?.accountSync;
+  useEffect(() => accountSync?.subscribe(() => answered()), [accountSync]);
 
   const sendAtOnce = (key = ownKey) => {
     const unsent = sender?.unsent().filter((result) => result.key === key) ?? [];
