@@ -54,7 +54,7 @@ export type ResultSender = {
   /**
    * Sends every unsent result once, before the player leaves who they are sent as: waits its turn
    * after a sweep, and for nothing else but an unexpired `Retry-After`. A failure isn't counted as an
-   * attempt, so trying again and again gives no result up.
+   * attempt, so trying again and again gives no result up and holds back no later sweep.
    */
   sendBeforeLeaving(): Promise<void>;
   /** The unsent results on the device, in send order. */
@@ -170,7 +170,8 @@ export function createResultSender({
       for (const result of results) result.record(storage, () => answered("rejected"));
     } else {
       if (countFailures) for (const result of results) result.record(storage, failedOnce);
-      lengthenWait(reply);
+      const hasRetryAfter = reply.kind === "retry-later" && reply.retryAfterSeconds !== undefined;
+      if (countFailures || hasRetryAfter) lengthenWait(reply);
     }
   }
 
