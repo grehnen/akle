@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { act } from "react";
-import { completeSignIn } from "./accounts/signIn";
+import { cancelSignIn, completeSignIn, mergeQuestion } from "./accounts/signIn";
 import { globalStatsOver } from "./globalStats/globalStats";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
 import { api, DEC_20, PLAYER_ID, type SignedInDevice } from "./server/testApi";
@@ -458,6 +458,54 @@ describe("signing in to another account than the device last had", () => {
     expect(Object.keys(read(storage, "akle:history"))).toEqual(["55"]);
   });
 
+  test("answered after another tab cancelled the login, it says so and changes nothing", async () => {
+    const { tab, storage, recorder } = await asBo();
+    const otherTab = { storage, ...globalStatsOver(storage, recorder.fetch) };
+    const { id } = await (await recorder.fetch("/api/account")).json();
+    await cancelSignIn(otherTab, { id, username: "Bo" });
+    const before = read(storage, "akle:history");
+
+    await click(buttonNamed(tab, "Slå ihop"));
+
+    expect(heading(tab)).toBe("Logga in eller skapa konto");
+    expect(notice(tab)).toBe("Inloggningen har ändrats i en annan flik.");
+    expect(read(storage, "akle:history")).toEqual(before);
+    expect(storage.getItem("akle:account")).toBeNull();
+  });
+
+  test("answered after the device got another account's statistics, it asks anew", async () => {
+    const { tab, storage } = await asBo();
+    keep(storage, "akle:last-account", { id: "cia", username: "Cia" });
+
+    await click(buttonNamed(tab, "Slå ihop"));
+
+    expect(heading(tab)).toBe("Slå ihop statistiken?");
+    expect(notice(tab)).toBe("Inloggningen har ändrats i en annan flik.");
+    expect(tab.textContent).toContain("Den här enheten har statistik från Cia.");
+    expect(storage.getItem("akle:account")).toBeNull();
+  });
+
+  test("an open question follows what another tab does to the device", async () => {
+    const { tab, storage } = await asBo();
+    keep(storage, "akle:account", { id: "cia", username: "Cia", historyRevision: null });
+    await tellOtherTabs("akle:account");
+
+    expect(tab.textContent).toContain("Den här enheten har statistik från Cia.");
+  });
+
+  test("answered without the server it stays, and can be answered again", async () => {
+    const { tab, recorder } = await asBo();
+    recorder.intercept = () => {
+      throw new TypeError("Failed to fetch");
+    };
+    await click(buttonNamed(tab, "Slå ihop"));
+    expect(alert(tab)).toBe("Det gick inte att logga in just nu. Försök igen.");
+
+    recorder.intercept = undefined;
+    await click(buttonNamed(tab, "Slå ihop"));
+    expect(tab.textContent).toContain("Du syns som Bo på topplistorna.");
+  });
+
   test("cut short by a reload, the question comes back", async () => {
     const { recorder, storage } = await asBo();
     closeTabs();
@@ -699,7 +747,7 @@ describe("once the session is over", () => {
     keep(storage, "akle:history", { 55: PERFEKT });
     const recorder = recordingFetch(server, { cookie: bo.cookie });
     const device = { storage, ...globalStatsOver(storage, recorder.fetch) };
-    await completeSignIn(device, bo, "keep-apart");
+    await completeSignIn(device, bo, { how: "keep-apart", question: undefined });
     keep(storage, "akle:history", { 54: PLUS_ONE });
     const tab = await openAccountPage(recorder, storage, { globalStatsOpen: false });
     server.sqlite.run("DELETE FROM sessions");
@@ -742,7 +790,10 @@ test("signed out with statistics still set aside, Fortsätt utan konto brings th
     const account = await accountOf(server, name);
     recorder.cookie = account.cookie;
     const device = { storage, ...globalStatsOver(storage, recorder.fetch) };
-    await completeSignIn(device, account, "keep-apart");
+    await completeSignIn(device, account, {
+      how: "keep-apart",
+      question: mergeQuestion(storage, account),
+    });
   }
   const tab = await openAccountPage(recorder, storage);
   await click(buttonNamed(tab, "Logga ut"));

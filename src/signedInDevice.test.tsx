@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { completeSignIn, signOut } from "./accounts/signIn";
+import { completeSignIn, mergeQuestion, signOut } from "./accounts/signIn";
 import { globalStatsOver } from "./globalStats/globalStats";
 import { memoryStorage } from "./progress/storage";
 import { api, PLAYER_ID, type SignedInDevice } from "./server/testApi";
@@ -254,7 +254,8 @@ describe("a board left open in one tab while another changes who the device is",
     expect(guessed(tab)).toContain("X1");
     const otherTab = { storage, ...globalStatsOver(storage, recorder.fetch) };
 
-    await completeSignIn(otherTab, bo, "keep-apart");
+    const question = mergeQuestion(storage, bo);
+    await completeSignIn(otherTab, bo, { how: "keep-apart", question });
     await tellOtherTabs("akle:account");
     expect(guessed(tab)).not.toContain("X1");
     await play(tab, PERFECT);

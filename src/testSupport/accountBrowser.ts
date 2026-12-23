@@ -2,7 +2,7 @@ import { expect } from "bun:test";
 import type { AccountName } from "../api/accountContract";
 import { askForLoginCode, signUp, verifyLoginCode } from "../accounts/accountClient";
 import { createAccountSync } from "../accounts/accountSync";
-import { completeSignIn } from "../accounts/signIn";
+import { completeSignIn, mergeQuestion } from "../accounts/signIn";
 import { newGame } from "../engine/game";
 import { finishedItinerarySaves, saveItinerary } from "../freePlay/itinerarySaves";
 import type { LinkedTrip } from "../freePlay/linkPayload";
@@ -97,10 +97,11 @@ export async function signIn(
   server: Server,
   device: Browser,
   name: string,
-  how?: Parameters<typeof completeSignIn>[2],
+  how: "merge" | "keep-apart" = "merge",
 ): Promise<AccountName> {
   const account = await logIn(server, device, name);
-  expect(await completeSignIn(device, account, how)).toBe(true);
+  const question = mergeQuestion(device.storage, account);
+  expect(await completeSignIn(device, account, { how, question })).toBe("signed-in");
   await settle();
   return account;
 }

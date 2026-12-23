@@ -1,6 +1,7 @@
 import { type ReactNode, useId } from "react";
+import type { MergeAnswer } from "../../accounts/signIn";
 
-export type MergeAnswer = "merge" | "keep-apart" | "cancel";
+export type MergeChoice = MergeAnswer["how"] | "cancel";
 
 /**
  * Asked when the device's statistics are from another account than the one signing in. Merging
@@ -19,11 +20,11 @@ export function MergeQuestion({
   previousUsername: string | null;
   busy: boolean;
   error: string | undefined;
-  onAnswer: (answer: MergeAnswer) => void;
+  onAnswer: (choice: MergeChoice) => void;
 }) {
   const next = <strong>{username}</strong>;
   const previous = previousUsername !== null && <strong>{previousUsername}</strong>;
-  const answer = (choice: MergeAnswer) => () => !busy && onAnswer(choice);
+  const answer = (choice: MergeChoice) => () => !busy && onAnswer(choice);
   return (
     <div className="account-form">
       <p>
