@@ -5,11 +5,13 @@ import type { FieldError } from "./messages";
 
 /** The username as typed so far, with _Slumpa_ to suggest another. */
 export function UsernameField({
+  label = "Användarnamn",
   value,
   error,
   busy,
   onChange,
 }: {
+  label?: string;
   value: string;
   error: FieldError | undefined;
   busy: boolean;
@@ -17,7 +19,7 @@ export function UsernameField({
 }) {
   return (
     <Field
-      label="Användarnamn"
+      label={label}
       hint="Ditt användarnamn syns på topplistorna."
       name="username"
       autoComplete="off"
