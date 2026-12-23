@@ -6,6 +6,7 @@ import type { Clock } from "../../engine/clock";
 import { Modal } from "../Modal";
 import type { SaveFile } from "../saveFile";
 import { ConfirmLogin } from "./ConfirmLogin";
+import { useReturnFocus } from "./focus";
 
 const EXPORT_FILE_NAME = "akle-konto.json";
 
@@ -13,6 +14,7 @@ const EXPORT_FILE_NAME = "akle-konto.json";
 export function AccountDataSection({
   device,
   account,
+  hasPasskey,
   clock,
   saveFile,
   setAside,
@@ -21,6 +23,7 @@ export function AccountDataSection({
 }: {
   device: AccountDevice;
   account: AccountName;
+  hasPasskey: boolean;
   clock: Clock;
   saveFile: SaveFile;
   setAside: boolean;
@@ -71,6 +74,7 @@ export function AccountDataSection({
         <DeleteDialog
           device={device}
           account={account}
+          hasPasskey={hasPasskey}
           clock={clock}
           setAside={setAside}
           onDeleted={onDeleted}
@@ -85,6 +89,7 @@ export function AccountDataSection({
 function DeleteDialog({
   device,
   account,
+  hasPasskey,
   clock,
   setAside,
   onDeleted,
@@ -93,6 +98,7 @@ function DeleteDialog({
 }: {
   device: AccountDevice;
   account: AccountName;
+  hasPasskey: boolean;
   clock: Clock;
   setAside: boolean;
   onDeleted: () => void;
@@ -102,6 +108,7 @@ function DeleteDialog({
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [failed, setFailed] = useState(false);
+  useReturnFocus();
 
   // Closed while the code is being checked, the dialog must not go on to delete anything.
   const isOpen = useRef(false);
@@ -157,6 +164,7 @@ function DeleteDialog({
             fetch={device.fetch}
             clock={clock}
             account={account}
+            hasPasskey={hasPasskey}
             submitLabel="Radera kontot"
             onConfirmed={() => void erase()}
           />

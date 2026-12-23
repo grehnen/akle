@@ -1,0 +1,318 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { act } from "react";
+import { memoryStorage } from "./progress/storage";
+import { api, TEST_SITE } from "./server/testApi";
+import { buttonNamed, recordingFetch, setUpAppPage } from "./testSupport/appPage";
+import { installBrowserPasskeys } from "./testSupport/browserPasskeys";
+
+const { dom, openTab, closeTabs, click, settle } = await setUpAppPage();
+
+const MINUTE = 60_000;
+
+let browser: ReturnType<typeof installBrowserPasskeys>;
+beforeEach(() => {
+  browser = installBrowserPasskeys(TEST_SITE);
+});
+afterEach(() => browser.restore());
+
+const section = (tab: HTMLElement) =>
+  tab.querySelector<HTMLElement>('[aria-labelledby="account-passkeys"]');
+const dialog = (tab: HTMLElement) => tab.querySelector<HTMLElement>("dialog")!;
+const alert = (within: HTMLElement) => within.querySelector('[role="alert"]')?.textContent;
+const news = (tab: HTMLElement) => section(tab)?.querySelector('[role="status"]')?.textContent;
+const heading = (tab: HTMLElement) => tab.querySelector(".account-page h2")?.textContent;
+const hasButton = (within: HTMLElement, name: string) =>
+  [...within.querySelectorAll("button")].some((button) => button.textContent === name);
+
+async function submit(within: HTMLElement, value: string) {
+  const setValue = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value");
+  const input = within.querySelector<HTMLInputElement>(".account-field input")!;
+  await act(async () => {
+    setValue?.set?.call(input, value);
+    input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+  });
+  await click(input.form!.querySelector<HTMLElement>('button[type="submit"]')!);
+}
+
+/** Presses a button that has the focus, as a player does. */
+async function press(button: HTMLElement) {
+  button.focus();
+  await click(button);
+  // The passkey library loads, and real keys are made and checked.
+  await settle();
+  await settle();
+}
+
+const asAda = () => signedInAs("Ada");
+
+async function signedInAs(username: string, server = api()) {
+  const account = await server.signIn(username);
+  const storage = memoryStorage();
+  storage.setItem(
+    "akle:account",
+    JSON.stringify({ id: account.id, username, historyRevision: null }),
+  );
+  const recorder = recordingFetch(server, { cookie: account.cookie });
+  const open = () => openTab(storage, recorder.fetch, { path: "/konto", accountsOpen: true });
+  return { server, recorder, open, tab: await open() };
+}
+
+/** A signed-out browser on /konto. */
+async function signedOut(server: ReturnType<typeof api>) {
+  const recorder = recordingFetch(server);
+  const tab = await openTab(memoryStorage(), recorder.fetch, {
+    path: "/konto",
+    accountsOpen: true,
+  });
+  return { recorder, tab };
+}
+
+describe("passkeys on the account", () => {
+  test("one can be added soon after logging in, and is listed", async () => {
+    const { tab } = await asAda();
+    expect(section(tab)?.querySelectorAll("li")).toHaveLength(0);
+
+    await press(buttonNamed(tab, "Lägg till passkey"));
+
+    expect(news(tab)).toBe("Passkeyn är tillagd.");
+    expect(section(tab)?.querySelectorAll("li")).toHaveLength(1);
+    expect(section(tab)?.querySelector("li")?.textContent).toContain(
+      "Tillagd 20 december 2026 kl. 12:00",
+    );
+    expect(document.activeElement?.textContent).toBe("Lägg till passkey");
+  });
+
+  test("closing the browser's dialog is no error, and the next try starts afresh", async () => {
+    const { tab, recorder } = await asAda();
+    browser.failure = "NotAllowedError";
+    await press(buttonNamed(tab, "Lägg till passkey"));
+    expect(alert(tab)).toBeUndefined();
+    expect(recorder.calls()).not.toContain("POST /api/account/passkeys");
+
+    browser.failure = undefined;
+    await press(buttonNamed(tab, "Lägg till passkey"));
+
+    expect(news(tab)).toBe("Passkeyn är tillagd.");
+    expect(
+      recorder.calls().filter((call) => call === "POST /api/account/passkeys/options"),
+    ).toHaveLength(2);
+  });
+
+  test("a device that already has one says so", async () => {
+    const { tab } = await asAda();
+    browser.failure = "InvalidStateError";
+
+    await press(buttonNamed(tab, "Lägg till passkey"));
+
+    expect(alert(tab)).toBe("Den här enheten har redan en passkey för kontot.");
+  });
+
+  test.each([
+    ["/api/account/passkeys/options", 409, "Kontot har redan 10 passkeys. Ta bort en först."],
+    ["/api/account/passkeys", 410, "Det tog för lång tid. Försök igen."],
+    [
+      "/api/account/passkeys",
+      422,
+      "Passkeyn kunde inte läggas till. Den kan redan finnas på ett konto.",
+    ],
+    [
+      "/api/account/passkeys",
+      500,
+      "Det går inte att lägga till en passkey just nu. Försök igen senare.",
+    ],
+  ])("%s answered with %p", async (path, status, message) => {
+    const { tab, recorder } = await asAda();
+    recorder.intercept = (request) =>
+      request.path === path ? new Response(null, { status }) : undefined;
+
+    await press(buttonNamed(tab, "Lägg till passkey"));
+
+    expect(alert(tab)).toBe(message);
+  });
+
+  test("later, adding one first needs a new login, by code or by passkey", async () => {
+    const { tab, server } = await asAda();
+    await press(buttonNamed(tab, "Lägg till passkey"));
+    server.passTime(11 * MINUTE);
+
+    await press(buttonNamed(tab, "Lägg till passkey"));
+    expect(dialog(tab).textContent).toContain("Bekräfta att det är du");
+    await press(buttonNamed(dialog(tab), "Använd passkey"));
+    // The browser wants a press of its own for the next dialog.
+    await press(buttonNamed(dialog(tab), "Lägg till passkey"));
+    expect(dialog(tab)).toBeNull();
+    expect(section(tab)?.querySelectorAll("li")).toHaveLength(2);
+    expect(document.activeElement?.textContent).toBe("Lägg till passkey");
+
+    server.passTime(11 * MINUTE);
+    await press(buttonNamed(tab, "Lägg till passkey"));
+    await submit(dialog(tab), "ada@example.com");
+    await submit(dialog(tab), server.mailbox.sent.at(-1)!.code);
+    await press(buttonNamed(dialog(tab), "Lägg till passkey"));
+    expect(section(tab)?.querySelectorAll("li")).toHaveLength(3);
+  });
+
+  test("without one on the account, only the code confirms who is there", async () => {
+    const { tab, server } = await asAda();
+    server.passTime(11 * MINUTE);
+
+    await press(buttonNamed(tab, "Lägg till passkey"));
+
+    expect(hasButton(dialog(tab), "Använd passkey")).toBe(false);
+    await click(dialog(tab).querySelector<HTMLElement>('[aria-label="Stäng"]')!);
+    expect(document.activeElement?.textContent).toBe("Lägg till passkey");
+  });
+
+  test("removing one takes a confirmation, which warns when it is the last", async () => {
+    const { tab, server } = await asAda();
+    await press(buttonNamed(tab, "Lägg till passkey"));
+    await press(buttonNamed(tab, "Lägg till passkey"));
+
+    await press(buttonNamed(section(tab)!, "Ta bort"));
+    expect(dialog(tab).textContent).not.toContain("enda passkey");
+    await press(buttonNamed(dialog(tab), "Avbryt"));
+    expect(document.activeElement?.textContent).toBe("Ta bort");
+    expect(section(tab)?.querySelectorAll("li")).toHaveLength(2);
+
+    await press(buttonNamed(section(tab)!, "Ta bort"));
+    await press(buttonNamed(dialog(tab), "Ta bort passkey"));
+    expect(section(tab)?.querySelectorAll("li")).toHaveLength(1);
+    expect(news(tab)).toBe("Passkeyn är borttagen.");
+    expect(document.activeElement?.textContent).toBe("Passkeys");
+
+    await press(buttonNamed(section(tab)!, "Ta bort"));
+    expect(dialog(tab).textContent).toContain("Det är kontots enda passkey.");
+    await press(buttonNamed(dialog(tab), "Ta bort passkey"));
+    expect(section(tab)?.querySelectorAll("li")).toHaveLength(0);
+    expect(server.sqlite.query("SELECT COUNT(*) AS n FROM passkeys").get()).toEqual({ n: 0 });
+  });
+
+  test("a removal that didn't reach the server says so and keeps it", async () => {
+    const { tab, recorder } = await asAda();
+    await press(buttonNamed(tab, "Lägg till passkey"));
+    recorder.intercept = ({ method }) =>
+      method === "DELETE" ? new Response(null, { status: 500 }) : undefined;
+
+    await press(buttonNamed(section(tab)!, "Ta bort"));
+    await press(buttonNamed(dialog(tab), "Ta bort passkey"));
+
+    expect(alert(dialog(tab))).toBe("Det gick inte att ta bort passkeyn just nu. Försök igen.");
+    expect(section(tab)?.querySelectorAll("li")).toHaveLength(1);
+  });
+
+  test("a session that ended shows as signed out", async () => {
+    const { tab, server } = await asAda();
+    server.sqlite.run("DELETE FROM sessions");
+
+    await press(buttonNamed(tab, "Lägg till passkey"));
+
+    expect(heading(tab)).toBe("Du är utloggad");
+  });
+});
+
+describe("a browser without passkeys", () => {
+  test("shows nothing about them, but lets an account's own be removed", async () => {
+    const { tab, open } = await asAda();
+    await press(buttonNamed(tab, "Lägg till passkey"));
+    closeTabs();
+    Reflect.deleteProperty(globalThis, "PublicKeyCredential");
+
+    const again = await open();
+    expect(hasButton(again, "Lägg till passkey")).toBe(false);
+    await press(buttonNamed(section(again)!, "Ta bort"));
+    await press(buttonNamed(dialog(again), "Ta bort passkey"));
+    closeTabs();
+
+    expect(section(await open())).toBeNull();
+    closeTabs();
+    const { tab: login } = await signedOut(api());
+    expect(hasButton(login, "Logga in med passkey")).toBe(false);
+  });
+});
+
+describe("logging in with a passkey", () => {
+  async function adaWithPasskey() {
+    const { tab, server } = await asAda();
+    await press(buttonNamed(tab, "Lägg till passkey"));
+    closeTabs();
+    return server;
+  }
+
+  test("signs the device in", async () => {
+    const { tab } = await signedOut(await adaWithPasskey());
+
+    await press(buttonNamed(tab, "Logga in med passkey"));
+
+    expect(heading(tab)).toBe("Konto");
+    expect(tab.textContent).toContain("Du syns som Ada på topplistorna.");
+    expect(section(tab)?.textContent).toContain("Senast använd 20 december 2026 kl. 12:00");
+  });
+
+  test("closing the browser's dialog is no error", async () => {
+    const { tab, recorder } = await signedOut(await adaWithPasskey());
+    browser.failure = "NotAllowedError";
+
+    await press(buttonNamed(tab, "Logga in med passkey"));
+
+    expect(alert(tab)).toBeUndefined();
+    expect(recorder.calls()).not.toContain("POST /api/passkeys/login");
+    expect(document.activeElement?.textContent).toBe("Logga in med passkey");
+  });
+
+  test("one the account no longer has says so, and a new try gets new options", async () => {
+    const server = await adaWithPasskey();
+    server.sqlite.run("DELETE FROM passkeys");
+    const { tab, recorder } = await signedOut(server);
+
+    await press(buttonNamed(tab, "Logga in med passkey"));
+    await press(buttonNamed(tab, "Logga in med passkey"));
+
+    expect(alert(tab)).toBe(
+      "Det går inte att logga in med den passkeyn. Den kan vara borttagen från kontot. Använd en kod i stället.",
+    );
+    expect(
+      recorder.calls().filter((call) => call === "POST /api/passkeys/login/options"),
+    ).toHaveLength(2);
+  });
+
+  test("left for the emailed code meanwhile, it doesn't sign anyone in", async () => {
+    const { tab, recorder } = await signedOut(await adaWithPasskey());
+    let giveOptions = () => {};
+    recorder.intercept = ({ path }) =>
+      path === "/api/passkeys/login/options"
+        ? new Promise((resolve) => (giveOptions = () => resolve(undefined)))
+        : undefined;
+    await press(buttonNamed(tab, "Logga in med passkey"));
+    await submit(tab, "bo@example.com");
+
+    giveOptions();
+    await settle();
+
+    expect(browser.dialogs).toBe(1);
+    expect(heading(tab)).toBe("Skriv in koden");
+  });
+});
+
+test("deleting the account can be confirmed with its passkey, not with another account's", async () => {
+  const { tab: bos, server } = await signedInAs("Bo");
+  await press(buttonNamed(bos, "Lägg till passkey"));
+  closeTabs();
+  const { tab } = await signedInAs("Ada", server);
+  await press(buttonNamed(tab, "Lägg till passkey"));
+  server.passTime(11 * MINUTE);
+  await press(buttonNamed(tab, "Radera kontot"));
+  await press(buttonNamed(dialog(tab), "Radera kontot"));
+  const [bosPasskey, adasPasskey] = browser.passkeys;
+
+  browser.passkeys = [bosPasskey!];
+  await press(buttonNamed(dialog(tab), "Använd passkey"));
+  expect(alert(dialog(tab))).toBe(
+    "Den passkeyn hör till ett annat konto. Välj en annan, eller använd en kod.",
+  );
+  browser.passkeys = [adasPasskey!];
+  await press(buttonNamed(dialog(tab), "Använd passkey"));
+  expect(heading(tab)).toBe("Logga in eller skapa konto");
+  expect(server.sqlite.query("SELECT username_key FROM accounts").all()).toEqual([
+    { username_key: "bo" },
+  ]);
+});

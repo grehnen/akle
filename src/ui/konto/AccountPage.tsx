@@ -198,6 +198,10 @@ function OpenAccountPage({ device, session, clock, saveFile }: Omit<AccountPageP
             fetch={fetch}
             endedAccount={endedAccount}
             onSent={({ loginId, email }) => moveOn(awaitCode({ loginId, email, since: clock() }))}
+            onLoggedIn={(account) => {
+              forgetPendingLogin(session);
+              void enter(account);
+            }}
           >
             {(endedAccount !== undefined || setAside) && (
               <WithoutAccount

@@ -6,6 +6,7 @@ import type { Clock } from "../../engine/clock";
 import type { SaveFile } from "../saveFile";
 import { AccountDataSection } from "./AccountDataSection";
 import { DevicesSection } from "./DevicesSection";
+import { PasskeySection } from "./PasskeySection";
 import { StepHeading } from "./StepHeading";
 import { UsernameSection } from "./UsernameSection";
 
@@ -23,7 +24,7 @@ export function SignedIn({
   account: AccountResponse;
   clock: Clock;
   saveFile: SaveFile;
-  /** Something about the account has changed, as the notice says. */
+  /** Something about the account has changed, as the notice says; empty when a section says it. */
   onChanged: (account: AccountResponse, notice: string) => void;
   /** The device is no longer signed in, as the notice says. */
   onLeft: (notice: string) => void;
@@ -48,6 +49,14 @@ export function SignedIn({
         }
         onSessionOver={onSessionOver}
       />
+      <PasskeySection
+        device={device}
+        account={{ id: account.id, username }}
+        passkeys={account.passkeys}
+        clock={clock}
+        onChanged={(passkeys) => onChanged({ ...account, passkeys }, "")}
+        onSessionOver={onSessionOver}
+      />
       <DevicesSection
         device={device}
         accountId={account.id}
@@ -62,6 +71,7 @@ export function SignedIn({
       <AccountDataSection
         device={device}
         account={{ id: account.id, username }}
+        hasPasskey={account.passkeys.length > 0}
         clock={clock}
         saveFile={saveFile}
         setAside={setAside}

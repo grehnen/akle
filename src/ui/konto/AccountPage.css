@@ -154,3 +154,37 @@
   flex-wrap: wrap;
   padding: 0.75rem 0 0;
 }
+
+.account-list {
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* What it is on the left, what can be done with it on the right, or below where that is too tight. */
+.account-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+}
+
+.account-list li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.account-list li > p {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.account-list .account-note {
+  display: block;
+}
+
+.account-passkey-login {
+  align-self: flex-start;
+}

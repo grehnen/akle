@@ -4,6 +4,8 @@ import {
   NICKNAME_MAX_GRAPHEMES,
   NICKNAME_MIN_GRAPHEMES,
 } from "../../engine/nickname";
+import type { PasskeyAttempt } from "../../accounts/passkeys";
+import { MAX_PASSKEYS } from "../../api/accountContract";
 import type { ApiReply } from "../../globalStats/apiClient";
 
 /** What went wrong with a field's form, and whether it is what the field holds. */
@@ -61,6 +63,43 @@ export function codeCheckError(reply: Failure): FieldError {
     return failed(`Du har försökt många gånger. Vänta ${wait} och försök igen.`);
   }
   return failed("Det går inte att logga in just nu. Försök igen senare.");
+}
+
+type PasskeyFailure = Exclude<PasskeyAttempt<unknown>, { kind: "ok" }>;
+
+const TOO_SLOW = "Det tog för lång tid. Försök igen.";
+
+/** Why a passkey didn't log anyone in; nothing when the player closed the browser's dialog. */
+export function passkeyLoginError(attempt: PasskeyFailure): string | undefined {
+  if (attempt.kind === "cancelled") return undefined;
+  if (attempt.kind === "refused" && attempt.status === 409) {
+    return "Den passkeyn hör till ett annat konto. Välj en annan, eller använd en kod.";
+  }
+  if (attempt.kind === "refused" && attempt.status === 410) return TOO_SLOW;
+  if (attempt.kind === "refused" && attempt.status === 422) {
+    return "Det går inte att logga in med den passkeyn. Den kan vara borttagen från kontot. Använd en kod i stället.";
+  }
+  if (attempt.kind === "network-error") return UNREACHABLE;
+  if (attempt.kind === "retry-later" && attempt.status === 429) {
+    const wait = waitingTime(attempt.retryAfterSeconds);
+    return `Du har försökt många gånger. Vänta ${wait} och försök igen.`;
+  }
+  return "Det går inte att logga in med passkey just nu. Använd en kod i stället.";
+}
+
+/** Why a passkey wasn't added; nothing when the player closed the browser's dialog. */
+export function passkeyAddError(attempt: PasskeyFailure): string | undefined {
+  if (attempt.kind === "cancelled") return undefined;
+  if (attempt.kind === "already-here") return "Den här enheten har redan en passkey för kontot.";
+  if (attempt.kind === "refused" && attempt.status === 409) {
+    return `Kontot har redan ${MAX_PASSKEYS} passkeys. Ta bort en först.`;
+  }
+  if (attempt.kind === "refused" && attempt.status === 410) return TOO_SLOW;
+  if (attempt.kind === "refused" && attempt.status === 422) {
+    return "Passkeyn kunde inte läggas till. Den kan redan finnas på ett konto.";
+  }
+  if (attempt.kind === "network-error") return UNREACHABLE;
+  return "Det går inte att lägga till en passkey just nu. Försök igen senare.";
 }
 
 /** Why a username wasn't saved, at sign-up or when changing it. */
