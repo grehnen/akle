@@ -1,13 +1,20 @@
-import { MAX_PASSKEYS, type PasskeyOptions, type PasskeyResponse } from "../../api/accountContract";
+import {
+  type AccountName,
+  MAX_PASSKEYS,
+  type PasskeyOptions,
+  type PasskeyResponse,
+} from "../../api/accountContract";
 import { sha256Hex } from "../crypto";
-import type { D1Database } from "../d1";
+import type { D1Database, D1PreparedStatement } from "../d1";
 import type { Site } from "./deployment";
-import type { Session } from "./sessions";
+import { type Session, startSession } from "./sessions";
 
 /** Loaded only when a passkey is made or used: see the module. */
 const loadLibrary = () => import("./webauthnLibrary");
 
 const CHALLENGE_LIFETIME = 5 * 60 * 1000;
+/** How many login challenges can be open at once, from everyone together. */
+const MOST_OPEN_LOGINS = 10_000;
 
 /**
  * Options for adding a passkey to the session's account, or undefined when it has `MAX_PASSKEYS`.
@@ -60,13 +67,7 @@ export async function addPasskey(
 ): Promise<"added" | "gone" | "unverified"> {
   const challenge = challengeIn(response);
   if (challenge === undefined) return "unverified";
-  const used = await db
-    .prepare(
-      `DELETE FROM passkey_challenges
-       WHERE challenge_hash = ?1 AND account_id = ?2 AND expires_at > ?3 RETURNING challenge_hash`,
-    )
-    .bind(await sha256Hex(challenge), accountId, now)
-    .first();
+  const used = await useChallenge(db, await sha256Hex(challenge), accountId, now).first();
   if (!used) return "gone";
   const { verifyRegistration } = await loadLibrary();
   const passkey = await verifyRegistration(site, challenge, response);
@@ -103,6 +104,104 @@ export async function removePasskey(
     .bind(id, accountId)
     .run();
 }
+
+/**
+ * Options for logging in, the same whoever asks, or undefined when too many logins are under way.
+ */
+export async function startPasskeyLogin(
+  db: D1Database,
+  site: Site,
+  now: number,
+): Promise<PasskeyOptions | undefined> {
+  const { loginCeremony } = await loadLibrary();
+  const { challenge, options } = await loginCeremony(site, CHALLENGE_LIFETIME);
+  const [, opened] = await db.batch([
+    db.prepare("DELETE FROM passkey_challenges WHERE expires_at <= ?1").bind(now),
+    db
+      .prepare(
+        `INSERT INTO passkey_challenges (challenge_hash, account_id, expires_at)
+         SELECT ?1, NULL, ?2
+         WHERE (SELECT COUNT(*) FROM passkey_challenges WHERE account_id IS NULL) < ?3
+         RETURNING challenge_hash`,
+      )
+      .bind(await sha256Hex(challenge), now + CHALLENGE_LIFETIME, MOST_OPEN_LOGINS),
+  ]);
+  return opened!.results.length > 0 ? options : undefined;
+}
+
+export type PasskeyLogin =
+  | { kind: "signed-in"; account: AccountName; cookie: string }
+  /** The challenge has run out, was used, or was for adding a passkey. */
+  | { kind: "gone" }
+  | { kind: "unverified" }
+  /** Genuine, but not the account that was to be confirmed. */
+  | { kind: "other-account" };
+
+/** Signs the browser in to the account whose passkey answered the options above. */
+export async function logInWithPasskey(
+  db: D1Database,
+  site: Site,
+  request: Request,
+  response: PasskeyResponse,
+  confirmAccount: string | undefined,
+  now: number,
+): Promise<PasskeyLogin> {
+  const challenge = challengeIn(response);
+  const { id } = response as { id?: unknown };
+  if (challenge === undefined || typeof id !== "string") return { kind: "unverified" };
+  const [used, found] = await db.batch([
+    useChallenge(db, await sha256Hex(challenge), null, now),
+    db
+      .prepare(
+        `SELECT account_id, public_key, counter, nickname
+         FROM passkeys JOIN accounts ON accounts.id = passkeys.account_id
+           JOIN players ON players.id_hash = accounts.player_hash
+         WHERE credential_id = ?1`,
+      )
+      .bind(id),
+  ]);
+  if (used!.results.length === 0) return { kind: "gone" };
+  const passkey = found!.results[0];
+  if (!passkey) return { kind: "unverified" };
+  const account = { id: String(passkey.account_id), username: String(passkey.nickname) };
+  const { verifyLogin } = await loadLibrary();
+  const counter = await verifyLogin(site, challenge, response, account.id, {
+    id,
+    publicKey: String(passkey.public_key),
+    counter: Number(passkey.counter),
+  });
+  if (counter === undefined) return { kind: "unverified" };
+  if (confirmAccount !== undefined && confirmAccount !== account.id) {
+    return { kind: "other-account" };
+  }
+  const { statements, cookie } = await startSession(request, db, account.id, now);
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE passkeys SET counter = MAX(counter, ?2), last_used_at = ?3 WHERE credential_id = ?1`,
+      )
+      .bind(id, counter, now),
+    ...statements,
+  ]);
+  return { kind: "signed-in", account, cookie };
+}
+
+/**
+ * Takes the open challenge out, so that it works once whatever comes of it. One for adding a
+ * passkey belongs to that account; one for a login to nobody (null).
+ */
+const useChallenge = (
+  db: D1Database,
+  challengeHash: string,
+  accountId: string | null,
+  now: number,
+): D1PreparedStatement =>
+  db
+    .prepare(
+      `DELETE FROM passkey_challenges
+       WHERE challenge_hash = ?1 AND account_id IS ?2 AND expires_at > ?3 RETURNING challenge_hash`,
+    )
+    .bind(challengeHash, accountId, now);
 
 /** The challenge the browser says it answered; the library then checks that it was signed. */
 function challengeIn(response: PasskeyResponse): string | undefined {

@@ -112,16 +112,24 @@ export async function verifyRegistration(
   }
 }
 
-/** The passkey's new counter when it signed `challenge` on `site`; undefined when it didn't. */
+/**
+ * The passkey's new counter when it signed `challenge` on `site` for the account it was made for;
+ * undefined when it didn't.
+ */
 export async function verifyLogin(
   site: Site,
   challenge: string,
   response: PasskeyResponse,
+  accountId: string,
   passkey: PasskeyCredential,
 ): Promise<number | undefined> {
   try {
+    const login = response as AuthenticationResponseJSON;
+    // The library leaves this to its caller: the user handle is the account ID.
+    const { userHandle } = login.response;
+    if (!userHandle || isoBase64URL.toUTF8String(userHandle) !== accountId) return undefined;
     const { verified, authenticationInfo } = await verifyAuthenticationResponse({
-      response: response as AuthenticationResponseJSON,
+      response: login,
       expectedChallenge: challenge,
       expectedOrigin: site.origin,
       expectedRPID: site.rpId,
