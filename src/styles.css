@@ -114,6 +114,23 @@ h1 {
   white-space: nowrap;
 }
 
+/* With accounts there are three buttons after the title. It stays centred on the screen and full
+   size as long as it fits; on a narrower one it moves up to half a button to the left, to the
+   middle of its gap, and only then shrinks. The buttons keep their size. */
+.site-header--accounts h1 {
+  --title-size: min(2.5rem, (100cqi - 5 * var(--header-button-width)) / 2.5);
+
+  font-size: var(--title-size);
+  translate: calc(
+    -1 *
+      clamp(
+        0px,
+        3 * var(--header-button-width) + 1.25 * var(--title-size) - 50cqi,
+        var(--header-button-width) / 2
+      )
+  );
+}
+
 .header-button {
   position: absolute;
   width: var(--header-button-width);
@@ -145,6 +162,19 @@ h1 {
 
 .free-play-open {
   right: 0;
+}
+
+.account-open {
+  right: 0;
+  height: 2.75rem;
+}
+
+.site-header--accounts .free-play-open {
+  right: var(--header-button-width);
+}
+
+.site-header--accounts .itinerary-open {
+  right: calc(2 * var(--header-button-width));
 }
 
 /* The page the player is on: a bar under its button, the colour of the start sign. */
