@@ -87,6 +87,11 @@ export function DailyPlayScreen({
   useEffect(() => {
     if (finished && !finishedOnOpen) sendOwnResult();
   });
+  // It is synced to the account at once too, for a player who has one.
+  const accountSync = globalStats?.accountSync;
+  useEffect(() => {
+    if (finished && !finishedOnOpen) void accountSync?.sync("finish");
+  }, [finished, finishedOnOpen, accountSync]);
 
   return (
     <TripBoard

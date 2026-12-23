@@ -54,6 +54,13 @@ function isMarker(value: unknown): value is SentMarker {
   return (answer === "rejected" || answer === "given-up") && typeof version === "number";
 }
 
+/** A stored result as it was before the server refused it, for sending once more; else as it is. */
+export function forgetRejected<Stored extends SendState>(stored: Stored): Stored {
+  if (!isMarker(stored.sent) || stored.sent.answer !== "rejected") return stored;
+  const { sent: _sent, failedSends: _failed, ...rest } = stored;
+  return rest as Stored;
+}
+
 /** The send state stored among a result's fields, as read back; a malformed count is dropped. */
 export const readSendState = ({ sent, failedSends }: Record<string, unknown>): SendState => ({
   ...(sent !== undefined && { sent: sent as SendState["sent"] }),

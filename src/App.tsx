@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createAccountSync, type SyncTrigger } from "./accounts/accountSync";
+import { readSignedInAccount } from "./accounts/signedInAccount";
 import { type DailyTripSource, loadDailyTrip } from "./daily/loadDailyTrip";
 import { loadTripDistances } from "./daily/tripDistances";
 import { type History, readHistory } from "./progress/history";
@@ -14,7 +16,7 @@ import { NavigationContext } from "./ui/navigation";
 import { type ApiFetch, browserFetch } from "./globalStats/apiClient";
 import { RESULT_SOURCES } from "./globalStats/resultSources";
 import { globalStatsShown } from "./globalStats/launch";
-import { createResultSender, type SweepLocks } from "./globalStats/resultSender";
+import { createResultSender, type SweepLocks, type SweepTrigger } from "./globalStats/resultSender";
 import { DailyTripView } from "./ui/DailyTripView";
 import { FreePlayView } from "./ui/FreePlayView";
 import { ItineraryView } from "./ui/ItineraryView";
@@ -45,7 +47,7 @@ type AppProps = {
   apiFetch?: ApiFetch;
   /** The launch switch for global stats; on in development and PR previews only by default. */
   globalStatsOpen?: boolean;
-  /** Lets one tab at a time sweep unsent results; `navigator.locks` by default. */
+  /** Lets one tab at a time sweep unsent results and sync the account; `navigator.locks` by default. */
   sweepLocks?: SweepLocks;
   /** Hands the player a file, such as Din data's export; a browser download by default. */
   saveFile?: SaveFile;
@@ -98,12 +100,15 @@ export function App({
   const { loaded: daily, failed } = useLoaded(
     useCallback(() => loadDailyTrip(source, openedAt), [source, openedAt]),
   );
+  // Counts what may have changed the history outside the page: syncs, and signing in or out.
+  const [historyChanges, setHistoryChanges] = useState(0);
   // The losses already recorded need their trips' distances to be placed in the stats. Loaded on
   // its own so a failure never blocks play: those losses just stay unplaced.
   const { loaded: pastDistances } = useLoaded(
     useCallback(
       () => loadTripDistances(source, lostTripNumbers(readHistory(progressStorage))),
-      [source, progressStorage],
+      // oxlint-disable-next-line react/memo-dependencies, react-hooks/exhaustive-deps -- historyChanges only loads again.
+      [source, progressStorage, historyChanges],
     ),
   );
   // A free-play trip's time is read from `now` as it runs, not frozen at opening like the day.
@@ -123,18 +128,33 @@ export function App({
         ),
     }),
   );
-  const globalStats = useMemo(
-    () => (globalStatsOpen ? { fetch: apiFetch, sender } : undefined),
-    [globalStatsOpen, apiFetch, sender],
+  const [accountSync] = useState(() =>
+    createAccountSync({ storage: progressStorage, fetch: apiFetch, sender, locks: sweepLocks }),
   );
-  // A joined player's unsent results go out on load and on coming back online; no timer.
+  useEffect(
+    () => accountSync.subscribe(() => setHistoryChanges((count) => count + 1)),
+    [accountSync],
+  );
+  const globalStats = useMemo(
+    () => (globalStatsOpen ? { fetch: apiFetch, sender, accountSync } : undefined),
+    [globalStatsOpen, apiFetch, sender, accountSync],
+  );
+  // A joined player's unsent results go out on load and on coming back online; no timer. On a
+  // signed-in device the account's history is synced first: that is where a player ID left behind
+  // is merged, and where an ended session shows before any result is sent.
   useEffect(() => {
     if (!globalStatsOpen) return;
-    void sender.sweep("load");
-    const onOnline = () => void sender.sweep("online");
+    const goOut = async (trigger: SyncTrigger & SweepTrigger) => {
+      if (readSignedInAccount(progressStorage)) {
+        if ((await accountSync.sync(trigger)) === "signed-out") return;
+      }
+      await sender.sweep(trigger);
+    };
+    void goOut("load");
+    const onOnline = () => void goOut("online");
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
-  }, [sender, globalStatsOpen]);
+  }, [sender, accountSync, globalStatsOpen, progressStorage]);
   const [statsOpen, setStatsOpen] = useState(false);
   // How many screens' own footers carry the privacy link, such as a trip board's next to
   // Rapportera fel; while any do, the page's footer line is left out.

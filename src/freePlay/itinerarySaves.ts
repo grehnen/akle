@@ -6,6 +6,7 @@ import type { PinnedVersion } from "./currentVersion";
 import { type ItineraryPlay, itineraryStage } from "./itineraryPlay";
 import type { LinkedTrip } from "./linkPayload";
 import {
+  changeEverySendState,
   forgetCountedSends,
   keptSendState,
   markPlayed,
@@ -220,3 +221,9 @@ function readItinerarySave(stored: unknown): StoredItinerarySave | undefined {
 /** {@link forgetCountedSends} for every itinerary save. */
 export const forgetCountedItinerarySends = (storage: KeyValueStorage) =>
   forgetCountedSends(storage, ITINERARY_SAVES);
+
+/** Replaces every itinerary save's send state with `change` of it, told which save it is. */
+export const changeEveryItinerarySendState = (
+  storage: KeyValueStorage,
+  change: (state: SendState, save: StoredItinerarySave) => SendState,
+) => changeEverySendState(storage, ITINERARY_SAVES, change);

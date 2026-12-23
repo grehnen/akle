@@ -3,7 +3,9 @@ import { memoryStorage } from "./progress/storage";
 import { api, PLAYER_ID, type SignedInDevice } from "./server/testApi";
 import { buttonNamed, recordingFetch, setUpAppPage } from "./testSupport/appPage";
 
-const { openTab, click, play } = await setUpAppPage();
+const { openTab, click, play, comeBackOnline } = await setUpAppPage();
+
+type Server = ReturnType<typeof api>;
 
 const PERFECT = ["B", "C", "D", "E"];
 const PERFEKT = { won: true, extra: 0, perfect: true, hintsUsed: 0, emojiLine: "✅✅✅✅" };
@@ -32,6 +34,108 @@ describe("playing on a signed-in device", () => {
     expect(read(storage, "akle:history")[56].sent).toEqual({ answer: "accepted" });
     expect(tab.querySelector("#result-panel-global li[aria-current]")?.textContent).toContain("Du");
     expect(storage.getItem("akle:player")).toBeNull();
+  });
+});
+
+describe("syncing", () => {
+  /** Has another device of the account finish the trips, all Perfekt. */
+  async function finishedElsewhere(server: Server, account: SignedInDevice, trips: number[]) {
+    const entries = trips.map((trip) => ({ trip, emojiLine: "✅✅✅✅", hints: 0 }));
+    const headers = { ...account.gameHeaders, ...account.accountHeaders };
+    await server.post("/api/account/sync", JSON.stringify({ revision: null, entries }), headers);
+  }
+  const syncsAndSends = (recorder: ReturnType<typeof recordingFetch>) =>
+    recorder.calls().filter((call) => call.startsWith("POST"));
+
+  test("on load the history syncs before the results go out", async () => {
+    const server = api();
+    const ada = await server.signIn();
+    await finishedElsewhere(server, ada, [54]);
+    const recorder = recordingFetch(server, { cookie: ada.cookie });
+    const storage = signedInTo(ada);
+    storage.setItem("akle:history", JSON.stringify({ 55: PERFEKT }));
+
+    await openTab(storage, recorder.fetch);
+
+    expect(syncsAndSends(recorder)).toEqual(["POST /api/account/sync", "POST /api/results"]);
+    expect(recorder.requests[1]?.body).toMatchObject({ items: [{ trip: 55 }] });
+    expect(read(storage, "akle:history")).toEqual({
+      54: { ...PERFEKT, sent: { answer: "duplicate" }, synced: true },
+      55: { ...PERFEKT, sent: { answer: "accepted" }, synced: true },
+    });
+  });
+
+  test("a finish is synced at once, and on coming back online if that failed", async () => {
+    const server = api();
+    const ada = await server.signIn();
+    const recorder = recordingFetch(server, { cookie: ada.cookie });
+    const storage = signedInTo(ada);
+    const tab = await openTab(storage, recorder.fetch);
+    recorder.intercept = () => {
+      throw new TypeError("Failed to fetch");
+    };
+    recorder.requests = [];
+
+    await play(tab, PERFECT);
+    expect([...syncsAndSends(recorder)].sort()).toEqual([
+      "POST /api/account/sync",
+      "POST /api/results",
+    ]);
+    expect(read(storage, "akle:history")[56].synced).toBeUndefined();
+
+    recorder.intercept = undefined;
+    await comeBackOnline();
+    expect(read(storage, "akle:history")[56]).toEqual({
+      ...PERFEKT,
+      sent: { answer: "accepted" },
+      synced: true,
+    });
+  });
+
+  test("open statistics show what another device finished once the sync is in", async () => {
+    const server = api();
+    const ada = await server.signIn();
+    const storage = signedInTo(ada);
+    const recorder = recordingFetch(server, { cookie: ada.cookie });
+    const tab = await openTab(storage, recorder.fetch);
+    await click(tab.querySelector<HTMLElement>('[aria-label="Visa statistik"]')!);
+    const played = () => tab.querySelector("dialog .stats-figures")?.textContent;
+    expect(played()).toStartWith("Spelade0");
+
+    await finishedElsewhere(server, ada, [54, 55]);
+    await comeBackOnline();
+
+    expect(played()).toStartWith("Spelade2");
+  });
+
+  test("a loss from another device finds its row in the statistics", async () => {
+    const server = api();
+    const ada = await server.signIn();
+    const headers = { ...ada.gameHeaders, ...ada.accountHeaders };
+    const loss = { trip: 55, emojiLine: "🟧".repeat(9), hints: 0 };
+    await server.post(
+      "/api/account/sync",
+      JSON.stringify({ revision: null, entries: [loss] }),
+      headers,
+    );
+    const storage = signedInTo(ada);
+    const tab = await openTab(storage, recordingFetch(server, { cookie: ada.cookie }).fetch);
+
+    await click(tab.querySelector<HTMLElement>('[aria-label="Visa statistik"]')!);
+
+    expect(tab.querySelector("dialog")?.textContent).toContain("3+ ifrån1");
+  });
+
+  test("once the session is over, a page load asks once and sends no results", async () => {
+    const recorder = recordingFetch(api());
+    const storage = signedInTo({ id: "acc-1", username: "Ada" });
+    storage.setItem("akle:history", JSON.stringify({ 55: PERFEKT }));
+
+    await openTab(storage, recorder.fetch);
+    await comeBackOnline();
+
+    expect(recorder.calls()).toEqual(["POST /api/account/sync"]);
+    expect(read(storage, "akle:history")).toEqual({ 55: PERFEKT });
   });
 });
 
