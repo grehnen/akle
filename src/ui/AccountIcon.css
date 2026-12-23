@@ -1,0 +1,11 @@
+/* Something waits on the account page: a dot in the start sign's red, clear of the person. */
+.account-dot {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 2px solid var(--night);
+  border-radius: 50%;
+  background: var(--warning);
+}

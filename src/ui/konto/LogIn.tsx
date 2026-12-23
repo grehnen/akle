@@ -16,6 +16,7 @@ export function LogIn({
   endedAccount,
   onSent,
   onLoggedIn,
+  invite,
   children,
 }: {
   fetch: ApiFetch;
@@ -23,6 +24,8 @@ export function LogIn({
   onSent: (sent: SentCode) => void;
   /** A passkey logged the browser in, with no code needed. */
   onLoggedIn: (account: AccountName) => void;
+  /** The invite link the player came by, if any. */
+  invite?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -30,6 +33,7 @@ export function LogIn({
       <StepHeading>
         {endedAccount === undefined ? "Logga in eller skapa konto" : "Du är utloggad"}
       </StepHeading>
+      {invite}
       {endedAccount === undefined ? (
         <p>
           Med ett konto följer din statistik och din svit med mellan dina enheter, och du kan
