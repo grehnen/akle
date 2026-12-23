@@ -5,7 +5,7 @@ import { onlyFeedback, onRouteGuesses } from "../engine/emojiLine";
 import { guessLimit } from "../engine/guessLimit";
 import type { D1PreparedStatement, D1Database } from "./d1";
 import type { GameData } from "./gameData";
-import type { BoardTable, RowFields } from "./leaderboard";
+import { type BoardTable, onExistingResult, type RowFields } from "./leaderboard";
 import type { Player } from "./player";
 import { type SubmittedGame, replayGame } from "./replay";
 import { SCORING_VERSION } from "./scoringVersion";
@@ -97,9 +97,9 @@ async function openedDailyTrip(data: GameData, receivedAt: number, tripNumber: n
 }
 
 /**
- * The insert for a daily result under the current scoring version. It hits the unique key when
- * the player already has one for the trip and then does nothing, so the histogram's trigger never
- * counts a duplicate; it returns a row only when it stored one.
+ * The insert for a daily result under the current scoring version, as `insertResult` does for
+ * links. The histogram's triggers follow it: they count a new result, move the count of one that
+ * is replaced, and never see a duplicate.
  */
 export function insertDailyResult(
   db: D1Database,
@@ -112,7 +112,7 @@ export function insertDailyResult(
       `INSERT INTO daily_results (trip_number, scoring_version, player_hash, won, extra, away,
          perfect, hints_used, backfilled, received_at)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
-       ON CONFLICT DO NOTHING RETURNING trip_number`,
+       ${onExistingResult(DAILY_BOARD, player)} RETURNING trip_number`,
     )
     .bind(
       result.trip,
@@ -151,4 +151,5 @@ export const DAILY_BOARD: BoardTable<RowFields<DailyLeaderboardRow>> = {
     { field: "away", column: "away" },
     { field: "hintsUsed", column: "hints_used" },
   ],
+  hiddenColumns: ["backfilled"],
 };
