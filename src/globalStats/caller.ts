@@ -28,7 +28,11 @@ export function readCaller(storage: KeyValueStorage): Caller | undefined {
 }
 
 export const isAccountCaller = (caller: Caller | undefined): boolean =>
-  caller?.startsWith(ACCOUNT) === true;
+  accountIdOf(caller) !== undefined;
+
+/** The account the caller is, if it is one. */
+export const accountIdOf = (caller: Caller | undefined): string | undefined =>
+  caller?.startsWith(ACCOUNT) ? caller.slice(ACCOUNT.length) : undefined;
 
 /** The one header, name and value, that tells the server who is calling. */
 export const callerHeader = (caller: Caller): [name: string, value: string] =>

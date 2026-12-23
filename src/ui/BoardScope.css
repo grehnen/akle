@@ -1,0 +1,20 @@
+.board-scope {
+  width: 100%;
+  max-width: 30rem;
+  margin-bottom: 0.75rem;
+}
+
+/* Quieter than the Fördelning / Topplista switch it sits under. */
+.board-scope .stats-view-switch {
+  max-width: 14rem;
+  font-size: 0.9rem;
+}
+
+.board-scope [role="status"] {
+  margin: 0;
+  text-align: start;
+}
+
+.board-scope [role="status"]:not(:empty) {
+  margin-top: 0.75rem;
+}
