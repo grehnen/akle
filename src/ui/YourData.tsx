@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { type ApiFetch, loadPlayerData } from "../globalStats/apiClient";
+import { playerCaller } from "../globalStats/caller";
 import { withdrawFromGlobalStats } from "../globalStats/withdraw";
 import { readPlayerId } from "../globalStats/playerId";
 import type { ResultSender } from "../globalStats/resultSender";
@@ -79,7 +80,7 @@ function JoinedData({
 
   async function exportData() {
     setError(undefined);
-    const reply = await loadPlayerData(device.fetch, playerId);
+    const reply = await loadPlayerData(device.fetch, playerCaller(playerId));
     if (reply.kind !== "ok") {
       setError("Det gick inte att exportera din data just nu. Försök igen senare.");
       return;

@@ -1,7 +1,9 @@
 import { forgetCountedItinerarySends } from "../freePlay/itinerarySaves";
 import { forgetCountedTripSends } from "../freePlay/tripSaves";
 import { type KeyValueStorage, removeKey } from "../progress/storage";
+import { readSignedInAccount } from "../accounts/signedInAccount";
 import { type ApiFetch, deletePlayer } from "./apiClient";
+import { playerCaller } from "./caller";
 import { PLAYER_KEY, readPlayerId } from "./playerId";
 import type { ResultSender } from "./resultSender";
 
@@ -22,9 +24,11 @@ export async function withdrawFromGlobalStats({
   sender: ResultSender;
 }): Promise<boolean> {
   return sender.whileStopped(async () => {
+    // A player ID beside an account is about to be merged into it, results and all.
+    if (readSignedInAccount(storage)) return false;
     const playerId = readPlayerId(storage);
     if (!playerId) return true;
-    const reply = await deletePlayer(fetch, playerId);
+    const reply = await deletePlayer(fetch, playerCaller(playerId));
     if (reply.kind !== "ok") return false;
     removeKey(storage, PLAYER_KEY);
     forgetCountedTripSends(storage);

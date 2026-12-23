@@ -47,11 +47,14 @@ export function readJson(storage: KeyValueStorage, key: string): unknown {
   }
 }
 
-export function writeJson(storage: KeyValueStorage, key: string, value: unknown): void {
+/** Writes `value`; false when the storage is full or blocked, and what was there stays. */
+export function writeJson(storage: KeyValueStorage, key: string, value: unknown): boolean {
   try {
     storage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // Full or blocked storage: the game still plays, it just won't survive a reload.
+    // The game still plays, it just won't survive a reload.
+    return false;
   }
 }
 

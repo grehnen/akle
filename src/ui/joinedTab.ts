@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ApiReply } from "../globalStats/apiClient";
+import type { Caller } from "../globalStats/caller";
 
 /**
  * What a Topplista or a link's Fördelning shows: the _Gå med_ card until the player joins, then what it loads, or
@@ -9,6 +10,8 @@ export type JoinedTabState<Loaded> =
   | { kind: "not-joined" }
   | { kind: "loading" }
   | { kind: "unavailable" }
+  /** The server says the device is no longer signed in, so only signing in again helps. */
+  | { kind: "signed-out" }
   | { kind: "loaded"; loaded: Loaded };
 
 /**
@@ -21,37 +24,39 @@ export type JoinedTabState<Loaded> =
 export function useJoinedLoad<Loaded>(
   load: () => Promise<ApiReply<Loaded>>,
   {
-    playerId,
+    caller,
     sending,
     reload,
     refresh,
   }: {
-    playerId: string | undefined;
+    caller: Caller | undefined;
     sending: Promise<unknown> | undefined;
     reload: string;
     refresh?: unknown;
   },
 ): JoinedTabState<Loaded> {
   const [shown, setShown] = useState<{ key: unknown[]; state: JoinedTabState<Loaded> }>();
-  const key = [load, playerId, sending, reload];
+  const key = [load, caller, sending, reload];
   useEffect(() => {
-    if (!playerId) return;
+    if (!caller) return;
     let current = true;
     const run = async () => {
       await sending;
       const reply = await load();
       if (!current) return;
       const state: JoinedTabState<Loaded> =
-        reply.kind === "ok" ? { kind: "loaded", loaded: reply.value } : { kind: "unavailable" };
-      setShown({ key: [load, playerId, sending, reload], state });
+        reply.kind === "ok"
+          ? { kind: "loaded", loaded: reply.value }
+          : { kind: reply.kind === "signed-out" ? "signed-out" : "unavailable" };
+      setShown({ key: [load, caller, sending, reload], state });
     };
     void run();
     return () => {
       current = false;
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- refresh only loads again.
-  }, [load, playerId, sending, reload, refresh]);
-  if (!playerId) return { kind: "not-joined" };
+  }, [load, caller, sending, reload, refresh]);
+  if (!caller) return { kind: "not-joined" };
   const fresh = shown && shown.key.every((part, index) => part === key[index]);
   return fresh ? shown.state : { kind: "loading" };
 }

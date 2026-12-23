@@ -1,3 +1,4 @@
+import { readSignedInAccount } from "../accounts/signedInAccount";
 import { type KeyValueStorage, readJson, writeJson } from "../progress/storage";
 
 /** Where the player ID is kept once the player has joined (_Gå med_); absent until then. */
@@ -11,12 +12,14 @@ export function readPlayerId(storage: KeyValueStorage): string | undefined {
 
 /**
  * Joins global stats: creates the player ID on the device, offline or not, and keeps it. Joining
- * calls no server; an ID already kept is kept.
+ * calls no server; an ID already kept is kept. Undefined on a signed-in device, which gets no
+ * player ID: its account has joined already.
  */
 export function joinGlobalStats(
   storage: KeyValueStorage,
   newId: () => string = () => crypto.randomUUID(),
-): string {
+): string | undefined {
+  if (readSignedInAccount(storage)) return undefined;
   const existing = readPlayerId(storage);
   if (existing) return existing;
   const id = newId();

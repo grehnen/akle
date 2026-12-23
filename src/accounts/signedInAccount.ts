@@ -1,0 +1,57 @@
+import type { AccountName } from "../api/accountContract";
+import { type KeyValueStorage, readJson, removeKey, writeJson } from "../progress/storage";
+import { SIGNED_IN_ACCOUNT_KEY } from "./accountsShown";
+
+/** The account this device is signed in to, as kept on it. */
+export type SignedInAccount = AccountName & {
+  /** The history revision the device last got; null until its first sync after signing in. */
+  historyRevision: number | null;
+};
+
+/**
+ * The account the device is signed in to, read fresh each time so a tab notices at once that
+ * another signed in or out. It stays while the server says the session is over, until the player
+ * signs in again or goes on without the account.
+ */
+export function readSignedInAccount(storage: KeyValueStorage): SignedInAccount | undefined {
+  const stored = readJson(storage, SIGNED_IN_ACCOUNT_KEY);
+  if (!isAccountName(stored)) return undefined;
+  const { id, username } = stored;
+  const { historyRevision } = stored as { historyRevision?: unknown };
+  return {
+    id,
+    username,
+    historyRevision: isRevision(historyRevision) ? historyRevision : null,
+  };
+}
+
+/** A revision as the server takes it: a whole number at least 0. */
+const isRevision = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && (value as number) >= 0;
+
+/** Keeps the account the device is signed in to; false when the browser wouldn't store it. */
+export const keepSignedInAccount = (storage: KeyValueStorage, account: SignedInAccount): boolean =>
+  writeJson(storage, SIGNED_IN_ACCOUNT_KEY, account);
+
+export const forgetSignedInAccount = (storage: KeyValueStorage): void =>
+  removeKey(storage, SIGNED_IN_ACCOUNT_KEY);
+
+/** Where the device keeps which account it last signed out from. */
+const LAST_ACCOUNT_KEY = "akle:last-account";
+
+export function readLastAccount(storage: KeyValueStorage): AccountName | undefined {
+  const stored = readJson(storage, LAST_ACCOUNT_KEY);
+  return isAccountName(stored) ? { id: stored.id, username: stored.username } : undefined;
+}
+
+/** Keeps the account last signed out from, or forgets it without one. */
+export function keepLastAccount(storage: KeyValueStorage, account: AccountName | undefined): void {
+  if (account) writeJson(storage, LAST_ACCOUNT_KEY, { id: account.id, username: account.username });
+  else removeKey(storage, LAST_ACCOUNT_KEY);
+}
+
+export function isAccountName(value: unknown): value is AccountName {
+  if (typeof value !== "object" || value === null) return false;
+  const { id, username } = value as Partial<Record<keyof AccountName, unknown>>;
+  return typeof id === "string" && id !== "" && typeof username === "string";
+}

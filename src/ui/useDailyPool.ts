@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { DailyPool } from "../api/contract";
+import type { Caller } from "../globalStats/caller";
 import { type PoolCache, tripsAround } from "../globalStats/poolCache";
 
 /**
@@ -11,9 +12,11 @@ export type PoolState =
   | { kind: "not-joined" }
   | { kind: "loading" }
   | { kind: "unavailable" }
+  /** The server says the device is no longer signed in, so only signing in again helps. */
+  | { kind: "signed-out" }
   | { kind: "loaded"; tripNumber: number; pool: DailyPool; updating: boolean };
 
-type Request = [tripNumber: number, playerId: string | undefined, sending: unknown, reload: string];
+type Request = [tripNumber: number, caller: Caller | undefined, sending: unknown, reload: string];
 
 const sameRequest = (one: Request, other: Request) =>
   one.every((part, index) => part === other[index]);
@@ -28,7 +31,7 @@ export function useDailyPool({
   cache,
   tripNumber,
   today,
-  playerId,
+  caller,
   sending,
   reload,
 }: {
@@ -36,29 +39,32 @@ export function useDailyPool({
   tripNumber: number;
   /** Today's trip: nothing past it loads ahead. */
   today: number;
-  playerId: string | undefined;
+  caller: Caller | undefined;
   sending: Promise<unknown> | undefined;
   reload: string;
 }): PoolState {
   const [shown, setShown] = useState<{ request: Request; tripNumber: number; pool: DailyPool }>();
-  const [failed, setFailed] = useState<Request>();
+  const [failed, setFailed] = useState<{ request: Request; kind: "unavailable" | "signed-out" }>();
   const previous = useRef<Request>(undefined);
-  const request: Request = [tripNumber, playerId, sending, reload];
+  const request: Request = [tripNumber, caller, sending, reload];
 
   useEffect(() => {
-    const asked: Request = [tripNumber, playerId, sending, reload];
+    const asked: Request = [tripNumber, caller, sending, reload];
     const before = previous.current;
     previous.current = asked;
-    if (!playerId) return;
+    if (!caller) return;
     // The same trip asked for again means its pool has changed since it was loaded.
     const fresh = before?.[0] === tripNumber && !sameRequest(before, asked);
     let current = true;
     const run = async () => {
       await sending;
-      const reply = await cache.load(tripNumber, playerId, { fresh });
+      const reply = await cache.load(tripNumber, caller, { fresh });
       if (!current) return;
       if (reply.kind !== "ok") {
-        setFailed(asked);
+        setFailed({
+          request: asked,
+          kind: reply.kind === "signed-out" ? "signed-out" : "unavailable",
+        });
         return;
       }
       setShown({ request: asked, tripNumber, pool: reply.value });
@@ -68,16 +74,16 @@ export function useDailyPool({
     return () => {
       current = false;
     };
-  }, [cache, tripNumber, today, playerId, sending, reload]);
+  }, [cache, tripNumber, today, caller, sending, reload]);
 
   // A failure holds only while its request does: asked again later, the pool loads anew.
-  if (failed && !sameRequest(failed, request)) setFailed(undefined);
+  if (failed && !sameRequest(failed.request, request)) setFailed(undefined);
 
-  if (!playerId) return { kind: "not-joined" };
+  if (!caller) return { kind: "not-joined" };
   if (shown && sameRequest(shown.request, request)) {
     return { kind: "loaded", tripNumber, pool: shown.pool, updating: false };
   }
-  if (failed && sameRequest(failed, request)) return { kind: "unavailable" };
+  if (failed && sameRequest(failed.request, request)) return { kind: failed.kind };
   const cached = cache.peek(tripNumber);
   // The shown trip asked for again keeps its pool until the fresh one is in.
   const reloading = shown?.tripNumber === tripNumber;
