@@ -209,6 +209,32 @@ describe("PUT /api/player/nickname", () => {
   });
 });
 
+describe("a Smeknamn that is an account's username", () => {
+  test.each(["Snabb Älg", "snabbälg", "SNABB-ÄLG"])("is refused as taken: %p", async (typed) => {
+    const { signIn, send, sqlite } = api();
+    await signIn("SnabbÄlg");
+    const before = storedPlayers(sqlite);
+
+    expect((await putNickname(send, typed)).status).toBe(409);
+
+    expect(storedPlayers(sqlite)).toEqual(before);
+  });
+
+  test("stays with a player who had it first, until they save another", async () => {
+    const { signIn, send, get } = api();
+    await putNickname(send, "SnabbÄlg");
+    await signIn("SnabbÄlg");
+
+    expect((await putNickname(send, "SnabbÄlg")).status).toBe(409);
+    expect((await namesOnBoards(get)).map((board) => board.nickname)).toEqual([
+      "SnabbÄlg",
+      "SnabbÄlg",
+    ]);
+
+    expect((await putNickname(send, "Ada")).status).toBe(200);
+  });
+});
+
 describe("DELETE /api/player/nickname", () => {
   test("clears the name: every board shows the player as Anonym again", async () => {
     const { submit, send, get, sqlite } = api();

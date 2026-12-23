@@ -13,7 +13,7 @@ import { decodeItem } from "./resultFormats";
 import { ITINERARY_BOARD, replayItinerary } from "./itineraryResult";
 import { insertResult } from "./leaderboard";
 import { replayTripGame, TRIP_BOARD } from "./tripResult";
-import type { RequestContext } from "./requestContext";
+import type { GameContext } from "./requestContext";
 
 /** An item that replayed and can count: the insert that stores it, unless it's a duplicate. */
 type ReplayedItem = {
@@ -21,7 +21,7 @@ type ReplayedItem = {
 };
 
 /** `POST /api/results`: replays each item and stores what counts, answering each in order. */
-export async function submitResults(context: RequestContext): Promise<Response> {
+export async function submitResults(context: GameContext): Promise<Response> {
   const { db, player, receivedAt, gameData } = context;
   if (!player) return emptyAnswer(400);
   const body = await readBody(context.request, MAX_RESULTS_BODY_BYTES);
