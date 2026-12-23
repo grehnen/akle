@@ -46,7 +46,7 @@ export const INVITE_DAYS = 7;
 /** Times in every type below are milliseconds since 1970, UTC. */
 type Timestamp = number;
 
-/** An account as others and its own devices know it. */
+/** An account as its own devices know it; in the friends lists `id` is something else, see there. */
 export interface AccountName {
   id: string;
   username: string;
@@ -230,7 +230,10 @@ export interface AddPasskeyRequest {
 
 // Friends: every route but `GET /api/invites/<token>` needs a session
 
-/** `GET /api/friends`. */
+/**
+ * `GET /api/friends`. Each `id` is what the caller's own requests below name that player by: always
+ * the same for the same player, but neither their account's ID nor what others know them by.
+ */
 export interface FriendsResponse {
   friends: (AccountName & { since: Timestamp })[];
   incoming: FriendRequestSummary[];
@@ -262,8 +265,8 @@ export interface FriendRequestResponse {
 }
 
 /*
- * Without a body, all 204: `PUT /api/friends/requests/<accountId>` accepts (404 none, 409 at the
- * limit), `DELETE` of the same declines or takes back, `DELETE /api/friends/<accountId>` ends a
+ * Without a body, all 204: `PUT /api/friends/requests/<id>` accepts (404 none, 409 at the
+ * limit), `DELETE` of the same declines or takes back, `DELETE /api/friends/<id>` ends a
  * friendship and `DELETE /api/friends/invite` turns the link off, as declining and ending do too.
  */
 
