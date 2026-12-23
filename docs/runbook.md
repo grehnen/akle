@@ -128,10 +128,21 @@ List the tables (`_cf_` tables are D1's own and can't be dropped):
 bunx cf d1 query "$database" --sql "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*' ORDER BY name;"
 ```
 
-Drop them all, results before `players`, which they refer to, and `d1_migrations` last, so the migrations run again from the first. The list below is `main`'s schema: add any other table the listing shows, such as one an open PR created.
+Drop them all, each table before the ones it refers to, and `d1_migrations` last, so the migrations run again from the first. The list below is `main`'s schema, plus the table a preview keeps its login codes in: add any other table the listing shows, such as one an open PR created.
 
 ```sh
-bunx cf d1 query "$database" --sql "DROP TABLE IF EXISTS daily_results;
+bunx cf d1 query "$database" --sql "DROP TABLE IF EXISTS preview_login_outbox;
+DROP TABLE IF EXISTS friend_invites;
+DROP TABLE IF EXISTS friend_requests;
+DROP TABLE IF EXISTS friendships;
+DROP TABLE IF EXISTS history_entries;
+DROP TABLE IF EXISTS claimed_players;
+DROP TABLE IF EXISTS passkey_challenges;
+DROP TABLE IF EXISTS passkeys;
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS login_codes;
+DROP TABLE IF EXISTS accounts;
+DROP TABLE IF EXISTS daily_results;
 DROP TABLE IF EXISTS trip_results;
 DROP TABLE IF EXISTS itinerary_results;
 DROP TABLE IF EXISTS daily_histogram;
