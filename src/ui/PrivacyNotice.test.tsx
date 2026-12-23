@@ -94,6 +94,14 @@ describe("the privacy notice", () => {
       ["passkeys", "dess ID och publika nyckel, en räknare, hur den kan nås"],
       ["the IP addresses counted", "Räkningen finns bara i serverns arbetsminne"],
       ["the login kept in the tab", "sparar fliken ett inloggnings-ID, en tid och ibland ett"],
+      [
+        "the invite link kept in the tab",
+        "Öppnar du någons vänlänk sparar fliken länkens kod, tills du har svarat eller fliken stängs.",
+      ],
+      [
+        "the passkey kept on the device",
+        "En passkey sparas av enheten eller din lösenordshanterare, med kontots ID och användarnamn.",
+      ],
       ["what stays at sign-out", "När du loggar ut finns statistiken kvar på enheten"],
       ["the invite link", `Länken gäller i ${INVITE_DAYS} dagar`],
       ["the codes' cleanup", "Uppgifterna om en kod raderas inom tre dagar."],
