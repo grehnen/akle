@@ -1,0 +1,59 @@
+import { useState } from "react";
+import type { AccountName } from "../../api/accountContract";
+import type { Clock } from "../../engine/clock";
+import type { ApiFetch } from "../../globalStats/apiClient";
+import { type AwaitedCode, CodeForm } from "./CodeForm";
+import { EmailForm } from "./EmailForm";
+import { WRONG_ACCOUNT } from "./messages";
+
+/**
+ * _Bekräfta att det är du_, for what only a recent login may do: logs in to the same account again
+ * by an emailed code. For a dialog's body, after a few words on why.
+ */
+export function ConfirmLogin({
+  fetch,
+  clock,
+  account,
+  submitLabel,
+  onConfirmed,
+}: {
+  fetch: ApiFetch;
+  clock: Clock;
+  account: AccountName;
+  /** What the code's button does, as `onConfirmed` goes straight on to it. */
+  submitLabel: string;
+  onConfirmed: () => void;
+}) {
+  const [code, setCode] = useState<AwaitedCode>();
+  const [wrongAccount, setWrongAccount] = useState(false);
+  if (!code) {
+    return (
+      <EmailForm
+        fetch={fetch}
+        focusOnOpen
+        initialError={wrongAccount ? WRONG_ACCOUNT : undefined}
+        onSent={({ loginId, email }) => setCode({ loginId, email, since: clock() })}
+      />
+    );
+  }
+  return (
+    <CodeForm
+      fetch={fetch}
+      clock={clock}
+      code={code}
+      confirmAccount={account.id}
+      submitLabel={submitLabel}
+      focusOnOpen
+      onVerified={onConfirmed}
+      onWrongAccount={() => {
+        setWrongAccount(true);
+        setCode(undefined);
+      }}
+      onResent={setCode}
+      onChangeAddress={() => {
+        setWrongAccount(false);
+        setCode(undefined);
+      }}
+    />
+  );
+}

@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { accountsShown } from "./accounts/accountsShown";
 import { createAccountSync, type SyncTrigger } from "./accounts/accountSync";
 import { readSignedInAccount } from "./accounts/signedInAccount";
 import { type DailyTripSource, loadDailyTrip } from "./daily/loadDailyTrip";
 import { loadTripDistances } from "./daily/tripDistances";
 import { type History, readHistory } from "./progress/history";
 import { deriveStats, type TripDistances } from "./progress/stats";
-import { browserStorage, type KeyValueStorage } from "./progress/storage";
+import { browserSessionStorage, browserStorage, type KeyValueStorage } from "./progress/storage";
 import { ITINERARY_PATH } from "./freePlay/itineraryLink";
 import { loadPinnedVersion } from "./freePlay/currentVersion";
 import { FREE_PLAY_PATH } from "./freePlay/tripLink";
 import { flagFinishedTripSaves } from "./freePlay/tripSaves";
 import { type LoadMapLibre, loadMapLibre, MapLibreLoaderContext } from "./map/mapLibreLoader";
+import { AccountIcon } from "./ui/AccountIcon";
 import { AppLink } from "./ui/AppLink";
 import { NavigationContext } from "./ui/navigation";
 import { type ApiFetch, browserFetch } from "./globalStats/apiClient";
@@ -20,9 +22,11 @@ import { createResultSender, type SweepLocks, type SweepTrigger } from "./global
 import { DailyTripView } from "./ui/DailyTripView";
 import { FreePlayView } from "./ui/FreePlayView";
 import { ItineraryView } from "./ui/ItineraryView";
+import { LazyAccountPage } from "./ui/konto/LazyAccountPage";
 import { PRIVACY_PATH, PrivacyNotice } from "./ui/PrivacyNotice";
 import { DEFAULT_PACING, type Pacing, PacingContext } from "./ui/pacing";
 import { RulesDialog, RulesIcon } from "./ui/RulesDialog";
+import { ACCOUNT_PATH } from "./ui/SignedOutNote";
 import { PrivacyLink, SiteFooterContext } from "./ui/siteFooter";
 import { browserSaveFile, type SaveFile } from "./ui/saveFile";
 import { StatsDialog, StatsIcon } from "./ui/StatsDialog";
@@ -47,6 +51,8 @@ type AppProps = {
   apiFetch?: ApiFetch;
   /** The launch switch for global stats; on in development and PR previews only by default. */
   globalStatsOpen?: boolean;
+  /** Whether the game leads to accounts; as `accountsShown` says by default. */
+  accountsOpen?: boolean;
   /** Lets one tab at a time sweep unsent results and sync the account; `navigator.locks` by default. */
   sweepLocks?: SweepLocks;
   /** Hands the player a file, such as Din data's export; a browser download by default. */
@@ -60,12 +66,13 @@ function lostTripNumbers(history: History): number[] {
 }
 
 /** The app's pages: today's trip at `/`, and those at their own paths. */
-type Page = "daily" | "free-play" | "itinerary" | "privacy";
+type Page = "daily" | "free-play" | "itinerary" | "privacy" | "account";
 
 const PAGE_PATHS: [Page, string][] = [
   ["free-play", FREE_PLAY_PATH],
   ["itinerary", ITINERARY_PATH],
   ["privacy", PRIVACY_PATH],
+  ["account", ACCOUNT_PATH],
 ];
 
 const PAGE_TITLES: Record<Page, string> = {
@@ -73,6 +80,7 @@ const PAGE_TITLES: Record<Page, string> = {
   "free-play": "Åkle – Fri resa",
   itinerary: "Åkle – Resplan",
   privacy: "Åkle – Integritetspolicy",
+  account: "Åkle – Konto",
 };
 
 /** The page at a path, however the server or the dev server spells it; today's trip otherwise. */
@@ -92,11 +100,15 @@ export function App({
   loadMap = loadMapLibre,
   apiFetch = browserFetch,
   globalStatsOpen = globalStatsShown(),
+  accountsOpen,
   sweepLocks,
   saveFile = browserSaveFile,
 }: AppProps) {
   const [openedAt] = useState(now);
   const [progressStorage] = useState(() => storage ?? browserStorage());
+  const [accountSession] = useState(() => sessionStorage ?? browserSessionStorage());
+  // Read on every render, as signing in and out here or in another tab renders the app again.
+  const showAccounts = accountsOpen ?? accountsShown(progressStorage);
   const { loaded: daily, failed } = useLoaded(
     useCallback(() => loadDailyTrip(source, openedAt), [source, openedAt]),
   );
@@ -240,6 +252,17 @@ export function App({
             }}
           />
         );
+      case "account":
+        return (
+          <LazyAccountPage
+            key={visit}
+            open={showAccounts}
+            device={{ storage: progressStorage, fetch: apiFetch, sender, accountSync }}
+            session={accountSession}
+            clock={clock}
+            saveFile={saveFile}
+          />
+        );
       case "free-play":
         return (
           <FreePlayView
@@ -292,7 +315,9 @@ export function App({
         <NavigationContext value={navigation}>
           <SiteFooterContext value={takeOverFooter}>
             <main>
-              <header className="site-header">
+              <header
+                className={showAccounts ? "site-header site-header--accounts" : "site-header"}
+              >
                 {/* In the order they appear, left to right, so Tab follows what the eye sees. */}
                 <button
                   type="button"
@@ -339,6 +364,17 @@ export function App({
                   {/* A placeholder icon until free play gets its own. */}
                   <span aria-hidden="true">🎲</span>
                 </AppLink>
+                {showAccounts && (
+                  <AppLink
+                    href={ACCOUNT_PATH}
+                    className="header-button account-open"
+                    aria-label="Konto"
+                    title="Konto"
+                    aria-current={page === "account" ? "page" : undefined}
+                  >
+                    <AccountIcon />
+                  </AppLink>
+                )}
               </header>
               {rulesOpen && <RulesDialog onClose={() => setRulesOpen(false)} />}
               {statsOpen && (

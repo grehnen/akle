@@ -1,0 +1,155 @@
+.account-page {
+  width: 100%;
+  max-width: 32rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  text-align: left;
+}
+
+.account-page h2 {
+  margin: 0;
+  text-align: center;
+}
+
+.account-page > p,
+.account-step p {
+  margin: 0;
+}
+
+.account-step,
+.account-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 0.75rem;
+}
+
+/* What just happened, marked like the start sign so it stands apart from the step below. */
+.account-notice {
+  padding: 0.5rem 0.75rem;
+  border-left: 0.3rem solid var(--start);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.account-form .account-primary {
+  align-self: flex-start;
+}
+
+.account-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.account-field label {
+  font-weight: 700;
+}
+
+/* The field and Slumpa side by side, Slumpa dropping below on the narrowest screens. */
+.account-field-entry,
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.account-field-entry input {
+  min-width: 0;
+}
+
+/* Wide digits in two groups' worth of room, as the code is written in the email. */
+.account-field-entry .account-code {
+  flex: 0 1 12rem;
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+}
+
+.account-note {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.account-resend-wait {
+  font-variant-numeric: tabular-nums;
+}
+
+.account-error {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+/* The way on, in the yellow of the app's main actions. */
+.account-primary {
+  background: var(--start);
+}
+
+.account-secondary {
+  padding: calc(0.55rem - 1px) calc(1rem - 1px);
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--text);
+}
+
+:is(.account-page, .account-dialog) button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.account-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.account-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.account-section h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+/* A username can be as long as its rules allow, with nowhere to break. */
+.account-page strong,
+.account-dialog strong {
+  overflow-wrap: anywhere;
+}
+
+.account-dialog {
+  max-width: 30rem;
+  text-align: left;
+}
+
+.account-dialog[open] {
+  align-items: stretch;
+}
+
+.account-dialog h2,
+.account-dialog p {
+  margin: 0;
+}
+
+/* Clear of the ✕ in the corner. */
+.account-dialog h2 {
+  padding-right: 2.5rem;
+  font-size: 1.2rem;
+}
+
+.account-dialog .modal-footer {
+  flex-wrap: wrap;
+  padding: 0.75rem 0 0;
+}

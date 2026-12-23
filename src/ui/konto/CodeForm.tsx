@@ -1,0 +1,160 @@
+import { type FormEvent, useRef, useState } from "react";
+import { askForLoginCode, verifyLoginCode } from "../../accounts/accountClient";
+import {
+  LOGIN_CODE_DIGITS,
+  LOGIN_CODE_MINUTES,
+  type LoginVerifyResponse,
+} from "../../api/accountContract";
+import type { Clock } from "../../engine/clock";
+import type { ApiFetch } from "../../globalStats/apiClient";
+import { useNow } from "../useNow";
+import { Field, useFieldError } from "./Field";
+import { CODE_GONE, codeCheckError, codeRequestError, NOT_A_CODE } from "./messages";
+
+/** How long to wait for a code before another can be sent. */
+const RESEND_AFTER_MS = 30_000;
+
+/** The code under way: `email` is missing once the page has been reloaded. */
+export type AwaitedCode = { loginId: string; since: number; email?: string };
+
+/** Takes the emailed code, and has a new one sent when it doesn't come or no longer works. */
+export function CodeForm({
+  fetch,
+  clock,
+  code: { loginId, since, email },
+  playerId,
+  confirmAccount,
+  submitLabel,
+  focusOnOpen,
+  onVerified,
+  onWrongAccount,
+  onResent,
+  onChangeAddress,
+}: {
+  fetch: ApiFetch;
+  clock: Clock;
+  code: AwaitedCode;
+  /** The device's own, whose Smeknamn a new account may take over. */
+  playerId?: string;
+  /** The account the code must be for, when confirming who is there. */
+  confirmAccount?: string;
+  submitLabel: string;
+  /** Within a dialog, where there is no heading of its own to take the focus. */
+  focusOnOpen?: boolean;
+  onVerified: (answer: LoginVerifyResponse) => void;
+  /** The code was right, and is used up, but the address isn't `confirmAccount`'s. */
+  onWrongAccount?: () => void;
+  onResent: (code: AwaitedCode) => void;
+  /** Back to the address, which also gets a new code when the page no longer knows it. */
+  onChangeAddress: () => void;
+}) {
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [resent, setResent] = useState(false);
+  const { error, setError, clearError } = useFieldError();
+  const [gone, setGone] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const waitMs = since + RESEND_AFTER_MS - useNow(clock, !gone);
+  const canResend = gone || waitMs <= 0;
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    clearError();
+    const code = typed.replace(/\D/g, "");
+    if (code.length !== LOGIN_CODE_DIGITS) {
+      setError({ ...NOT_A_CODE });
+      return;
+    }
+    setBusy(true);
+    const reply = await verifyLoginCode(fetch, playerId, { loginId, code, confirmAccount });
+    setBusy(false);
+    if (reply.kind === "ok") {
+      onVerified(reply.value);
+    } else if (reply.kind === "refused" && reply.status === 409 && onWrongAccount) {
+      onWrongAccount();
+    } else {
+      const failure = codeCheckError(reply);
+      if (failure === CODE_GONE) setGone(true);
+      setError({ ...failure });
+    }
+  };
+
+  const resend = async () => {
+    if (email === undefined) {
+      onChangeAddress();
+      return;
+    }
+    if (busy) return;
+    clearError();
+    setResent(false);
+    setBusy(true);
+    const reply = await askForLoginCode(fetch, email);
+    setBusy(false);
+    if (reply.kind !== "ok") {
+      setError({ ...codeRequestError(reply), valueRefused: false });
+      return;
+    }
+    setTyped("");
+    setGone(false);
+    setResent(true);
+    // The button just pressed gives way to the wait for the next one.
+    field.current?.focus();
+    onResent({ loginId: reply.value.loginId, since: clock(), email });
+  };
+
+  return (
+    <form className="account-form" noValidate aria-busy={busy} onSubmit={submit}>
+      <p>
+        Om {email === undefined ? "adressen" : <strong>{email}</strong>} stämmer kommer koden inom
+        någon minut. Titta i skräpposten också. Koden gäller i {LOGIN_CODE_MINUTES} minuter.
+      </p>
+      <Field
+        inputRef={field}
+        label="Kod"
+        name="code"
+        className="account-code"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        autoFocus={focusOnOpen}
+        value={typed}
+        readOnly={busy}
+        error={error}
+        onChange={(event) => {
+          setTyped(event.target.value);
+          clearError();
+        }}
+      />
+      <button type="submit" className="account-primary" aria-disabled={busy}>
+        {submitLabel}
+      </button>
+      <div className="account-actions">
+        {canResend ? (
+          <button
+            type="button"
+            className="account-secondary"
+            aria-disabled={busy}
+            onClick={() => void resend()}
+          >
+            Skicka en ny kod
+          </button>
+        ) : (
+          <p className="account-note account-resend-wait">
+            Ingen kod? Du kan skicka en ny om {Math.ceil(waitMs / 1000)} s.
+          </p>
+        )}
+        <button
+          type="button"
+          className="account-secondary"
+          aria-disabled={busy}
+          onClick={() => !busy && onChangeAddress()}
+        >
+          Byt adress
+        </button>
+      </div>
+      <p role="status" className="account-note">
+        {resent && "En ny kod är på väg. Använd den, inte den gamla."}
+      </p>
+    </form>
+  );
+}
