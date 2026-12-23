@@ -16,6 +16,7 @@ import {
   cancelSignIn,
   checkSession,
   completeSignIn,
+  hasRefusedTrips,
   losesResults,
   mergeQuestion,
 } from "../../accounts/signIn";
@@ -256,7 +257,7 @@ function OpenAccountPage({
               <WithoutAccount
                 device={device}
                 setAside={setAside}
-                losing={losesResults(device)}
+                losing={losesResults(device) || (setAside && hasRefusedTrips(storage))}
                 onContinued={() =>
                   void checkAgain(
                     // What was set aside may be another account's, whose session is over.

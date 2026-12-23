@@ -404,6 +404,18 @@ describe("signing in to another account than the device last had", () => {
     expect(server.sqlite.query("SELECT COUNT(*) AS n FROM daily_results").get()).toEqual({ n: 0 });
   });
 
+  test("a trip the server wouldn't take is said to go at sign-out", async () => {
+    const { tab, storage } = await asBo();
+    await click(buttonNamed(tab, "Håll isär"));
+    expect(tab.textContent).not.toContain("har inte kunnat sparas i kontot");
+    keep(storage, "akle:history", { 54: { ...PERFEKT, synced: "refused" } });
+    await tellOtherTabs("akle:history");
+
+    expect(tab.textContent).toContain(
+      "Någon av dina dagliga resor har inte kunnat sparas i kontot. Den finns bara här och försvinner också.",
+    );
+  });
+
   test("Håll isär sets the device's own aside until sign-out, and says so", async () => {
     const { tab, storage } = await asBo();
 

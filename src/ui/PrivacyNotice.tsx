@@ -269,8 +269,9 @@ function AccountSection() {
       <p>
         När du loggar ut finns statistiken kvar på enheten, även det som kom från dina andra
         enheter, och enheten minns vilket konto du hade. Tänk på det om du delar enheten med någon.
-        Har du valt <em>Håll isär</em> får enheten i stället tillbaka sin egen statistik och sitt
-        spelar-ID, som har legat undansparade i webbläsaren.
+        Har du valt <em>Håll isär</em> får enheten i stället tillbaka det som har legat undansparat
+        i webbläsaren: sin egen statistik, sitt spelar-ID, en daglig resa som inte var färdigspelad
+        och vilket konto den hade innan.
       </p>
 
       <h4>Vad andra spelare ser</h4>
@@ -323,8 +324,10 @@ function AccountSection() {
         </li>
         <li>
           Statistiken på dina enheter finns kvar när kontot är raderat, tills du rensar webbläsarens
-          lagring. En passkey finns kvar på din enhet eller i din lösenordshanterare, med kontots ID
-          och ett användarnamn, tills du tar bort den där.
+          lagring. Har du valt <em>Håll isär</em> får enheten i stället tillbaka sin egen. Annars
+          minns enheten du raderade kontot på att den har haft ett konto, men inte vilket. En
+          passkey finns kvar på din enhet eller i din lösenordshanterare, med kontots ID och ett
+          användarnamn, tills du tar bort den där.
         </li>
         <li>Mejl om ditt konto raderas när vi har svarat på din begäran.</li>
       </ul>
