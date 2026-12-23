@@ -45,7 +45,7 @@ describe("Åkle's _headers", () => {
     );
   });
 
-  test.each(["fri", "resplan", "integritet"])(
+  test.each(["fri", "resplan", "integritet", "konto"])(
     "the %s page is revalidated on every load",
     (page) => {
       expect(headersFor(akleRules, `https://akle.grehn.net/${page}`)["cache-control"]).toBe(

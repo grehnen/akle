@@ -1,0 +1,48 @@
+import type { ReactNode } from "react";
+import type { ApiFetch } from "../../globalStats/apiClient";
+import { EmailForm, type SentCode } from "./EmailForm";
+import { LoginCookieNote } from "./LoginCookieNote";
+import { StepHeading } from "./StepHeading";
+
+/**
+ * Logging in, which is also how an account is made. `endedAccount` is the username of the account
+ * the device still has though its session is over. `children` offer to go on without an account.
+ */
+export function LogIn({
+  fetch,
+  endedAccount,
+  onSent,
+  children,
+}: {
+  fetch: ApiFetch;
+  endedAccount: string | undefined;
+  onSent: (sent: SentCode) => void;
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      <StepHeading>
+        {endedAccount === undefined ? "Logga in eller skapa konto" : "Du är utloggad"}
+      </StepHeading>
+      {endedAccount === undefined ? (
+        <p>
+          Med ett konto följer din statistik och din svit med mellan dina enheter, och du kan
+          jämföra dig med vänner på topplistorna. Du behöver inget konto för att spela.
+        </p>
+      ) : (
+        <p>
+          Logga in på <strong>{endedAccount}</strong> igen för att fortsätta synka.
+        </p>
+      )}
+      <EmailForm fetch={fetch} onSent={onSent}>
+        <p>
+          Vi mejlar en engångskod. Finns det inget konto med adressen skapar du ett i nästa steg.
+          Det du har spelat klart på den här enheten läggs till i kontot, och bästa resultatet
+          räknas.
+        </p>
+        <LoginCookieNote />
+      </EmailForm>
+      {children}
+    </>
+  );
+}

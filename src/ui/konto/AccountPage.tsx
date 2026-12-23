@@ -1,0 +1,341 @@
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { isAnythingParked } from "../../accounts/parkedDevice";
+import {
+  forgetPendingLogin,
+  keepPendingLogin,
+  readPendingLogin,
+} from "../../accounts/pendingLogin";
+import { readSignedInAccount } from "../../accounts/signedInAccount";
+import {
+  type AccountDevice,
+  cancelSignIn,
+  checkSession,
+  completeSignIn,
+  mergeQuestion,
+} from "../../accounts/signIn";
+import type { AccountName, AccountResponse } from "../../api/accountContract";
+import type { Clock } from "../../engine/clock";
+import { readPlayerId } from "../../globalStats/playerId";
+import type { KeyValueStorage } from "../../progress/storage";
+import type { SaveFile } from "../saveFile";
+import { type AwaitedCode, CodeForm } from "./CodeForm";
+import { LogIn } from "./LogIn";
+import { type MergeAnswer, MergeQuestion } from "./MergeQuestion";
+import { SignedIn } from "./SignedIn";
+import { SignUpForm } from "./SignUpForm";
+import { MovedOnContext, StepHeading } from "./StepHeading";
+import { WithoutAccount } from "./WithoutAccount";
+import "./AccountPage.css";
+
+type HowToSignIn = NonNullable<Parameters<typeof completeSignIn>[2]>;
+
+/** Where the page is. Whether a logged-out device still has an account is read from the device. */
+type Step =
+  | { kind: "loading" }
+  | { kind: "unavailable" }
+  | { kind: "log-in" }
+  | { kind: "code"; code: AwaitedCode }
+  | { kind: "sign-up"; loginId: string; suggestedUsername: string | null }
+  | { kind: "merge"; account: AccountName; previousUsername: string }
+  | { kind: "signing-in" }
+  | { kind: "no-room"; account: AccountName; how: HowToSignIn }
+  | { kind: "signed-in"; account: AccountResponse };
+
+type AccountPageProps = {
+  /** Whether accounts are open; closed, the page only says so. */
+  open: boolean;
+  device: AccountDevice;
+  /** Where a login under way is kept, so that it survives a reload. */
+  session: KeyValueStorage;
+  clock: Clock;
+  saveFile: SaveFile;
+};
+
+/** The page at `/konto`: logging in, signing up, and the account once signed in. */
+export function AccountPage({ open, ...props }: AccountPageProps) {
+  return (
+    <article className="account-page">
+      {open ? (
+        <OpenAccountPage {...props} />
+      ) : (
+        <>
+          <h2>Konto</h2>
+          <p>Konton är inte öppna än. Spelet fungerar precis som vanligt utan.</p>
+        </>
+      )}
+    </article>
+  );
+}
+
+function OpenAccountPage({ device, session, clock, saveFile }: Omit<AccountPageProps, "open">) {
+  const { storage, fetch, accountSync } = device;
+  const [step, setStep] = useState<Step>({ kind: "loading" });
+  /** How many times the page has moved on from what it opened on; each step starts afresh. */
+  const [moves, setMoves] = useState(0);
+  /** What just happened, read out and shown above the step it led to. */
+  const [notice, setNotice] = useState("");
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelFailed, setCancelFailed] = useState(false);
+  /** Counts the checks of the session, as only the latest one's answer matters. */
+  const checks = useRef(0);
+  const checking = useRef(false);
+
+  const moveOn = (next: Step, news = "") => {
+    setMoves((count) => count + 1);
+    setNotice(news);
+    setStep(next);
+  };
+
+  /** Finds the step that the browser's session and the device say. */
+  const check = async (show: (next: Step) => void) => {
+    const thisCheck = ++checks.current;
+    checking.current = true;
+    const found = await checkSession(device);
+    if (thisCheck !== checks.current) return;
+    checking.current = false;
+    switch (found.kind) {
+      case "signed-in":
+        forgetPendingLogin(session);
+        show({ kind: "signed-in", account: found.account });
+        return;
+      case "unfinished":
+        forgetPendingLogin(session);
+        await enter(found.account);
+        return;
+      case "unavailable":
+        show({ kind: "unavailable" });
+        return;
+      case "ended":
+      case "signed-out":
+        show(pendingStep());
+    }
+  };
+
+  /** The login under way, such as after a reload, or else the start of one. */
+  function pendingStep(): Step {
+    const pending = readPendingLogin(session, clock());
+    if (pending?.step === "code") return { kind: "code", code: pending };
+    return pending ? { ...pending, kind: "sign-up" } : { kind: "log-in" };
+  }
+
+  const checkAgain = (news?: string) => check((next) => moveOn(next, news));
+
+  /** The browser has the account's session: signs the device in too, asking first if need be. */
+  const enter = async (account: AccountName) => {
+    const question = mergeQuestion(storage, account);
+    if (question) moveOn({ kind: "merge", account, ...question });
+    else await finishSignIn(account, "merge");
+  };
+
+  const finishSignIn = async (account: AccountName, how: HowToSignIn) => {
+    moveOn({ kind: "signing-in" });
+    if (await completeSignIn(device, account, how)) await checkAgain();
+    else moveOn({ kind: "no-room", account, how });
+  };
+
+  const cancel = async (account: AccountName) => {
+    if (cancelling) return;
+    setCancelFailed(false);
+    setCancelling(true);
+    const cancelled = await cancelSignIn(device, account);
+    setCancelling(false);
+    if (cancelled) await checkAgain("Inloggningen är avbruten.");
+    else setCancelFailed(true);
+  };
+  const cancelError = cancelFailed ? "Det gick inte att avbryta just nu. Försök igen." : undefined;
+
+  const startOver = (news?: string) => {
+    forgetPendingLogin(session);
+    moveOn({ kind: "log-in" }, news);
+  };
+
+  const awaitCode = (code: AwaitedCode) => {
+    keepPendingLogin(session, { step: "code", loginId: code.loginId, since: code.since });
+    return { kind: "code", code } as const;
+  };
+
+  const open = useEffectEvent(() => void check(setStep));
+  useEffect(() => open(), []);
+
+  // A sync here, or another tab, may have found the session over, or signed the device in or out.
+  const deviceChanged = useEffectEvent(() => {
+    const onDevice = readSignedInAccount(storage);
+    const outOfDate =
+      step.kind === "signed-in"
+        ? onDevice?.id !== step.account.id || accountSync.signedOut()
+        : step.kind === "log-in"
+          ? onDevice !== undefined && !accountSync.signedOut()
+          : step.kind === "merge" && onDevice?.id === step.account.id;
+    if (outOfDate && !checking.current) void checkAgain();
+  });
+  useEffect(
+    () =>
+      // Later, so that a change made on this page has moved it on by then.
+      accountSync.subscribe(() => setTimeout(deviceChanged, 0)),
+    [accountSync],
+  );
+
+  const setAside = isAnythingParked(storage);
+  const endedAccount = readSignedInAccount(storage)?.username;
+
+  function content() {
+    switch (step.kind) {
+      case "loading":
+        return <p role="status">Laddar…</p>;
+      case "unavailable":
+        return (
+          <>
+            <StepHeading>Konto</StepHeading>
+            <p>Kontot kan inte visas just nu.</p>
+            <button type="button" onClick={() => void checkAgain()}>
+              Försök igen
+            </button>
+          </>
+        );
+      case "log-in":
+        return (
+          <LogIn
+            fetch={fetch}
+            endedAccount={endedAccount}
+            onSent={({ loginId, email }) => moveOn(awaitCode({ loginId, email, since: clock() }))}
+          >
+            {(endedAccount !== undefined || setAside) && (
+              <WithoutAccount
+                device={device}
+                setAside={setAside}
+                onContinued={() => void checkAgain("Du spelar nu utan konto.")}
+              />
+            )}
+          </LogIn>
+        );
+      case "code":
+        return (
+          <>
+            <StepHeading>Skriv in koden</StepHeading>
+            <CodeForm
+              fetch={fetch}
+              clock={clock}
+              code={step.code}
+              playerId={readPlayerId(storage)}
+              submitLabel="Fortsätt"
+              onVerified={(answer) => {
+                if (answer.kind === "signed-in") {
+                  forgetPendingLogin(session);
+                  void enter(answer.account);
+                  return;
+                }
+                const { loginId } = step.code;
+                const { suggestedUsername } = answer;
+                keepPendingLogin(session, {
+                  step: "sign-up",
+                  loginId,
+                  suggestedUsername,
+                  since: clock(),
+                });
+                moveOn({ kind: "sign-up", loginId, suggestedUsername });
+              }}
+              // The same step, with a new code: nothing to move on to.
+              onResent={(code) => setStep(awaitCode(code))}
+              onChangeAddress={() => startOver()}
+            />
+          </>
+        );
+      case "sign-up":
+        return (
+          <>
+            <StepHeading>Skapa konto</StepHeading>
+            <SignUpForm
+              fetch={fetch}
+              loginId={step.loginId}
+              suggestedUsername={step.suggestedUsername}
+              onCreated={(account) => {
+                forgetPendingLogin(session);
+                void enter(account);
+              }}
+              onTooLate={() =>
+                startOver("Koden gäller inte längre. Skicka en ny för att fortsätta.")
+              }
+              onCancel={() => startOver()}
+            />
+          </>
+        );
+      case "merge":
+        return (
+          <>
+            <StepHeading>Slå ihop statistiken?</StepHeading>
+            <MergeQuestion
+              username={step.account.username}
+              previousUsername={step.previousUsername}
+              busy={cancelling}
+              error={cancelError}
+              onAnswer={(answer: MergeAnswer) =>
+                void (answer === "cancel"
+                  ? cancel(step.account)
+                  : finishSignIn(step.account, answer))
+              }
+            />
+          </>
+        );
+      case "signing-in":
+        return <p role="status">Loggar in…</p>;
+      case "no-room":
+        return (
+          <>
+            <StepHeading>Webbläsaren har inte plats</StepHeading>
+            <p>
+              Kontot får inte plats i webbläsarens lagring, så du är inte inloggad än. Inget på
+              enheten har ändrats. Frigör utrymme och försök igen.
+            </p>
+            <div className="account-actions">
+              <button
+                type="button"
+                className="account-primary"
+                onClick={() => !cancelling && void finishSignIn(step.account, step.how)}
+              >
+                Försök igen
+              </button>
+              <button
+                type="button"
+                className="account-secondary"
+                aria-disabled={cancelling}
+                onClick={() => void cancel(step.account)}
+              >
+                Avbryt
+              </button>
+            </div>
+            {cancelError !== undefined && (
+              <p role="alert" className="account-error">
+                {cancelError}
+              </p>
+            )}
+          </>
+        );
+      case "signed-in":
+        return (
+          <SignedIn
+            device={device}
+            account={step.account}
+            clock={clock}
+            saveFile={saveFile}
+            onChanged={(account, news) => {
+              setStep({ kind: "signed-in", account });
+              setNotice(news);
+            }}
+            onLeft={(news) => void checkAgain(news)}
+            onSessionOver={() => void checkAgain()}
+          />
+        );
+    }
+  }
+
+  return (
+    <MovedOnContext value={moves > 0}>
+      <p role="status" className="account-notice">
+        {notice}
+      </p>
+      <div key={moves} className="account-step">
+        {content()}
+      </div>
+    </MovedOnContext>
+  );
+}
