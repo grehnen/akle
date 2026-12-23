@@ -113,12 +113,12 @@ describe("App", () => {
   );
 
   test.each(["/integritet", "/integritet/", "/integritet.html"])(
-    "at %p shows the privacy notice, with the title linking back to today's trip",
+    "at %p leaves the privacy notice to load, with the title linking back to today's trip",
     (path) => {
       const markup = renderToStaticMarkup(<App source={neverLoads} path={path} />);
 
       expect(markup).toContain('<h1><a href="/">Åkle</a></h1>');
-      expect(markup).toMatch(/<h2[^>]*>Integritetspolicy<\/h2>/);
+      expect(markup).toContain('<p role="status">Laddar…</p>');
       expect(markup).not.toContain("Laddar dagens resa");
     },
   );

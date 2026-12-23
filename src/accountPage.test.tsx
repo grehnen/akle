@@ -5,7 +5,7 @@ import { globalStatsOver } from "./globalStats/globalStats";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
 import { api, DEC_20, PLAYER_ID, type SignedInDevice } from "./server/testApi";
 import { buttonNamed, recordingFetch, setUpAppPage } from "./testSupport/appPage";
-import { LAST_CHANGED } from "./ui/PrivacyNotice";
+import { LAST_CHANGED } from "./ui/privacyNoticeDate";
 
 const { dom, openTab, closeTabs, click, settle, tellOtherTabs } = await setUpAppPage();
 
