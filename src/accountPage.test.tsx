@@ -556,14 +556,14 @@ describe("the account", () => {
     await click(buttonNamed(tab, "Radera kontot"));
     await click(buttonNamed(dialog(tab), "Radera kontot"));
     expect(dialog(tab).textContent).toContain("Bekräfta att det är du");
-    await logIn(tab, server, "bo@example.com");
+    await logIn(dialog(tab), server, "bo@example.com");
 
     // The code was right, and is used up, but it's Bo's.
     expect(dialog(tab).querySelector('[role="alert"]')?.textContent).toBe(
       "Den adressen hör inte till kontot. Skriv adressen du loggar in med, så skickar vi en ny kod.",
     );
-    expect(document.activeElement).toBe(field(tab));
-    await logIn(tab, server, "ada@example.com");
+    expect(document.activeElement).toBe(field(dialog(tab)));
+    await logIn(dialog(tab), server, "ada@example.com");
 
     expect(notice(tab)).toBe("Kontot är raderat. Statistiken på enheten finns kvar.");
     expect(
@@ -579,14 +579,15 @@ test("closing the dialog while the code is checked deletes nothing", async () =>
   const tab = await openAccountPage(recorder, signedInTo(ada));
   server.passTime(11 * MINUTE);
   await click(buttonNamed(tab, "Radera kontot"));
-  await click(buttonNamed(tab.querySelector("dialog")!, "Radera kontot"));
-  await submit(tab, "ada@example.com");
+  const dialog = tab.querySelector("dialog")!;
+  await click(buttonNamed(dialog, "Radera kontot"));
+  await submit(dialog, "ada@example.com");
   let checkCode = () => {};
   recorder.intercept = ({ path }) =>
     path === "/api/login/verify"
       ? new Promise((resolve) => (checkCode = () => resolve(undefined)))
       : undefined;
-  await submit(tab, lastCode(server));
+  await submit(dialog, lastCode(server));
 
   await click(tab.querySelector<HTMLElement>('dialog [aria-label="Stäng"]')!);
   checkCode();

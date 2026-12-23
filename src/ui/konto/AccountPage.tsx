@@ -1,6 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { isAnythingParked } from "../../accounts/parkedDevice";
 import {
+  forgetPendingInvite,
+  keepPendingInvite,
+  readPendingInvite,
+} from "../../accounts/pendingInvite";
+import {
   forgetPendingLogin,
   keepPendingLogin,
   readPendingLogin,
@@ -19,6 +24,7 @@ import { readPlayerId } from "../../globalStats/playerId";
 import type { KeyValueStorage } from "../../progress/storage";
 import type { SaveFile } from "../saveFile";
 import { type AwaitedCode, CodeForm } from "./CodeForm";
+import { InviteView } from "./InviteView";
 import { LogIn } from "./LogIn";
 import { type MergeAnswer, MergeQuestion } from "./MergeQuestion";
 import { SignedIn } from "./SignedIn";
@@ -49,6 +55,10 @@ type AccountPageProps = {
   session: KeyValueStorage;
   clock: Clock;
   saveFile: SaveFile;
+  /** The invite link's token, when the page was opened by one. */
+  inviteToken?: string;
+  /** The page has taken the token over, so the address bar can lose it. */
+  onInviteTaken?: () => void;
 };
 
 /** The page at `/konto`: logging in, signing up, and the account once signed in. */
@@ -67,13 +77,22 @@ export function AccountPage({ open, ...props }: AccountPageProps) {
   );
 }
 
-function OpenAccountPage({ device, session, clock, saveFile }: Omit<AccountPageProps, "open">) {
+function OpenAccountPage({
+  device,
+  session,
+  clock,
+  saveFile,
+  inviteToken,
+  onInviteTaken,
+}: Omit<AccountPageProps, "open">) {
   const { storage, fetch, accountSync } = device;
   const [step, setStep] = useState<Step>({ kind: "loading" });
   /** How many times the page has moved on from what it opened on; each step starts afresh. */
   const [moves, setMoves] = useState(0);
   /** What just happened, read out and shown above the step it led to. */
   const [notice, setNotice] = useState("");
+  /** The invite link to answer, kept through a login and its reloads. */
+  const [invite, setInvite] = useState(() => inviteToken ?? readPendingInvite(session));
   const [cancelling, setCancelling] = useState(false);
   const [cancelFailed, setCancelFailed] = useState(false);
   /** Counts the checks of the session, as only the latest one's answer matters. */
@@ -154,7 +173,13 @@ function OpenAccountPage({ device, session, clock, saveFile }: Omit<AccountPageP
     return { kind: "code", code } as const;
   };
 
-  const open = useEffectEvent(() => void check(setStep));
+  const open = useEffectEvent(() => {
+    if (inviteToken !== undefined) {
+      keepPendingInvite(session, inviteToken);
+      onInviteTaken?.();
+    }
+    void check(setStep);
+  });
   useEffect(() => open(), []);
 
   // A sync here, or another tab, may have found the session over, or signed the device in or out.
@@ -174,6 +199,28 @@ function OpenAccountPage({ device, session, clock, saveFile }: Omit<AccountPageP
       accountSync.subscribe(() => setTimeout(deviceChanged, 0)),
     [accountSync],
   );
+
+  const inviteFor = (account: AccountName | undefined, here: Step) => {
+    if (invite === undefined) return undefined;
+    const answered = (news: string) => {
+      forgetPendingInvite(session);
+      setInvite(undefined);
+      // Afresh, so that the friends shown are the new ones too.
+      moveOn(here, news);
+    };
+    return (
+      <InviteView
+        fetch={fetch}
+        token={invite}
+        account={account}
+        onAccepted={(username) => answered(`Du och ${username} är vänner.`)}
+        onPutAway={(answerable) =>
+          answered(answerable ? "Du kan öppna vänlänken igen om du ändrar dig." : "")
+        }
+        onSessionOver={() => void checkAgain()}
+      />
+    );
+  };
 
   const setAside = isAnythingParked(storage);
   const endedAccount = readSignedInAccount(storage)?.username;
@@ -202,6 +249,7 @@ function OpenAccountPage({ device, session, clock, saveFile }: Omit<AccountPageP
               forgetPendingLogin(session);
               void enter(account);
             }}
+            invite={inviteFor(undefined, step)}
           >
             {(endedAccount !== undefined || setAside) && (
               <WithoutAccount
@@ -321,6 +369,7 @@ function OpenAccountPage({ device, session, clock, saveFile }: Omit<AccountPageP
             account={step.account}
             clock={clock}
             saveFile={saveFile}
+            invite={inviteFor(step.account, step)}
             onChanged={(account, news) => {
               setStep({ kind: "signed-in", account });
               setNotice(news);
