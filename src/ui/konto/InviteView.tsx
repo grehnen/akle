@@ -1,7 +1,8 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { acceptInvite, loadInvite } from "../../accounts/accountClient";
 import type { AccountName } from "../../api/accountContract";
 import type { ApiFetch } from "../../globalStats/apiClient";
+import { useFocusNext } from "./focus";
 import { friendshipError } from "./messages";
 
 type Invite =
@@ -36,6 +37,9 @@ export function InviteView({
   const [invite, setInvite] = useState<Invite>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const section = useRef<HTMLElement>(null);
+  /** For when the button just pressed gives way to something else. */
+  const focusSection = useFocusNext(section);
   const ownName = account?.username;
 
   const load = useCallback(async (): Promise<Invite> => {
@@ -58,8 +62,10 @@ export function InviteView({
   const tryAgain = async () => {
     if (busy) return;
     setBusy(true);
-    setInvite(await load());
+    const found = await load();
     setBusy(false);
+    if (found.kind !== "unavailable") focusSection();
+    setInvite(found);
   };
 
   const accept = async () => {
@@ -70,9 +76,10 @@ export function InviteView({
     setBusy(false);
     if (reply.kind === "ok") onAccepted(reply.value.username);
     else if (reply.kind === "signed-out") onSessionOver();
-    else if (reply.kind === "refused" && reply.status === 404) setInvite({ kind: "gone" });
-    else if (reply.kind === "refused" && reply.status === 400) setInvite({ kind: "own" });
-    else setError(friendshipError(reply));
+    else if (reply.kind === "refused" && (reply.status === 404 || reply.status === 400)) {
+      setInvite({ kind: reply.status === 404 ? "gone" : "own" });
+      focusSection();
+    } else setError(friendshipError(reply));
   };
 
   const button = (label: string, onClick: () => void, className = "account-secondary") => (
@@ -91,11 +98,11 @@ export function InviteView({
   function content(): ReactNode {
     switch (invite.kind) {
       case "loading":
-        return <p role="status">Hämtar inbjudan…</p>;
+        return <p role="status">Hämtar vänlänken…</p>;
       case "unavailable":
         return (
           <>
-            <p role="alert">Inbjudan kan inte visas just nu.</p>
+            <p role="alert">Vänlänken kan inte visas just nu.</p>
             <div className="account-actions">
               {button("Försök igen", () => void tryAgain())}
               {putAway("Inte nu", true)}
@@ -135,7 +142,7 @@ export function InviteView({
   }
 
   return (
-    <section className="account-invite" aria-label="Inbjudan">
+    <section ref={section} className="account-invite" aria-label="Vänlänk" tabIndex={-1}>
       {content()}
       {error !== undefined && (
         <p role="alert" className="account-error">

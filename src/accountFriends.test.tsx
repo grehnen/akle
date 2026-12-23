@@ -165,18 +165,18 @@ describe("answering a request", () => {
     const { tab } = await openAs(server, "Ada");
     expect(hasButton(section(tab), "Stäng länken")).toBe(true);
 
-    await press(buttonNamed(section(tab), "Avböj"));
-    expect(dialog(tab).textContent).toContain("Bo får inte veta att du har avböjt");
+    await press(buttonNamed(section(tab), "Neka"));
+    expect(dialog(tab).textContent).toContain("Bo får inte veta att du har sagt nej");
     expect(dialog(tab).textContent).toContain("Din vänlänk stängs");
     expect(names(tab, "Vänförfrågningar")).toEqual(["Bo"]);
-    await press(buttonNamed(dialog(tab), "Avböj"));
+    await press(buttonNamed(dialog(tab), "Neka"));
 
     expect(names(tab, "Vänförfrågningar")).toEqual([]);
     expect(hasButton(section(tab), "Skapa vänlänk")).toBe(true);
     closeTabs();
     const { tab: bos } = await openAs(server, "Bo");
     expect(names(bos, "Väntar på svar")).toEqual(["Ada"]);
-    expect(section(bos).textContent).not.toMatch(/avböj/i);
+    expect(section(bos).textContent).not.toMatch(/nek|sagt nej/i);
   });
 
   test("one taken back meanwhile says so and goes away", async () => {
@@ -211,13 +211,11 @@ describe("answering a request", () => {
 describe("the list of friends", () => {
   test("is sorted by name, and removing one is confirmed", async () => {
     const server = api();
-    const { id, cookie } = await server.signIn("Ada");
     const token = await inviteFrom(server, "Ada");
     for (const name of ["Östen", "Åsa", "bo", "Zoe"]) {
       const friend = await server.signIn(name);
       await acceptInvite(fetchAs(server, friend), friend.id, token);
     }
-    expect([id, cookie].every(Boolean)).toBe(true);
     const { tab } = await openAs(server, "Ada");
     expect(names(tab, "Dina vänner")).toEqual(["bo", "Zoe", "Åsa", "Östen"]);
 
@@ -369,6 +367,8 @@ describe("someone else's invite link", () => {
     server.sqlite.run("DELETE FROM friend_invites");
     await press(buttonNamed(invitation(tab)!, "Bli vänner"));
     expect(invitation(tab)?.textContent).toContain("Vänlänken gäller inte längre.");
+    // The button pressed is gone, but not the player's place on the page.
+    expect(document.activeElement).toBe(invitation(tab));
   });
 });
 
@@ -387,8 +387,8 @@ describe("the header's icon", () => {
     await press(buttonNamed(section(tab), "Bli vänner"));
     expect(icon(tab).getAttribute("aria-label")).toBe("Konto, 1 vänförfrågan");
 
-    await press(buttonNamed(section(tab), "Avböj"));
-    await press(buttonNamed(dialog(tab), "Avböj"));
+    await press(buttonNamed(section(tab), "Neka"));
+    await press(buttonNamed(dialog(tab), "Neka"));
     expect(icon(tab).getAttribute("aria-label")).toBe("Konto");
     expect(icon(tab).querySelector(".account-dot")).toBeNull();
   });
