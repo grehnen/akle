@@ -19,8 +19,25 @@ describe("usernameKey", () => {
     ["İda", "ida"],
     ["Älg ❤️", "älg❤"],
     ["Älg ❤", "älg❤"],
+    ["Ada 😀\u200D", "ada😀"],
+    ["Ada 😀\u{E0061}", "ada😀"],
+    ["A\u200D\u030Asa", "åsa"],
   ])("folds %p to %p", (name, key) => {
     expect(usernameKey(name)).toBe(key);
+  });
+
+  test("ignores every character that renders as nothing", () => {
+    for (const invisible of [
+      "\u00AD",
+      "\u034F",
+      "\u115F",
+      "\u200B",
+      "\u2060",
+      "\u3164",
+      "\uFFA0",
+    ]) {
+      expect(usernameKey(`A${invisible}da`)).toBe("ada");
+    }
   });
 
   test("keeps names apart that Swedish keeps apart", () => {
