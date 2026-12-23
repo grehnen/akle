@@ -1,9 +1,11 @@
 import { type ReactNode, useCallback, useState } from "react";
 import type { ApiFetch, ApiReply } from "../globalStats/apiClient";
+import type { Caller } from "../globalStats/caller";
 import type { SendStatus } from "../globalStats/sentMarker";
 import { JoinCard } from "./JoinCard";
 import { OWN_RESULT_NOTES, useJoinedLoad } from "./joinedTab";
 import { PoolUnavailable } from "./PoolUnavailable";
+import { SignedOutNote } from "./SignedOutNote";
 import { type Figure, FigureList } from "./StatsPanel";
 import type { GlobalStatsSession } from "./useGlobalStatsSession";
 import "./GlobalStatsPanel.css";
@@ -23,7 +25,7 @@ export function LinkDistributionPanel<Own, Pool extends { own: Own | null }>({
 }: {
   loadPool: (
     fetch: ApiFetch,
-    playerId: string | undefined,
+    caller: Caller | undefined,
     linkPayload: string,
   ) => Promise<ApiReply<Pool & { own: Own | null }>>;
   /** The link's payload, which its pool is kept by. */
@@ -37,18 +39,20 @@ export function LinkDistributionPanel<Own, Pool extends { own: Own | null }>({
   /** The pool's chart, marking the player's own column only when `own` is given. */
   renderChart: (pool: Pool, own: Own | undefined) => ReactNode;
 }) {
-  const { fetch, playerId, sending, onJoin, onRetry } = session;
+  const { fetch, caller, sending, onJoin, onRetry } = session;
   const [attempt, setAttempt] = useState(0);
   const load = useCallback(
-    () => loadPool(fetch, playerId, linkPayload),
-    [loadPool, fetch, playerId, linkPayload],
+    () => loadPool(fetch, caller, linkPayload),
+    [loadPool, fetch, caller, linkPayload],
   );
-  const state = useJoinedLoad(load, { playerId, sending, reload: `${status}:${attempt}` });
+  const state = useJoinedLoad(load, { caller, sending, reload: `${status}:${attempt}` });
   switch (state.kind) {
     case "not-joined":
       return <JoinCard teaser="distribution" onJoin={onJoin} />;
     case "loading":
       return <p className="global-stats-note">Laddar global statistik…</p>;
+    case "signed-out":
+      return <SignedOutNote className="global-stats-note" />;
     case "unavailable":
       return (
         <PoolUnavailable

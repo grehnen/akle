@@ -1,5 +1,6 @@
 import type { DailyPool } from "../api/contract";
 import { type ApiFetch, type ApiReply, loadDailyPool } from "./apiClient";
+import type { Caller } from "./caller";
 
 /** How long a loaded pool is shown without asking the server again. */
 export const POOL_MAX_AGE_MS = 60_000;
@@ -23,17 +24,17 @@ export type PoolCache = {
   peek(tripNumber: number): CachedPool | undefined;
   /**
    * A trip's pool: the cached one while it's younger than `POOL_MAX_AGE_MS`, else loaded with
-   * the player ID, sharing a load already on its way. `fresh` always loads anew, as when the
+   * the caller, sharing a load already on its way. `fresh` always loads anew, as when the
    * player's own result was just counted. A loaded pool replaces the cached one, unless a load
    * started later has already replaced it.
    */
   load(
     tripNumber: number,
-    playerId: string | undefined,
+    caller: Caller | undefined,
     options?: { fresh?: boolean },
   ): Promise<ApiReply<DailyPool>>;
   /**
-   * Loads, without the player ID, every trip in `tripNumbers` never loaded, not on its way and
+   * Loads, without a caller, every trip in `tripNumbers` never loaded, not on its way and
    * not failed in the last `PRELOAD_RETRY_MS`, so loading ahead costs the server only cheap reads and never counts against the player's
    * request limit or marks them seen.
    */
@@ -48,9 +49,9 @@ export function createPoolCache(fetch: ApiFetch, now: () => number = Date.now): 
   // Requests are numbered as they start, so one answered late never replaces a newer pool.
   let requestsStarted = 0;
 
-  const request = (tripNumber: number, playerId: string | undefined) => {
+  const request = (tripNumber: number, caller: Caller | undefined) => {
     const started = ++requestsStarted;
-    const reply = loadDailyPool(fetch, playerId, tripNumber).then((answer) => {
+    const reply = loadDailyPool(fetch, caller, tripNumber).then((answer) => {
       if (answer.kind === "ok") {
         failedAt.delete(tripNumber);
         const stored = loaded.get(tripNumber);
@@ -72,7 +73,7 @@ export function createPoolCache(fetch: ApiFetch, now: () => number = Date.now): 
       const stored = loaded.get(tripNumber);
       return stored && { pool: stored.pool, loadedAt: stored.loadedAt };
     },
-    load(tripNumber, playerId, { fresh = false } = {}) {
+    load(tripNumber, caller, { fresh = false } = {}) {
       if (!fresh) {
         const cached = loaded.get(tripNumber);
         if (cached && now() - cached.loadedAt < POOL_MAX_AGE_MS) {
@@ -81,7 +82,7 @@ export function createPoolCache(fetch: ApiFetch, now: () => number = Date.now): 
         const pending = onTheirWay.get(tripNumber);
         if (pending) return pending;
       }
-      return request(tripNumber, playerId);
+      return request(tripNumber, caller);
     },
     preload(tripNumbers) {
       for (const tripNumber of tripNumbers) {
