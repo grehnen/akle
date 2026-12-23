@@ -3,6 +3,7 @@ import { accountsShown } from "./accounts/accountsShown";
 import { createAccountSync, type SyncTrigger } from "./accounts/accountSync";
 import { readSignedInAccount } from "./accounts/signedInAccount";
 import { type DailyTripSource, loadDailyTrip } from "./daily/loadDailyTrip";
+import { tripNumberOn } from "./daily/tripNumber";
 import { loadTripDistances } from "./daily/tripDistances";
 import { type History, readHistory } from "./progress/history";
 import { deriveStats, type TripDistances } from "./progress/stats";
@@ -117,6 +118,14 @@ export function App({
   const showAccounts = accountsOpen ?? accountsShown(progressStorage);
   const { loaded: daily, failed } = useLoaded(
     useCallback(() => loadDailyTrip(source, openedAt), [source, openedAt]),
+  );
+  const loadOpenedTrip = useCallback(
+    () =>
+      source.scheduleConfig().then(
+        ({ epoch }) => tripNumberOn(openedAt, epoch),
+        () => undefined,
+      ),
+    [source, openedAt],
   );
   // Counts what may have changed the history outside the page: syncs, and signing in or out.
   const [historyChanges, setHistoryChanges] = useState(0);
@@ -274,6 +283,7 @@ export function App({
             device={{ storage: progressStorage, fetch: apiFetch, sender, accountSync }}
             session={accountSession}
             clock={clock}
+            loadOpenedTrip={loadOpenedTrip}
             saveFile={saveFile}
             inviteToken={new URLSearchParams(search).get(INVITE_PARAMETER) ?? undefined}
             onInviteTaken={forgetInviteLink}

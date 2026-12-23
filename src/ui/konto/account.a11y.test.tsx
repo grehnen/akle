@@ -48,6 +48,7 @@ const page = (open: boolean) => (
     device={device}
     session={memoryStorage()}
     clock={clock}
+    loadOpenedTrip={async () => 56}
     saveFile={nothing}
   />
 );
