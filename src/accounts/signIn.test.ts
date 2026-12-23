@@ -156,7 +156,7 @@ describe("the merge question", () => {
     const history = { 55: PERFEKT };
     expect(
       mergeQuestion(device({ "akle:last-account": ADA, "akle:history": history }), BO),
-    ).toEqual({ previousUsername: "Ada" });
+    ).toMatchObject({ previousUsername: "Ada" });
     expect(
       mergeQuestion(
         device({
@@ -166,17 +166,17 @@ describe("the merge question", () => {
         }),
         BO,
       ),
-    ).toEqual({ previousUsername: "Ada" });
+    ).toMatchObject({ previousUsername: "Ada" });
     const played = device({ "akle:last-account": ADA });
     finishTrip(played);
-    expect(mergeQuestion(played, BO)).toEqual({ previousUsername: "Ada" });
+    expect(mergeQuestion(played, BO)).toMatchObject({ previousUsername: "Ada" });
   });
 
   test("is asked for a deleted account's statistics, which no longer say whose they were", () => {
     const deleted = { "akle:last-account": { deleted: true } };
-    expect(mergeQuestion(device({ ...deleted, "akle:history": { 55: PERFEKT } }), BO)).toEqual({
-      previousUsername: null,
-    });
+    expect(
+      mergeQuestion(device({ ...deleted, "akle:history": { 55: PERFEKT } }), BO),
+    ).toMatchObject({ previousUsername: null });
     expect(mergeQuestion(device(deleted), BO)).toBeUndefined();
   });
 
@@ -187,6 +187,31 @@ describe("the merge question", () => {
     ).toBeUndefined();
     expect(mergeQuestion(device({ "akle:history": history }), BO)).toBeUndefined();
     expect(mergeQuestion(device({ "akle:last-account": ADA }), BO)).toBeUndefined();
+  });
+
+  test("is asked for a daily trip left unfinished, even with nothing finished", () => {
+    const game = { tripNumber: 56, guesses: ["B"] };
+    const ada = { "akle:last-account": ADA, "akle:game": game };
+    expect(mergeQuestion(device(ada), BO)).toEqual({
+      previousUsername: "Ada",
+      statistics: false,
+      unfinishedTrip: true,
+    });
+    expect(mergeQuestion(device({ ...ada, "akle:history": { 55: PERFEKT } }), BO)).toEqual({
+      previousUsername: "Ada",
+      statistics: true,
+      unfinishedTrip: true,
+    });
+    const hinted = { tripNumber: 56, guesses: [], hints: { taken: 1, nextKommun: "B" } };
+    expect(mergeQuestion(device({ ...ada, "akle:game": hinted }), BO)).toBeDefined();
+    // Opened but not begun, finished, or nobody else's.
+    const opened = { tripNumber: 56, guesses: [] };
+    expect(mergeQuestion(device({ ...ada, "akle:game": opened }), BO)).toBeUndefined();
+    expect(mergeQuestion(device({ ...ada, "akle:history": { 56: PERFEKT } }), BO)).toMatchObject({
+      unfinishedTrip: false,
+    });
+    expect(mergeQuestion(device(ada), ADA)).toBeUndefined();
+    expect(mergeQuestion(device({ "akle:game": game }), BO)).toBeUndefined();
   });
 
   test("Avbryt ends the new session and leaves the device as it was", async () => {
@@ -374,6 +399,32 @@ describe("signing out", () => {
       "akle:history": { 55: { ...PERFEKT, ...COUNTED } },
       "akle:last-account": ada,
     });
+  });
+});
+
+describe("a daily trip left unfinished with nothing set aside", () => {
+  const GAME = { tripNumber: 56, guesses: ["B", "C"] };
+
+  test.each(["Logga ut", "Fortsätt utan konto"])("stays on the device after %s", async (leave) => {
+    const server = api();
+    const device = browser(server);
+    await signIn(server, device, "Ada");
+    keep(device.storage, "akle:game", GAME);
+    if (leave === "Logga ut") expect(await signOut(device)).toBe("signed-out");
+    else {
+      server.sqlite.run("DELETE FROM sessions");
+      expect(await continueWithoutAccount(device)).toBe(true);
+    }
+
+    expect(read(device.storage, "akle:game")).toEqual(GAME);
+    // Another account is asked about it, and may take it over or set it aside.
+    const bo = await logIn(server, device, "Bo");
+    expect(mergeQuestion(device.storage, bo)).toMatchObject({ unfinishedTrip: true });
+    expect(await completeSignIn(device, bo)).toBe("ask-again");
+    await signIn(server, device, "Bo", "keep-apart");
+    expect(device.storage.getItem("akle:game")).toBeNull();
+    expect(await signOut(device)).toBe("signed-out");
+    expect(read(device.storage, "akle:game")).toEqual(GAME);
   });
 });
 
@@ -794,7 +845,7 @@ describe("deleting the account", () => {
     expect(read(device.storage, "akle:account")).toBeNull();
     // Whoever signs in next is asked before it is merged, though nothing says whose it was.
     expect(read(device.storage, "akle:last-account")).toEqual({ deleted: true });
-    expect(mergeQuestion(device.storage, { id: "bo", username: "Bo" })).toEqual({
+    expect(mergeQuestion(device.storage, { id: "bo", username: "Bo" })).toMatchObject({
       previousUsername: null,
     });
     expect(server.sqlite.query("SELECT COUNT(*) AS n FROM accounts").get()).toEqual({ n: 0 });
