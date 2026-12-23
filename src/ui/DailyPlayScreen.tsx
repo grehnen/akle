@@ -4,7 +4,7 @@ import { type Game, reviewGame } from "../engine/game";
 import { dailyResultKey } from "../globalStats/dailyResults";
 import type { GlobalStats } from "../globalStats/globalStats";
 import type { GraphVersion } from "../graph/graphVersion";
-import { readHistory, recordFinishedGame, withFinishedGame } from "../progress/history";
+import { emojiLine, readHistory, recordFinishedGame, withFinishedGame } from "../progress/history";
 import { gameOutcome } from "../progress/outcome";
 import { loadSavedGame, saveGame } from "../progress/savedGame";
 import { shareText } from "../progress/shareText";
@@ -66,12 +66,10 @@ export function DailyPlayScreen({
     () => withFinishedGame(storedHistory, graph, game),
     [storedHistory, graph, game],
   );
-  const todayEntry = history[trip.number];
   const outcome = gameOutcome(review);
+  // The game on screen, not today's entry: that may be a better one from another device.
   const share =
-    todayEntry !== undefined && outcome !== undefined
-      ? shareText({ tripNumber: trip.number, outcome, emojiLine: todayEntry.emojiLine })
-      : undefined;
+    outcome && shareText({ tripNumber: trip.number, outcome, emojiLine: emojiLine(review.cards) });
 
   useEffect(() => {
     saveGame(storage, game);
