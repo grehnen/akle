@@ -3,12 +3,15 @@ import type { ApiFetch } from "../globalStats/apiClient";
 import { type Caller, isAccountCaller, playerCaller, readCaller } from "../globalStats/caller";
 import type { GlobalStats } from "../globalStats/globalStats";
 import { joinGlobalStats } from "../globalStats/playerId";
+import { storedSignIn } from "../accounts/signedInAccount";
 import type { KeyValueStorage } from "../progress/storage";
 
 /** What a Global statistik tab needs from the view it's in. */
 export type GlobalStatsSession = {
   /** Who the player is on the server: their account, or their player once joined. */
   caller: Caller | undefined;
+  /** The account's sign-in, as `storedSignIn`: a tab that found it over loads again at a new one. */
+  signIn: string | null;
   fetch: ApiFetch;
   /** Where the device keeps the player's choices, such as Alla / Vänner. */
   storage: KeyValueStorage;
@@ -66,6 +69,7 @@ export function useGlobalStatsSession({
   };
   const session: GlobalStatsSession | undefined = globalStats && {
     caller,
+    signIn: storedSignIn(storage),
     fetch: globalStats.fetch,
     storage,
     sending,

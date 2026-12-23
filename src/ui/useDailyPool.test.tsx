@@ -65,6 +65,7 @@ async function renderPool(cache: PoolCache, props: { tripNumber: number; reload:
       cache,
       today: 10,
       caller: PLAYER_ID,
+      signIn: null,
       sending: undefined,
       ...current,
     });

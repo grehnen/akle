@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { readSignedInAccount } from "../accounts/signedInAccount";
 import type { DailyTrip } from "../daily/dailyTrip";
 import { type Game, reviewGame } from "../engine/game";
 import { dailyResultKey } from "../globalStats/dailyResults";
@@ -30,6 +31,11 @@ type DailyPlayScreenProps = {
    * the launch switch is off.
    */
   globalStats?: GlobalStats;
+  /**
+   * Signing in or out, here or in another tab, has put another game in the device's daily slot than
+   * the one on the board: mount the screen anew, before a guess saves this one as someone else's.
+   */
+  onGameReplaced?: () => void;
 };
 
 /**
@@ -45,6 +51,7 @@ export function DailyPlayScreen({
   sessionStorage,
   now,
   globalStats,
+  onGameReplaced,
 }: DailyPlayScreenProps) {
   const [game, setGame] = useState<Game<DailyTrip>>(() => loadSavedGame(storage, graph, trip));
   const [finishedOnOpen] = useState(() => reviewGame(graph, game).status !== "playing");
@@ -54,13 +61,22 @@ export function DailyPlayScreen({
   const review = useMemo(() => reviewGame(graph, game), [graph, game]);
   const finished = review.status !== "playing";
   const ownResultSent = useRef(false);
+  const [accountId, setAccountId] = useState(() => readSignedInAccount(storage)?.id);
   const [storedHistory, setStoredHistory] = useState(() => readHistory(storage));
   const { session, sendAtOnce } = useGlobalStatsSession({
     storage,
     globalStats,
     ownKey: dailyResultKey(trip.number),
     sendOwnOnJoin: () => sendOwnResult(),
-    onAnswer: () => setStoredHistory(readHistory(storage)),
+    onAnswer: () => {
+      setStoredHistory(readHistory(storage));
+      const accountNow = readSignedInAccount(storage)?.id;
+      if (accountNow === accountId) return;
+      setAccountId(accountNow);
+      const { guesses, hints } = loadSavedGame(storage, graph, trip);
+      const onBoard = JSON.stringify([game.guesses, game.hints]);
+      if (JSON.stringify([guesses, hints]) !== onBoard) onGameReplaced?.();
+    },
   });
   const history = useMemo(
     () => withFinishedGame(storedHistory, graph, game),
