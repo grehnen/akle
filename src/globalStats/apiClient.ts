@@ -76,6 +76,16 @@ export function loadDailyPool(
   return call(fetch, `/api/daily/${tripNumber}`, caller);
 }
 
+export type BoardOptions = {
+  /** Every row, not just the top ones. */
+  all?: boolean;
+  /** Ranks only the caller and their friends, for a signed-in account: `signed-out` without one. */
+  friends?: boolean;
+};
+
+const boardPath = (kind: string, key: string, { all, friends }: BoardOptions) =>
+  `/api/boards/${kind}/${key}${friends ? "/friends" : ""}${all ? "/all" : ""}`;
+
 /**
  * `GET /api/boards/trip/<payload>`: a free-play trip link's board, its top rows or with `all`
  * every row, and the caller's own row when the caller is given.
@@ -84,9 +94,9 @@ export function loadTripLeaderboard(
   fetch: ApiFetch,
   caller: Caller | undefined,
   linkPayload: string,
-  { all = false } = {},
+  { all = false, friends = false }: BoardOptions = {},
 ): Promise<ApiReply<TripLeaderboard>> {
-  return call(fetch, `/api/boards/trip/${linkPayload}${all ? "/all" : ""}`, caller);
+  return call(fetch, boardPath("trip", linkPayload, { all, friends }), caller);
 }
 
 /** `GET /api/boards/itinerary/<payload>`: an itinerary link's board, every row with `all`. */
@@ -94,9 +104,9 @@ export function loadItineraryLeaderboard(
   fetch: ApiFetch,
   caller: Caller | undefined,
   linkPayload: string,
-  { all = false } = {},
+  { all = false, friends = false }: BoardOptions = {},
 ): Promise<ApiReply<ItineraryLeaderboard>> {
-  return call(fetch, `/api/boards/itinerary/${linkPayload}${all ? "/all" : ""}`, caller);
+  return call(fetch, boardPath("itinerary", linkPayload, { all, friends }), caller);
 }
 
 /** `GET /api/boards/daily/<number>`: a daily trip's board, every row with `all`. */
@@ -104,9 +114,9 @@ export function loadDailyLeaderboard(
   fetch: ApiFetch,
   caller: Caller | undefined,
   tripNumber: string,
-  { all = false } = {},
+  { all = false, friends = false }: BoardOptions = {},
 ): Promise<ApiReply<DailyLeaderboard>> {
-  return call(fetch, `/api/boards/daily/${tripNumber}${all ? "/all" : ""}`, caller);
+  return call(fetch, boardPath("daily", tripNumber, { all, friends }), caller);
 }
 
 /** `GET /api/pools/trip/<payload>`: how a free-play trip link's results spread. */
