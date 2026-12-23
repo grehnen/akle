@@ -238,7 +238,10 @@ async function accountWithEverything(server: Server) {
   const di = await server.signIn("Di");
   await server.post("/api/results", JSON.stringify({ items: [DAILY] }), ada.gameHeaders);
   const { sqlite } = server;
-  sqlite.run("INSERT INTO passkeys VALUES ('key-1', ?, 'pub', 0, '[]', ?, NULL)", [ada.id, DEC_20]);
+  sqlite.run(
+    `INSERT INTO passkeys VALUES ('key-1', ?, 'pub', 3, '["internal","hybrid"]', ?, NULL)`,
+    [ada.id, DEC_20],
+  );
   sqlite.run("INSERT INTO passkey_challenges VALUES ('challenge', ?, ?)", [ada.id, DEC_20 + DAY]);
   sqlite.run("INSERT INTO claimed_players VALUES (?, ?)", [PLAYER_HASH, ada.id]);
   sqlite.run(
@@ -268,13 +271,31 @@ describe("GET /api/account/export", () => {
       account: {
         id: ada.id,
         username: "Ada",
+        usernameKey: "ada",
         createdAt: RECEIVED,
+        historyRevision: 2,
         noticeDate: "2026-12-20",
         // printf %s ada@example.com | sha256sum
         emailHash: "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
       },
-      passkeys: [{ id: "key-1", createdAt: RECEIVED, lastUsedAt: null }],
-      sessions: [{ createdAt: RECEIVED, expiresAt: new Date(DEC_20 + 365 * DAY).toISOString() }],
+      passkeys: [
+        {
+          id: "key-1",
+          publicKey: "pub",
+          counter: 3,
+          transports: ["internal", "hybrid"],
+          createdAt: RECEIVED,
+          lastUsedAt: null,
+        },
+      ],
+      sessions: [
+        {
+          createdAt: RECEIVED,
+          authenticatedAt: RECEIVED,
+          renewedOn: "2026-12-20",
+          expiresAt: new Date(DEC_20 + 365 * DAY).toISOString(),
+        },
+      ],
       claimedPlayers: [PLAYER_HASH],
       history: [
         {
@@ -300,6 +321,7 @@ describe("GET /api/account/export", () => {
       friendRequests: {
         sent: [{ username: "Cy", sentAt: RECEIVED }],
         received: [{ username: "Di", sentAt: RECEIVED }],
+        declined: [],
       },
       invite: { token: "invite-token", expiresAt: new Date(DEC_20 + DAY).toISOString() },
       player: {
@@ -341,18 +363,63 @@ describe("GET /api/account/export", () => {
     expect(Object.keys(history[0]!)).toHaveLength(columns.length);
   });
 
-  test("shows neither a request taken back nor one declined, nor an expired link", async () => {
+  test("has the requests the player declined, and an expired link while it is stored", async () => {
     const server = api();
-    const { ada, cy, di } = await accountWithEverything(server);
-    // Cy had declined, and Ada then took the request back; Ada declined Di's.
-    server.sqlite.run("UPDATE friend_requests SET created_at = 0 WHERE to_id = ?", [cy.id]);
-    server.sqlite.run("UPDATE friend_requests SET declined_at = 1 WHERE from_id = ?", [di.id]);
+    const { ada, di } = await accountWithEverything(server);
+    server.sqlite.run("UPDATE friend_requests SET declined_at = ? WHERE from_id = ?", [
+      DEC_20 + MINUTE,
+      di.id,
+    ]);
     server.sqlite.run("UPDATE friend_invites SET expires_at = ?", [DEC_20]);
+    const declinedAt = new Date(DEC_20 + MINUTE).toISOString();
 
     expect(await exported(server, ada)).toMatchObject({
-      friendRequests: { sent: [], received: [] },
-      invite: null,
+      friendRequests: {
+        received: [],
+        declined: [{ username: "Di", sentAt: RECEIVED, declinedAt }],
+      },
+      invite: { token: "invite-token", expiresAt: RECEIVED },
     });
+
+    // Di takes it back, which leaves the row without its time.
+    server.sqlite.run("UPDATE friend_requests SET created_at = 0 WHERE from_id = ?", [di.id]);
+    expect(await exported(server, ada)).toMatchObject({
+      friendRequests: { declined: [{ username: "Di", sentAt: null, declinedAt }] },
+    });
+  });
+
+  test("tells nobody that someone declined their request, also once it is taken back", async () => {
+    const server = api();
+    const { ada, cy } = await accountWithEverything(server);
+    const requests = async () => (await exported(server, ada)).friendRequests as { sent: object[] };
+
+    expect((await requests()).sent).toEqual([{ username: "Cy", sentAt: RECEIVED }]);
+    server.sqlite.run("UPDATE friend_requests SET created_at = 0 WHERE to_id = ?", [cy.id]);
+    expect((await requests()).sent).toEqual([]);
+  });
+
+  test("has no login secret, not even hashed, and nobody else's ID or hash", async () => {
+    const server = api();
+    const { ada, bo, cy, di } = await accountWithEverything(server);
+    await askForCode(server, "ada@example.com");
+    server.sqlite.run("UPDATE friend_requests SET declined_at = 1 WHERE from_id = ?", [di.id]);
+    const stored = (sql: string) =>
+      server.sqlite
+        .query<Record<string, string>, []>(sql)
+        .all()
+        .flatMap((row) => Object.values(row));
+
+    const contents = JSON.stringify(await exported(server, ada));
+
+    for (const secret of [
+      ...stored("SELECT token_hash FROM sessions"),
+      ...stored("SELECT code_hash, login_hash FROM login_codes"),
+      ...stored("SELECT challenge_hash FROM passkey_challenges"),
+      ada.cookie.split("=")[1]!,
+      ...[bo, cy, di].flatMap(({ id, playerHash }) => [id, playerHash]),
+    ]) {
+      expect(contents).not.toContain(secret);
+    }
   });
 });
 

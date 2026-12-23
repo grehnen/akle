@@ -94,7 +94,13 @@ SELECT created_at, (SELECT nickname FROM accounts JOIN players ON id_hash = play
 SELECT token, expires_at FROM friend_invites WHERE account_id = (SELECT id FROM accounts WHERE player_hash = '$hash');" > akle-export.json
 ```
 
-For an account this has more than its own export at `/konto`: requests the player declined, an invite link that has run out, the passkeys' public keys, counters and transports, and the login codes' times. The notice says they can be had by email. Both exports show a request that the **other** player declined as if it still waited. Leave it so: that they declined is theirs to tell.
+For an account this has the same data as its own export at `/konto`, plus the times and attempts of its login codes, which the notice says can be had by email. Both have the requests the player declined (`created_at` is `0` here, and `sentAt` is `null` there, once the sender has taken one back), and an invite link that has run out, until the daily cleanup.
+
+Both leave out:
+
+- The hashes of session cookies, login codes and login IDs.
+- An attempt to add a passkey that is under way, which is a hash and a time and lasts five minutes.
+- **That another player declined a request.** It reads as if it still waited, and one the player then took back isn't listed, though its row is kept. Leave it so: that they declined is theirs to tell.
 
 Send `akle-export.json` with the reply, then delete it. Times such as `received_at` and `created_at` are milliseconds since 1970 (UTC), `pool_key` is the free-play or itinerary link's payload, and `1`/`0` are yes/no. If every list is empty, nothing is stored under that hash: it was never sent, has been erased, was merged into an account, or expired after 12 months unseen.
 
