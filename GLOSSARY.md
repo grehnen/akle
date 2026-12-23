@@ -209,7 +209,7 @@ Bringing the finished daily trips of an **account**'s devices together, so that 
 _Avoid_: Backfill (that goes to the pools), backup, import
 
 **Merge** (in the UI: _slå ihop_):
-Making a device's player part of the **account** it signs in to: the better result counts in each pool, and the two count once from then on. Results the device hasn't sent yet go to the account too. It can't be undone.
+Making a device's player part of the **account** it signs in to: the better result counts in each pool, and the two count once from then on. Results the device hasn't sent yet go to the account too, and so does an unfinished daily trip once it is finished. It can't be undone.
 _Avoid_: Link, connect, import
 
 **Claimed player**:

@@ -394,6 +394,44 @@ describe("signing in to another account than the device last had", () => {
     expect(tab.textContent).not.toContain("ligger kvar på topplistorna");
   });
 
+  test("with only a daily trip left unfinished, it asks who goes on with that", async () => {
+    const server = api();
+    await accountOf(server, "Bo");
+    const storage = memoryStorage();
+    keep(storage, "akle:last-account", { id: "ada", username: "Ada" });
+    keep(storage, "akle:game", { tripNumber: 56, guesses: ["0180"] });
+    const tab = await openAccountPage(recordingFetch(server), storage);
+    await logIn(tab, server, "bo@example.com");
+
+    expect(heading(tab)).toBe("Slå ihop?");
+    expect(tab.textContent).toContain(
+      "Enheten hade kontot Ada innan, och har en daglig resa som inte är färdigspelad. Vill du spela vidare på den som Bo?",
+    );
+    expect(tab.textContent).toContain("Resan räknas för Bo när den är färdigspelad.");
+    expect(tab.textContent).toContain(
+      "Resan sparas undan så länge du är inloggad som Bo. Loggar du ut samma dag kommer den tillbaka.",
+    );
+    await click(buttonNamed(tab, "Håll isär"));
+    expect(storage.getItem("akle:game")).toBeNull();
+    await click(buttonNamed(tab, "Logga ut"));
+    expect(read(storage, "akle:game").guesses).toEqual(["0180"]);
+    expect(tab.textContent).not.toContain("undansparad");
+  });
+
+  test("beside statistics, it says where the unfinished trip goes", async () => {
+    const { tab, storage } = await asBo();
+    expect(tab.textContent).not.toContain("färdigspelad");
+    keep(storage, "akle:game", { tripNumber: 56, guesses: ["0180"] });
+    await tellOtherTabs("akle:account");
+
+    expect(tab.textContent).toContain(
+      "Den dagliga resan som inte är färdigspelad räknas också för Bo när den är klar.",
+    );
+    expect(tab.textContent).toContain(
+      "Enhetens egen statistik och den dagliga resan sparas undan och kommer tillbaka när du loggar ut.",
+    );
+  });
+
   test("Slå ihop brings the history into the account, but not onto its leaderboards", async () => {
     const { tab, storage, server } = await asBo();
 
@@ -591,6 +629,9 @@ describe("the account", () => {
 
   test("signing out keeps the statistics, and the icon while accounts are open", async () => {
     const { storage, tab, recorder } = await asAda();
+    expect(tab.textContent).toContain(
+      "Statistiken på enheten finns kvar när du loggar ut, och en daglig resa som du har börjat på också.",
+    );
     keep(storage, "akle:history", { 55: PERFEKT });
 
     await click(buttonNamed(tab, "Logga ut"));
@@ -717,6 +758,9 @@ describe("once the session is over", () => {
 
   test("Fortsätt utan konto leaves the account and keeps the statistics", async () => {
     const { tab, storage } = await ended();
+    expect(tab.textContent).toContain(
+      "Statistiken på enheten finns kvar om du fortsätter utan konto, och en daglig resa som du har börjat på också.",
+    );
 
     await click(buttonNamed(tab, "Fortsätt utan konto"));
 

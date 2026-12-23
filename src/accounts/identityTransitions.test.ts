@@ -367,7 +367,7 @@ describe("Cia kept apart from Bo, kept apart from Ada's device", () => {
       // As Bo left it: signed out by the server, with games waiting to be sent.
       expect(device.history()).toEqual(bos);
       expect(read(device.storage, "akle:account").username).toBe("Bo");
-      expect(mergeQuestion(device.storage, { id: "cia", username: "Cia" })).toEqual({
+      expect(mergeQuestion(device.storage, { id: "cia", username: "Cia" })).toMatchObject({
         previousUsername: "Bo",
       });
       await signIn(server, device, "Bo");

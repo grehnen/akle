@@ -84,17 +84,27 @@ const states: Record<string, ReactNode> = {
     "Slå ihop statistiken?",
     <MergeQuestion
       username="Bo"
-      previousUsername="Ada"
+      question={{ previousUsername: "Ada", statistics: true, unfinishedTrip: true }}
       busy={false}
       error="Det gick inte"
       onAnswer={nothing}
     />,
   ),
-  "the merge question about a deleted account": step(
+  "the merge question about a deleted account's unfinished trip": step(
     "Slå ihop statistiken?",
     <MergeQuestion
       username="Bo"
-      previousUsername={null}
+      question={{ previousUsername: null, statistics: false, unfinishedTrip: true }}
+      busy={false}
+      error={undefined}
+      onAnswer={nothing}
+    />,
+  ),
+  "the merge question about a deleted account's statistics": step(
+    "Slå ihop statistiken?",
+    <MergeQuestion
+      username="Bo"
+      question={{ previousUsername: null, statistics: true, unfinishedTrip: false }}
       busy={false}
       error={undefined}
       onAnswer={nothing}
