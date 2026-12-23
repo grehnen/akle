@@ -24,7 +24,7 @@ import { DailyTripView } from "./ui/DailyTripView";
 import { FreePlayView } from "./ui/FreePlayView";
 import { ItineraryView } from "./ui/ItineraryView";
 import { LazyAccountPage } from "./ui/konto/LazyAccountPage";
-import { PrivacyNotice } from "./ui/PrivacyNotice";
+import { LazyPrivacyNotice } from "./ui/LazyPrivacyNotice";
 import { DEFAULT_PACING, type Pacing, PacingContext } from "./ui/pacing";
 import { RulesDialog, RulesIcon } from "./ui/RulesDialog";
 import { ACCOUNT_PATH, PRIVACY_PATH } from "./ui/paths";
@@ -257,7 +257,7 @@ export function App({
     switch (page) {
       case "privacy":
         return (
-          <PrivacyNotice
+          <LazyPrivacyNotice
             device={{
               storage: progressStorage,
               fetch: apiFetch,

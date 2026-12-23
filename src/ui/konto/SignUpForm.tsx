@@ -5,7 +5,7 @@ import { randomNickname } from "../../engine/randomNickname";
 import type { ApiFetch } from "../../globalStats/apiClient";
 import { AppLink } from "../AppLink";
 import { PRIVACY_PATH } from "../paths";
-import { LAST_CHANGED } from "../PrivacyNotice";
+import { LAST_CHANGED } from "../privacyNoticeDate";
 import { useFieldError } from "./Field";
 import { LoginCookieNote } from "./LoginCookieNote";
 import { checkUsername, usernameError } from "./messages";
