@@ -18,7 +18,7 @@ export type RecordedRequest = {
 
 type Recorder = {
   requests: RecordedRequest[];
-  /** The `Cookie` header's value the browser sends with every request, once signed in. */
+  /** The `Cookie` header's value the browser sends with every request; set by the answers. */
   cookie: string | undefined;
   intercept:
     | ((request: RecordedRequest) => Promise<Response | undefined> | Response | undefined)
@@ -30,7 +30,8 @@ type Recorder = {
 
 /**
  * The Worker's real handler in-process, as the app's `fetch`, noting every request. `intercept`
- * may answer one itself, or throw, instead of the server; `cookie` signs the browser in.
+ * may answer one itself, or throw, instead of the server; `cookie` signs the browser in, as logging
+ * in through it does.
  */
 export function recordingFetch(
   server: ReturnType<typeof api>,
@@ -54,7 +55,10 @@ export function recordingFetch(
       if (recorder.cookie !== undefined) sent.headers.set("Cookie", recorder.cookie);
       // As browsers add by themselves to anything but a GET.
       if (request.method !== "GET") sent.headers.set("Origin", TEST_SITE);
-      return server.worker.fetch(sent, testEnv(server.d1));
+      const response = await server.worker.fetch(sent, testEnv(server.d1));
+      const set = /^([^=]+=([^;]*));/.exec(response.headers.get("Set-Cookie") ?? "");
+      if (set) recorder.cookie = set[2] === "" ? undefined : set[1];
+      return response;
     },
     calls: () => recorder.requests.map(({ method, path }) => `${method} ${path}`),
   };
