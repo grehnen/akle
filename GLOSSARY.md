@@ -209,7 +209,7 @@ Bringing the finished daily trips of an **account**'s devices together, so that 
 _Avoid_: Backfill (that goes to the pools), backup, import
 
 **Merge** (in the UI: _slå ihop_):
-Making a device's player part of the **account** it signs in to: the better result counts in each pool, and the two count once from then on. It can't be undone.
+Making a device's player part of the **account** it signs in to: the better result counts in each pool, and the two count once from then on. Results the device hasn't sent yet go to the account too. It can't be undone.
 _Avoid_: Link, connect, import
 
 **Claimed player**:
@@ -217,7 +217,7 @@ A player whose **player ID** has been merged into an **account**; the ID stands 
 _Avoid_: Linked player, old player
 
 **Keep apart** (in the UI: _hålla isär_):
-To sign in to another **account** than the device last had without merging: the device's own history and player ID are set aside, and come back when it leaves the account.
+To sign in to another **account** than the device last had without merging: the device's own history, unfinished daily trip and player ID are set aside, and come back when it leaves the account. Saved free-play trips and itineraries stay in the device's lists.
 _Avoid_: Park, archive, switch profile
 
 **Friend** (in the UI: _vän_):
