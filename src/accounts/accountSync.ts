@@ -141,11 +141,13 @@ export function createAccountSync({
     // Read afresh: a trip may have been finished while the reply was on its way.
     const history = readHistory(storage);
     if (!writeHistory(storage, withReply(history, reply, sent))) return false;
+    const { signInId } = readSignedInAccount(storage) ?? {};
     friendRequests = { accountId: account.id, waiting: reply.friendRequests };
     keepSignedInAccount(storage, {
       id: account.id,
       username: reply.username,
       historyRevision: reply.revision,
+      ...(signInId !== undefined && { signInId }),
     });
     notify();
     return true;

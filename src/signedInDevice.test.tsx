@@ -5,7 +5,7 @@ import { memoryStorage } from "./progress/storage";
 import { api, PLAYER_ID, type SignedInDevice } from "./server/testApi";
 import { buttonNamed, recordingFetch, setUpAppPage } from "./testSupport/appPage";
 
-const { openTab, click, play, comeBackOnline, tellOtherTabs } = await setUpAppPage();
+const { openTab, click, play, comeBackOnline, settle, tellOtherTabs } = await setUpAppPage();
 
 type Server = ReturnType<typeof api>;
 
@@ -307,6 +307,34 @@ describe("a session that has ended", () => {
     expect(alert()).toBeNull();
     // The other tab's sweep has had its answer by now.
     await tellOtherTabs("akle:history");
+    expect(tab.querySelector("#result-panel-global li[aria-current]")?.textContent).toContain("Du");
+  });
+
+  test("Topplista loads when its refusal comes after another tab has signed in", async () => {
+    const server = api();
+    const ada = await server.signIn();
+    const storage = signedInTo(ada);
+    const recorder = recordingFetch(server, { cookie: ada.cookie });
+    const tab = await openTab(storage, recorder.fetch);
+    await play(tab, PERFECT);
+    const refusals: (() => void)[] = [];
+    recorder.intercept = ({ method, headers }) =>
+      method === "GET" && "akle-account" in headers
+        ? new Promise((resolve) =>
+            refusals.push(() => resolve(new Response(null, { status: 401 }))),
+          )
+        : undefined;
+    await click(buttonNamed(tab, "Global statistik"));
+    await click(buttonNamed(tab, "Topplista"));
+    expect(refusals).not.toEqual([]);
+
+    recorder.intercept = undefined;
+    await completeSignIn({ storage, ...globalStatsOver(storage, recorder.fetch) }, ada);
+    await tellOtherTabs("akle:account");
+    for (const refuse of refusals) refuse();
+    await settle();
+
+    expect(tab.querySelector('#result-panel-global [role="alert"]')).toBeNull();
     expect(tab.querySelector("#result-panel-global li[aria-current]")?.textContent).toContain("Du");
   });
 

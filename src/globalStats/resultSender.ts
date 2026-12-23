@@ -113,7 +113,7 @@ export function createResultSender({
   /** The caller the server no longer knows as signed in: nothing more is sent as them. */
   let signedOut: { caller: Caller; signIn: string | null } | undefined;
   const isSignedOut = (caller: Caller) =>
-    // Written anew, the account has been signed in to again, here or in another tab.
+    // Since another sign-in, here or in another tab, the account is signed in to again.
     caller === signedOut?.caller && storedSignIn(storage) === signedOut.signIn;
   const unsent = () => sources.flatMap((source) => source(storage));
 
@@ -127,6 +127,7 @@ export function createResultSender({
     if (!caller || stops > 0 || results.length === 0 || isSignedOut(caller)) {
       return "failed";
     }
+    const signIn = storedSignIn(storage);
     const sending = sendResults(
       fetch,
       caller,
@@ -138,7 +139,7 @@ export function createResultSender({
     if (callerNow !== caller && (isAccountCaller(callerNow) || isAccountCaller(caller))) {
       return "moved-on";
     }
-    if (reply.kind === "signed-out") signedOut = { caller, signIn: storedSignIn(storage) };
+    if (reply.kind === "signed-out") signedOut = { caller, signIn };
     else record(results, reply);
     for (const listener of listeners) listener();
     return reply.kind === "ok" ? "answered" : "failed";

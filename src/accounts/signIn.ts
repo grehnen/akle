@@ -74,7 +74,12 @@ export async function completeSignIn(
       // The player ID, if there is one, is merged by the sync, however often it takes.
       keepLastAccount(kept, undefined);
       forgetSyncMarks(kept);
-      keepSignedInAccount(kept, { id, username, historyRevision: null });
+      keepSignedInAccount(kept, {
+        id,
+        username,
+        historyRevision: null,
+        signInId: crypto.randomUUID(),
+      });
     }),
   );
   if (!signedIn) return false;
