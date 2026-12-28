@@ -8,15 +8,17 @@
       "sourceType": "github"
     },
     "cloudflare": {
-      "computedHash": "bbd0f6301eaa58d492940214ba9927debde03ce47b1c2fbd79f1162ab2bf07dd",
-      "skillPath": "skills/cloudflare/SKILL.md",
-      "source": "cloudflare/skills",
+      "commit": "f7f3bc6cd3f467657cfb243a2f194d16894ba2ae",
+      "computedHash": "1e54d54781758d966774f5f81df52a614fe2bd4fd6e8880aa5e5c493fc9b22e2",
+      "skillPath": "third-party/cloudflare/skills/cloudflare/SKILL.md",
+      "source": "grehnen/skills",
       "sourceType": "github"
     },
     "workers-best-practices": {
-      "computedHash": "bcfcedb31b78fe053d05df1a3ecbde5d4d18d602205df6092265b97b0d04969b",
-      "skillPath": "skills/workers-best-practices/SKILL.md",
-      "source": "cloudflare/skills",
+      "commit": "f7f3bc6cd3f467657cfb243a2f194d16894ba2ae",
+      "computedHash": "c08ae4848ec2879deb708a7102c011b4303fd4355f9f7e312df96de89cc4639f",
+      "skillPath": "third-party/cloudflare/skills/workers-best-practices/SKILL.md",
+      "source": "grehnen/skills",
       "sourceType": "github"
     }
   },
