@@ -197,10 +197,11 @@ It all runs in one transaction, and the subtraction reads the very rows the dele
 Accounts ship closed: `LOGIN_EMAIL_SENDER` in [`src/accounts/loginEmailSender.ts`](../src/accounts/loginEmailSender.ts) is `null`, so nothing in the game leads to them and no code can be sent. To open them:
 
 1. **Approve the texts** a player agrees to: the privacy notice at `/integritet` and the sign-up at `/konto`. Each account stores the notice's date (`LAST_CHANGED` in [`src/ui/privacyNoticeDate.ts`](../src/ui/privacyNoticeDate.ts)), so it must be the day the wording last changed.
-2. **Onboard a sending subdomain.** Cloudflare dashboard → Compute → Email Service → Email Sending → Onboard Domain, for example `mejl.akle.grehn.net`. **Never `grehn.net` itself:** Cloudflare adds a DMARC record with `p=reject` to a domain that has none, which could get the domain's other mail rejected. DNS can take up to a day, but usually takes minutes.
-3. **Turn off email preview** for that domain: its Settings → _Enable email preview_. It's on for new domains, and keeps every message, with its address and login code, readable in the dashboard for about a week. The privacy notice says messages aren't kept.
-4. **Mind the daily sending quota.** Åkle's own cap is 1,000 codes a day, but Cloudflare gives new senders a lower quota that it doesn't publish and raises over time. If the Activity log shows sends refused for it, [ask for a higher one](https://developers.cloudflare.com/email-service/platform/limits/). Players who meet either limit are told to try again later.
-5. **Set the sender** in a PR of its own, and merge it:
+2. **Check that the Cloudflare account has Workers Paid.** On the free plan, mail goes only to addresses verified in the account. Paid includes 3,000 emails a month, then $0.35 per 1,000.
+3. **Onboard a sending subdomain.** Cloudflare dashboard → Compute → Email Service → Email Sending → Onboard Domain, for example `mejl.akle.grehn.net`. **Never `grehn.net` itself:** Cloudflare adds a DMARC record with `p=reject` to a domain that has none, which could get the domain's other mail rejected. DNS can take up to a day, but usually takes minutes.
+4. **Turn off email preview** for that domain: its Settings → _Enable email preview_. It's on for new domains, and keeps every message, with its address and login code, readable in the dashboard for about a week. The privacy notice says messages aren't kept.
+5. **Mind the daily sending quota.** Åkle's own cap is 1,000 codes a day, but Cloudflare gives new senders a lower quota that it doesn't publish and raises over time. If the Activity log shows sends refused for it, [ask for a higher one](https://developers.cloudflare.com/email-service/platform/limits/). Players who meet either limit are told to try again later.
+6. **Set the sender** in a PR of its own, and merge it:
 
    ```ts
    export const LOGIN_EMAIL_SENDER: LoginEmailSender | null = {
@@ -209,9 +210,9 @@ Accounts ship closed: `LOGIN_EMAIL_SENDER` in [`src/accounts/loginEmailSender.ts
    };
    ```
 
-   A test accepts only an address on a subdomain of `grehn.net`. The deploy gives the Worker its email binding, which needs no extra token permission. The deploy doesn't check the domain: if step 2 isn't done, it succeeds and sending fails.
+   A test accepts only an address on a subdomain of `grehn.net`. The deploy gives the Worker its email binding, which needs no extra token permission. The deploy doesn't check the domain: if step 3 isn't done, it succeeds and sending fails.
 
-6. **Try it** on [akle.grehn.net/konto](https://akle.grehn.net/konto): create your own account, check that the email arrives and isn't marked as spam, add a passkey, log out and log in with it. The Activity log under Email Sending shows what became of each message.
+7. **Try it** on [akle.grehn.net/konto](https://akle.grehn.net/konto): create your own account, check that the email arrives and isn't marked as spam, add a passkey, log out and log in with it. The Activity log under Email Sending shows what became of each message. It keeps the address and the subject line, which has the code, for about a month, and the privacy notice says so.
 
 If codes don't arrive, [close accounts](#closing-accounts) again while you look into it. The game isn't affected either way.
 
@@ -225,7 +226,7 @@ Set `LOGIN_EMAIL_SENDER` back to `null` in a PR and merge it, or revert the PR t
 - **A signed-out player can't get back in,** as nothing leads them to the login.
 - **Deleting an account or adding a passkey needs a login from the last 10 minutes,** which without codes takes a passkey the player already has. Everyone else must email, so watch the mailbox and [handle requests by hand](#handling-a-request-by-email). If accounts are to stay closed, tell players how before you close them.
 
-The sending domain can stay onboarded: without the binding nothing is sent. Opening again is step 5 above.
+The sending domain can stay onboarded: without the binding nothing is sent. Opening again is step 6 above.
 
 ## Resetting the preview database
 

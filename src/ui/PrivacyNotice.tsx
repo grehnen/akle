@@ -239,14 +239,22 @@ function AccountSection() {
         exempel innan ett oanvänt konto raderas.
       </p>
       <p>
-        I Cloudflares logg över skickade mejl kan {CONTROLLER} se adressen i upp till 30 dagar. Går
-        ett mejl inte att leverera, eller anmäls det som skräppost, kan Cloudflare spara adressen i
-        en spärrlista, ibland utan slutdatum. Att databaserna finns inom EU gäller inte mejlen.
+        I Cloudflares logg över skickade mejl kan {CONTROLLER} se adressen och ämnesraden, med
+        koden, i upp till 31 dagar. Går ett mejl inte att leverera, eller anmäls det som skräppost,
+        kan Cloudflare spara adressen i en spärrlista, ibland utan slutdatum. Att databaserna finns
+        inom EU gäller inte mejlen: Cloudflare kan behandla mejladressen utanför EU. Överföringar
+        till USA stöder sig på EU:s och USA:s ramverk för dataskydd (Data Privacy Framework), och
+        andra på EU-kommissionens standardavtalsklausuler.
       </p>
       <p>
         För att stoppa missbruk räknar servern hur ofta samma IP-adress ber om en kod, prövar en kod
         eller börjar logga in med en passkey. Räkningen finns bara i serverns arbetsminne, tills den
         rensas eller servern startar om. IP-adressen skrivs aldrig till databasen.
+      </p>
+      <p>
+        Det här stöder sig inte på ditt samtycke utan på vårt berättigade intresse av att kunna
+        skicka koder och stoppa missbruk (artikel 6.1 f i dataskyddsförordningen). Du har rätt att
+        invända mot det.
       </p>
 
       <h4>Kakan och webbläsarens lagring</h4>
