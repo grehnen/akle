@@ -12,7 +12,7 @@ CREATE TABLE accounts (
   username_key TEXT NOT NULL UNIQUE,
   -- Which privacy notice (its date) the player agreed to when signing up.
   notice_date TEXT NOT NULL,
-  -- Goes up with every history entry added or replaced.
+  -- Goes up with every history entry added; an entry never changes.
   history_revision INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 ) STRICT;
@@ -91,10 +91,6 @@ CREATE TRIGGER history_entries_added AFTER INSERT ON history_entries
 BEGIN
   UPDATE accounts SET history_revision = history_revision + 1 WHERE id = NEW.account_id;
 END;
-CREATE TRIGGER history_entries_replaced AFTER UPDATE ON history_entries
-BEGIN
-  UPDATE accounts SET history_revision = history_revision + 1 WHERE id = NEW.account_id;
-END;
 
 -- Two rows per friendship, one each way, so either side's friends are one lookup.
 CREATE TABLE friendships (
@@ -123,37 +119,3 @@ CREATE TABLE friend_invites (
   token TEXT NOT NULL UNIQUE,
   expires_at INTEGER NOT NULL
 ) STRICT;
-
--- Replacing a result with a better one moves it between the distribution's rows. Only an
--- account's results are ever replaced. Moving a row to another player changes none of these
--- columns, so a merge doesn't fire it.
-CREATE TRIGGER daily_results_recount_in_histogram
-AFTER UPDATE OF won, extra, away, perfect, hints_used ON daily_results
-BEGIN
-  UPDATE daily_histogram SET
-    results = results - 1,
-    results_with_hints = results_with_hints - (OLD.hints_used > 0)
-  WHERE trip_number = OLD.trip_number AND scoring_version = OLD.scoring_version
-    AND outcome = CASE
-      WHEN OLD.perfect = 1 THEN 'Perfekt'
-      WHEN OLD.won = 1 THEN '+' || OLD.extra
-      WHEN OLD.away >= 3 THEN '3+ ifrån'
-      ELSE OLD.away || ' ifrån'
-    END;
-  INSERT INTO daily_histogram (trip_number, scoring_version, outcome, results, results_with_hints)
-  VALUES (
-    NEW.trip_number,
-    NEW.scoring_version,
-    CASE
-      WHEN NEW.perfect = 1 THEN 'Perfekt'
-      WHEN NEW.won = 1 THEN '+' || NEW.extra
-      WHEN NEW.away >= 3 THEN '3+ ifrån'
-      ELSE NEW.away || ' ifrån'
-    END,
-    1,
-    NEW.hints_used > 0
-  )
-  ON CONFLICT (trip_number, scoring_version, outcome) DO UPDATE SET
-    results = results + 1,
-    results_with_hints = results_with_hints + excluded.results_with_hints;
-END;
