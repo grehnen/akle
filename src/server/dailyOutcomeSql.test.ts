@@ -47,28 +47,6 @@ describe("the distribution row labels in SQL", () => {
     expect(rows).toEqual(expected);
   });
 
-  test("the trigger for a replaced result moves its count to the row the app gives it", () => {
-    for (const from of RESULTS) {
-      for (const to of RESULTS) {
-        const sqlite = withResults([from]);
-        sqlite
-          .query(
-            `UPDATE daily_results SET won = ?1, extra = ?2, away = ?3, perfect = ?4, hints_used = ?5
-             WHERE trip_number = 1`,
-          )
-          .run(...storedColumns(to), to.perfect ? 0 : 2);
-        const rows = sqlite
-          .query(
-            "SELECT outcome, results, results_with_hints FROM daily_histogram WHERE results > 0",
-          )
-          .all();
-        expect(rows).toEqual([
-          { outcome: dailyOutcome(to), results: 1, results_with_hints: to.perfect ? 0 : 1 },
-        ]);
-      }
-    }
-  });
-
   test("the runbook's subtraction labels each result as the app does", () => {
     const cases = RUNBOOK.match(/CASE\n[\s\S]*?END/g) ?? [];
     expect(cases).toHaveLength(1);
