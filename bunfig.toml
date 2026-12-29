@@ -2,4 +2,4 @@
 exact = true
 
 [test]
-preload = ["./src/testSupport/undiciDecompressShim.ts"]
+preload = ["./src/testSupport/undiciDecompressShim.ts", "./src/testSupport/productionBuildEnv.ts"]
