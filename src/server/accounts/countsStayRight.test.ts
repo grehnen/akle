@@ -8,8 +8,8 @@ import { api, DEC_20, testEnv } from "../testApi";
 
 /**
  * Random histories of several devices and accounts, run against the API and against a model of
- * what should count. The model never compares results in SQL or by their columns: it knows only
- * where each game stands on its pool's ladder.
+ * what should count: the first result each has in a pool, and the account's own when a player is
+ * merged into it.
  */
 
 const POOLS = [dailyPool(48), dailyPool(49), dailyPool(50), tripPool(), itineraryPool()];
@@ -27,10 +27,9 @@ const STEPS = 60;
 type Row = Record<string, unknown>;
 type Table = (typeof TABLES)[number];
 
-/** One game of a pool: where it stands on the ladder, and the row it is stored as. */
+/** One game of a pool, and the row it is stored as. */
 interface Game {
   pool: number;
-  rung: number;
   item: unknown;
   table: Table;
   /** Without its player and time received. */
@@ -41,7 +40,7 @@ interface Game {
 const GAMES: Game[][] = await Promise.all(
   POOLS.map(({ ladder, table }: RankedPool, pool) =>
     Promise.all(
-      ladder.flatMap((rung, index) =>
+      ladder.flatMap((rung) =>
         rung.map(async (item): Promise<Game> => {
           const { submit, sqlite } = api();
           await submit([item]);
@@ -50,7 +49,7 @@ const GAMES: Game[][] = await Promise.all(
             received_at: __,
             ...row
           } = sqlite.query(`SELECT * FROM ${table}`).get() as Row;
-          return { pool, rung: index, item, table, row };
+          return { pool, item, table, row };
         }),
       ),
     ),
@@ -87,10 +86,9 @@ class Model {
     return results;
   }
 
-  send(playerHash: string, game: Game, receivedAt: number, isAccount: boolean) {
+  send(playerHash: string, game: Game, receivedAt: number) {
     const results = this.resultsOf(playerHash);
-    const counted = results.get(game.pool);
-    if (counted && !(isAccount && game.rung > counted.game.rung)) return "duplicate";
+    if (results.has(game.pool)) return "duplicate";
     results.set(game.pool, { game, receivedAt });
     return "accepted";
   }
@@ -100,12 +98,7 @@ class Model {
     if (owner !== undefined && owner !== accountHash) return 409;
     const mine = this.resultsOf(accountHash);
     for (const [pool, theirs] of this.players.get(playerHash) ?? []) {
-      const own = mine.get(pool);
-      const wins =
-        !own ||
-        theirs.game.rung > own.game.rung ||
-        (theirs.game.rung === own.game.rung && theirs.receivedAt < own.receivedAt);
-      if (wins) mine.set(pool, theirs);
+      if (!mine.has(pool)) mine.set(pool, theirs);
     }
     this.players.delete(playerHash);
     this.claims.set(playerHash, accountHash);
@@ -164,7 +157,7 @@ async function run(seed: number, { removals }: { removals: boolean }) {
   const hashes = new Map(
     await Promise.all(DEVICES.map(async (id) => [id, await sha256Hex(id)] as const)),
   );
-  const seen = { merges: 0, repeats: 0, conflicts: 0, replaced: 0, late: 0, removed: 0 };
+  const seen = { merges: 0, repeats: 0, conflicts: 0, repeated: 0, late: 0, removed: 0 };
 
   const passTime = (ms: number) => {
     now += ms;
@@ -184,11 +177,8 @@ async function run(seed: number, { removals }: { removals: boolean }) {
         expect(response.status).toBe(401);
         continue;
       }
-      const had = new Set(model.players.get(hash)?.keys());
-      const answers = games.map((game) => model.send(hash, game, now, isAccount));
-      seen.replaced += games.filter(
-        ({ pool }, index) => answers[index] === "accepted" && had.has(pool),
-      ).length;
+      const answers = games.map((game) => model.send(hash, game, now));
+      seen.repeated += answers.filter((answer) => answer === "duplicate").length;
       expect(await response.json()).toEqual({ answers });
       if (random() < 0.5) wait();
     }

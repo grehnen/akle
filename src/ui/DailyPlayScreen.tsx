@@ -83,7 +83,7 @@ export function DailyPlayScreen({
     [storedHistory, graph, game],
   );
   const outcome = gameOutcome(review);
-  // The game on screen, not today's entry: that may be a better one from another device.
+  // The game on screen, not today's entry: that may be an earlier one from another device.
   const share =
     outcome && shareText({ tripNumber: trip.number, outcome, emojiLine: emojiLine(review.cards) });
 

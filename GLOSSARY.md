@@ -177,7 +177,7 @@ The share of a daily trip's pool whose result is as good as a player's or better
 _Avoid_: Rank, placement, Standing
 
 **Leaderboard** (in the UI: _Topplista_):
-A pool ranked from best to worst, with one result for every opted-in player: the first for a player without an **account**, the best for one with. Each is shown under the player's username or nickname, or as _Anonym_. A free-play trip link's ranks by wins, score and time, an itinerary link's by Standing, and tied results share a rank. A daily trip's ranks by outcome, then fewer hints, then whose result reached the server first; a backfilled result counts as finished when it was sent, and one that replaced a worse one when the better arrived.
+A pool ranked from best to worst, with one result for every opted-in player: their first, which for an **account** is the first to reach it from any of its devices. Each is shown under the player's username or nickname, or as _Anonym_. A free-play trip link's ranks by wins, score and time, an itinerary link's by Standing, and tied results share a rank. A daily trip's ranks by outcome, then fewer hints, then whose result reached the server first; a backfilled result counts as finished when it was sent.
 _Avoid_: High score list, ranking, scoreboard
 
 **Nickname** (in the UI: _Smeknamn_):
@@ -185,7 +185,7 @@ The optional name a player without an **account** chooses to be shown by on ever
 _Avoid_: Display name, handle, alias, username (an account's)
 
 **Account** (in the UI: _konto_):
-An optional identity a player can sign in to on several devices, proved by an email address or a **passkey**. It is one player on every leaderboard, always opted in, with a **username**, a synced history and **friends**; its best result counts in each pool. Playing never needs one.
+An optional identity a player can sign in to on several devices, proved by an email address or a **passkey**. It is one player on every leaderboard, always opted in, with a **username**, a synced history and **friends**; its first result counts in each pool. Playing never needs one.
 _Avoid_: User, profile, membership
 
 **Username** (in the UI: _användarnamn_):
@@ -205,11 +205,11 @@ One browser being signed in to an **account**, from logging in until it signs ou
 _Avoid_: Login (that starts one), connection
 
 **Sync** (in the UI: _synka_):
-Bringing the finished daily trips of an **account**'s devices together, so that each shows the same personal stats; for a trip finished on more than one, the best game stays. Unfinished games, saved games and drafts stay on their device.
+Bringing the finished daily trips of an **account**'s devices together, so that each shows the same personal stats; for a trip finished on more than one, the first game to reach the account stays. Unfinished games, saved games and drafts stay on their device.
 _Avoid_: Backfill (that goes to the pools), backup, import
 
 **Merge** (in the UI: _slå ihop_):
-Making a device's player part of the **account** it signs in to: the better result counts in each pool, and the two count once from then on. Results the device hasn't sent yet go to the account too, and so does an unfinished daily trip once it is finished. It can't be undone.
+Making a device's player part of the **account** it signs in to: where both have a result in a pool the account's own counts, and the two count once from then on. Results the device hasn't sent yet go to the account too, and so does an unfinished daily trip once it is finished. It can't be undone.
 _Avoid_: Link, connect, import
 
 **Claimed player**:

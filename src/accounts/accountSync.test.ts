@@ -56,7 +56,7 @@ describe("syncing the history", () => {
     expect(readHistory(storage)).toEqual({ 50: PERFEKT });
   });
 
-  test("two devices end up with each other's trips, the best of each, and one streak", async () => {
+  test("two devices end up with each other's trips, the first of each, and one streak", async () => {
     const server = api();
     const phone = deviceOf(server, await server.signIn(), { 53: PERFEKT, 55: PLUS_ONE });
     const laptop = deviceOf(server, await server.signIn(), { 54: PLUS_ONE, 55: PERFEKT });
@@ -68,12 +68,12 @@ describe("syncing the history", () => {
     expect(phone.history()).toEqual({
       53: { ...PERFEKT, synced: true },
       54: { ...PLUS_ONE, ...FROM_SERVER },
-      55: { ...PERFEKT, ...FROM_SERVER },
+      55: { ...PLUS_ONE, synced: true },
     });
     expect(laptop.history()).toEqual({
       53: { ...PERFEKT, ...FROM_SERVER },
       54: { ...PLUS_ONE, synced: true },
-      55: { ...PERFEKT, synced: true },
+      55: { ...PLUS_ONE, ...FROM_SERVER },
     });
     for (const device of [phone, laptop]) {
       expect(deriveStats(device.history(), 56, {}).currentStreak).toBe(3);
@@ -154,20 +154,21 @@ describe("syncing the history", () => {
     } as unknown as History);
   });
 
-  test("a finish while the reply is on its way is left for the next round", async () => {
+  test("a finish while the reply is on its way isn't lost, and is synced too", async () => {
     const server = api();
-    const device = deviceOf(server, await server.signIn(), { 55: PLUS_ONE });
+    const device = deviceOf(server, await server.signIn(), { 54: PLUS_ONE });
     device.recorder.intercept = () => {
-      keep(device.storage, "akle:history", { 55: PERFEKT });
+      device.recorder.intercept = undefined;
+      keep(device.storage, "akle:history", { 54: PLUS_ONE, 55: PERFEKT });
       return undefined;
     };
 
     await device.accountSync.sync("load");
-    expect(device.history()).toEqual({ 55: PERFEKT });
 
-    device.recorder.intercept = undefined;
-    await device.accountSync.sync("finish");
-    expect(device.history()).toEqual({ 55: { ...PERFEKT, synced: true } });
+    expect(device.history()).toEqual({
+      54: { ...PLUS_ONE, synced: true },
+      55: { ...PERFEKT, synced: true },
+    });
   });
 
   test("the revision isn't kept when the history couldn't be, so nothing goes missing", async () => {

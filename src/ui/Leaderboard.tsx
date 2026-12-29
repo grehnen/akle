@@ -20,7 +20,6 @@ import {
 import { boardName } from "./boardName";
 import { JoinCard } from "./JoinCard";
 import {
-  countedResultWord,
   type JoinedTabState,
   OWN_RESULT_NOTES,
   type OwnResultNote,
@@ -130,9 +129,7 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
       <LeaderboardTab
         state={state}
         ownResult={status === "counted" ? undefined : status}
-        otherResultCounted={
-          own !== null && !isDeviceResult(own) ? countedResultWord(caller) : undefined
-        }
+        otherResultCounted={own !== null && !isDeviceResult(own)}
         unrankedNote={status === "counted" && own === null ? unrankedNote : undefined}
         onJoin={onJoin}
         onRetry={() => {
@@ -164,7 +161,7 @@ type LeaderboardTabProps<Row extends LeaderboardRowBase> = {
   /** Set when the player's own result isn't counted (yet): the board shows without _Du_. */
   ownResult?: OwnResultNote;
   /** Which result counts, set when it isn't the one on the device: a note says so. */
-  otherResultCounted?: string;
+  otherResultCounted?: boolean;
   /** Set when the player's own result counts in the pool but isn't on the board. */
   unrankedNote?: string;
   onJoin: () => void;
@@ -229,7 +226,7 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
           )}
           {ownResult && <p className="leaderboard-note">{OWN_RESULT_NOTES[ownResult]}</p>}
           {!ownResult && otherResultCounted && noFriendsShown !== "no-friends" && (
-            <p className="leaderboard-note">Topplistan räknar ditt {otherResultCounted} resultat</p>
+            <p className="leaderboard-note">Topplistan räknar ditt första resultat</p>
           )}
           {unrankedNote && <p className="leaderboard-note">{unrankedNote}</p>}
           {renderNickname?.(board.nickname)}
