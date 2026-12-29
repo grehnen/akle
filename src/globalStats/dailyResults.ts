@@ -24,7 +24,8 @@ export function dailyResult(tripNumber: number, item: ResultItem): UnsentResult 
 /**
  * The daily trips awaiting sending, newest first. Today's trip goes out as a full game while
  * the game slot still holds it; any other entry has only its emoji line, and goes out in the
- * short form backfill sends.
+ * short form backfill sends. So does today's when another tab has played it again since: the slot
+ * then has that game, and the history the first.
  */
 export const unsentDailyResults: ResultSource = (storage: KeyValueStorage) => {
   const slot = readGameSlot(storage);
@@ -35,7 +36,9 @@ export const unsentDailyResults: ResultSource = (storage: KeyValueStorage) => {
     .map(({ tripNumber, entry }) =>
       dailyResult(
         tripNumber,
-        slot?.tripNumber === tripNumber
+        slot?.tripNumber === tripNumber &&
+          slot.guesses.length === Array.from(entry.emojiLine).length &&
+          slot.hintsTaken === entry.hintsUsed
           ? {
               format: RESULTS_FORMAT,
               kind: "daily",

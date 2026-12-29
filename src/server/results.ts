@@ -4,6 +4,7 @@ import {
   type ResultAnswer,
   type ResultsResponse,
 } from "../api/contract";
+import { storeNewEntries } from "./accounts/historyEntries";
 import type { D1Database, D1PreparedStatement } from "./d1";
 import { deriveBackfilledDaily, insertDailyResult, replayDailyGame } from "./dailyResult";
 import type { GameData } from "./gameData";
@@ -15,9 +16,12 @@ import { insertResult } from "./leaderboard";
 import { replayTripGame, TRIP_BOARD } from "./tripResult";
 import type { GameContext } from "./requestContext";
 
-/** An item that replayed and can count: the insert that stores it, unless it's a duplicate. */
+/**
+ * An item that replayed and can count: the statements that store it, unless it's a duplicate. The
+ * last one returns a row if it counted.
+ */
 type ReplayedItem = {
-  insert(db: D1Database, player: Player, receivedAt: number): D1PreparedStatement;
+  store(db: D1Database, player: Player, receivedAt: number): D1PreparedStatement[];
 };
 
 /** `POST /api/results`: replays each item and stores what counts, answering each in order. */
@@ -38,10 +42,13 @@ export async function submitResults(context: GameContext): Promise<Response> {
     const statements: D1PreparedStatement[] = [
       // The first accepted result from an unknown ID makes it a player.
       insertPlayer(db, player, calendarDay(receivedAt)),
-      ...accepted.map((result) => result.insert(db, player, receivedAt)),
     ];
+    const counting = accepted.map((result) => {
+      statements.push(...result.store(db, player, receivedAt));
+      return statements.length - 1;
+    });
     const outcomes = await db.batch(statements);
-    stored = outcomes.slice(1).map((outcome) => outcome.results.length > 0);
+    stored = counting.map((index) => outcomes[index]!.results.length > 0);
   }
 
   let next = 0;
@@ -62,14 +69,14 @@ async function replayItem(
     const result = await replayItinerary(data, receivedAt, decoded.link, decoded.games);
     return (
       result && {
-        insert: (db, player, at) => insertResult(db, ITINERARY_BOARD, player, result, at),
+        store: (db, player, at) => [insertResult(db, ITINERARY_BOARD, player, result, at)],
       }
     );
   }
   if (decoded.kind === "trip") {
     const result = await replayTripGame(data, receivedAt, decoded.link, decoded.game);
     return (
-      result && { insert: (db, player, at) => insertResult(db, TRIP_BOARD, player, result, at) }
+      result && { store: (db, player, at) => [insertResult(db, TRIP_BOARD, player, result, at)] }
     );
   }
   const result =
@@ -82,7 +89,16 @@ async function replayItem(
           decoded.hints,
         )
       : await replayDailyGame(data, receivedAt, decoded.trip, decoded.game);
-  return result && { insert: (db, player, at) => insertDailyResult(db, player, result, at) };
+  return (
+    result && {
+      store: (db, player, at) => [
+        ...(player.accountId === undefined
+          ? []
+          : [storeNewEntries(db, player.accountId, [result])]),
+        insertDailyResult(db, player, result, at),
+      ],
+    }
+  );
 }
 
 function parseItems(body: string): unknown[] | undefined {
