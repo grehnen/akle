@@ -175,7 +175,7 @@ describe("today's trip, already finished on another device", () => {
     expect(read(storage, "akle:history")[56].emojiLine).toBe("🟥🟥✅✅✅✅");
   });
 
-  test("a better finish here is the one that counts", async () => {
+  test("a better finish here doesn't count, as the first one does", async () => {
     const server = api();
     const ada = await server.signIn();
     const storage = signedInTo(ada);
@@ -184,10 +184,8 @@ describe("today's trip, already finished on another device", () => {
     const tab = await openTab(storage, recordingFetch(server, { cookie: ada.cookie }).fetch);
     await play(tab, PERFECT);
 
-    expect(read(storage, "akle:history")[56]).toMatchObject({
-      ...PERFEKT,
-      sent: { answer: "accepted" },
-    });
+    expect(await shared(tab)).toContain("✅✅✅✅");
+    expect(read(storage, "akle:history")[56]).toEqual(PLUS_TWO);
   });
 });
 

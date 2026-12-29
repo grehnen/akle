@@ -56,16 +56,11 @@ export async function checkEntries(
   return { rows, rejected: [...rejected] };
 }
 
-/** What a trip's entries are compared by, best first: as `betterHistoryEntry`, for one distance. */
-const rankOf = (entry: "excluded" | "history_entries") =>
-  `(${entry}.won, ${entry}.perfect, -ifnull(${entry}.extra, 0), -ifnull(${entry}.away, 0),
-    -${entry}.hints_used)`;
-
 /**
- * Stores each entry the account has none for, or a worse one, and returns a row for each it
- * stored. It is one statement however many entries there are, and running it again changes nothing.
+ * Stores each entry of a trip the account has none for, and returns a row for each it stored. It is
+ * one statement however many entries there are, and running it again changes nothing.
  */
-export function storeBetterEntries(
+export function storeNewEntries(
   db: D1Database,
   accountId: string,
   rows: readonly HistoryRow[],
@@ -78,10 +73,7 @@ export function storeBetterEntries(
        SELECT ?1, value ->> 'trip', value ->> 'emojiLine', value ->> 'hints', value ->> 'won',
          value ->> 'extra', value ->> 'away', value ->> 'perfect'
        FROM json_each(?2) WHERE true
-       ON CONFLICT (account_id, trip_number) DO UPDATE SET
-         emoji_line = excluded.emoji_line, hints_used = excluded.hints_used, won = excluded.won,
-         extra = excluded.extra, away = excluded.away, perfect = excluded.perfect
-       WHERE ${rankOf("excluded")} > ${rankOf("history_entries")}
+       ON CONFLICT (account_id, trip_number) DO NOTHING
        RETURNING trip_number`,
     )
     .bind(accountId, JSON.stringify(rows));

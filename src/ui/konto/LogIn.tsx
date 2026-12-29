@@ -47,8 +47,8 @@ export function LogIn({
       <EmailForm fetch={fetch} onSent={onSent}>
         <p>
           Vi mejlar en engångskod. Finns det inget konto med adressen skapar du ett i nästa steg.
-          Det du har spelat klart på den här enheten läggs till i kontot, och bästa resultatet
-          räknas.
+          Det du har spelat klart på den här enheten läggs till i kontot. Har kontot redan ett
+          resultat för samma resa gäller det.
         </p>
         <LoginCookieNote />
       </EmailForm>

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import type { ApiReply } from "../globalStats/apiClient";
-import { type Caller, isAccountCaller } from "../globalStats/caller";
+import type { Caller } from "../globalStats/caller";
 import { useSignInsSinceOver } from "./useSignInsSinceOver";
 
 /**
@@ -69,10 +69,6 @@ export function useJoinedLoad<Loaded>(
   const fresh = shown && shown.key.every((part, index) => part === key[index]);
   return fresh ? shown.state : { kind: "loading" };
 }
-
-/** Which of a player's results counts: an account's best, else the first the server got. */
-export const countedResultWord = (caller: Caller | undefined) =>
-  isAccountCaller(caller) ? "bästa" : "första";
 
 /** Why the player's own row isn't marked: their result is still unsent, or can't count. */
 export type OwnResultNote = "unsent" | "not-counted";

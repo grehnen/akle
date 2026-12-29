@@ -6,12 +6,7 @@ import {
 import { emptyAnswer, json, readJsonObject } from "../../http";
 import type { SessionContext } from "../../requestContext";
 import type { Route } from "../../route";
-import {
-  checkEntries,
-  readHistoryEntries,
-  readRevision,
-  storeBetterEntries,
-} from "../historyEntries";
+import { checkEntries, readHistoryEntries, readRevision, storeNewEntries } from "../historyEntries";
 
 export const syncRoutes: Route[] = [
   {
@@ -24,8 +19,8 @@ export const syncRoutes: Route[] = [
 ];
 
 /**
- * `POST /api/account/sync`: stores what the device finished, where it is better than what the
- * account has, and answers with the whole history unless the device is sure to have all of it.
+ * `POST /api/account/sync`: stores the trips the device finished that the account doesn't
+ * have, and answers with the whole history unless the device is sure to have all of it.
  */
 async function syncHistory(context: SessionContext): Promise<Response> {
   const { request, db, session, gameData, receivedAt } = context;
@@ -38,7 +33,7 @@ async function syncHistory(context: SessionContext): Promise<Response> {
   const { accountId, username } = session;
   const { rows, rejected } = await checkEntries(gameData, receivedAt, sent);
   const [stored, account, requests] = await db.batch([
-    storeBetterEntries(db, accountId, rows),
+    storeNewEntries(db, accountId, rows),
     readRevision(db, accountId),
     db
       .prepare(
@@ -56,7 +51,7 @@ async function syncHistory(context: SessionContext): Promise<Response> {
   };
 
   // Each change adds one to the revision, so this holds only when nobody else made any. An entry
-  // that changed nothing met one at least as good, which the device may not have.
+  // that changed nothing met an earlier one, which the device may not have.
   const changes = stored!.results.length;
   const upToDate =
     seen !== null && changes === rows.length && Number(revision) === Number(seen) + changes;

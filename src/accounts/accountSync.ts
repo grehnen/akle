@@ -13,7 +13,6 @@ import { answered, forgetRejected } from "../globalStats/sentMarker";
 import { itinerarySaveList } from "../freePlay/itinerarySaves";
 import { tripSaveList } from "../freePlay/tripSaves";
 import { type History, type HistoryEntry, readHistory, writeHistory } from "../progress/history";
-import { betterHistoryEntry } from "../progress/historyMerge";
 import { type KeyValueStorage, removeKey } from "../progress/storage";
 import { mergeDevicePlayer, syncHistory } from "./accountClient";
 import { SIGNED_IN_ACCOUNT_KEY } from "./accountsShown";
@@ -37,7 +36,8 @@ export type SyncOutcome = "synced" | "not-signed-in" | "signed-out" | "failed" |
 export type AccountSync = {
   /**
    * Sends the daily trips finished since last time and takes in what other devices have finished;
-   * the best game of each trip stays. Before that, merges a player ID left beside the account.
+   * the first game of each trip to reach the account stays. Before that, merges a player ID left
+   * beside the account.
    * Without an account on the device it does nothing at all.
    */
   sync(trigger: SyncTrigger): Promise<SyncOutcome>;
@@ -221,25 +221,20 @@ function firstRequestful(trips: SyncedTrip[]): SyncedTrip[] {
   return trips.slice(0, over === -1 ? MAX_SYNC_ENTRIES : over);
 }
 
-/** The device's history with the server's answer to `sent` taken in: of each trip, the best. */
+/** The device's history with the server's answer to `sent` taken in: its games count, whatever is here. */
 function withReply(history: History, reply: SyncResponse, sent: SyncedTrip[]): History {
   const updated = { ...history };
   const refused = new Set(reply.rejected);
   for (const trip of sent) {
     const entry = history[trip.trip];
-    // One finished anew since it was sent waits for the next round.
     if (!entry || !isSameGame(entry, trip)) continue;
     if (refused.has(trip.trip)) updated[trip.trip] = { ...entry, synced: "refused" };
     else if (!reply.entries) updated[trip.trip] = { ...entry, synced: true };
   }
   for (const stored of reply.entries ?? []) {
     const entry = updated[stored.trip];
-    const fromAccount = accountEntry(stored);
-    if (!entry || (!isSameGame(entry, stored) && betterHistoryEntry(fromAccount, entry))) {
-      updated[stored.trip] = fromAccount;
-    } else if (isSameGame(entry, stored) || !betterHistoryEntry(entry, fromAccount)) {
-      updated[stored.trip] = { ...entry, synced: true };
-    }
+    updated[stored.trip] =
+      entry && isSameGame(entry, stored) ? { ...entry, synced: true } : accountEntry(stored);
   }
   return updated;
 }

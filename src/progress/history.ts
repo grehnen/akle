@@ -2,7 +2,6 @@ import type { DailyTrip } from "../daily/dailyTrip";
 import { type Game, type GuessCard, reviewGame } from "../engine/game";
 import type { SendState } from "../globalStats/sentMarker";
 import type { GraphVersion } from "../graph/graphVersion";
-import { betterHistoryEntry } from "./historyMerge";
 import { type KeyValueStorage, readJson, writeJson } from "./storage";
 
 const HISTORY_KEY = "akle:history";
@@ -17,7 +16,7 @@ export type HistoryEntry = {
   /** One ✅/🟩/🟧/🟥 per counted guess, in guess order. */
   emojiLine: string;
   /**
-   * Set while signed in, once the account's history has this game or a better one of the trip;
+   * Set while signed in, once the account's history has the trip, by this game or an earlier one;
    * `refused` when the server wouldn't take it, so that it is only here. Unset is yet to be synced.
    */
   synced?: true | "refused";
@@ -38,8 +37,7 @@ export function readHistory(storage: KeyValueStorage): History {
 
 /**
  * The history with a finished game's entry added once; an unfinished game or an already recorded
- * trip is left alone. Only a synced entry, which may be another device's game, gives way to a
- * better one, which is then sent and synced anew.
+ * trip, which may be another device's game, is left alone.
  */
 export function withFinishedGame(
   history: History,
@@ -47,7 +45,7 @@ export function withFinishedGame(
   game: Game<DailyTrip>,
 ): History {
   const review = reviewGame(graph, game);
-  if (review.status === "playing") return history;
+  if (review.status === "playing" || history[game.trip.number] !== undefined) return history;
   const entry: HistoryEntry = {
     won: review.status === "won",
     extra: review.extra ?? null,
@@ -55,8 +53,6 @@ export function withFinishedGame(
     hintsUsed: review.hintsUsed,
     emojiLine: emojiLine(review.cards),
   };
-  const recorded = history[game.trip.number];
-  if (recorded && !(recorded.synced && betterHistoryEntry(entry, recorded))) return history;
   return { ...history, [game.trip.number]: entry };
 }
 

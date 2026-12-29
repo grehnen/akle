@@ -61,33 +61,30 @@ describe.each(POOLS)("merging a device's player into an account: %s", (_, { tabl
     expect(everything(server).daily_histogram).toEqual(counts);
   });
 
-  test("keeps the better of two results, whoever's it is, and the earlier of two equal", async () => {
-    const [worse, better] = [ladder[1]!, ladder[2]!];
-    for (const [first, second, kept] of [
-      [worse[0], better[0], "second"],
-      [better[0], worse[0], "first"],
-      [better[0], better.at(-1), "first"],
-    ] as const) {
+  test("keeps the account's own of two results, whichever is better or came first", async () => {
+    const [worse, better] = [ladder[1]![0], ladder[2]![0]];
+    for (const [accounts, players] of [
+      [worse, better],
+      [better, worse],
+    ]) {
       for (const accountFirst of [true, false]) {
         const server = api();
         const ada = await server.signIn();
-        const [one, two] = accountFirst
-          ? [ada.gameHeaders, byId(PLAYER_ID)]
-          : [byId(PLAYER_ID), ada.gameHeaders];
-        await send(server, one, first);
-        const [firstRow] = rows(server);
-        server.passTime(MINUTE);
-        await send(server, two, second);
-        const secondRow = rows(server).find(
-          (row) =>
-            (row as { received_at: number }).received_at >
-            (firstRow as { received_at: number }).received_at,
+        const sends = [
+          () => send(server, ada.gameHeaders, accounts),
+          () => send(server, byId(PLAYER_ID), players),
+        ];
+        for (const sendOne of accountFirst ? sends : sends.reverse()) {
+          await sendOne();
+          server.passTime(MINUTE);
+        }
+        const own = rows(server).find(
+          (row) => (row as { player_hash: string }).player_hash === ada.playerHash,
         );
 
         await merge(server, ada, { playerId: PLAYER_ID });
 
-        const expected = kept === "first" ? firstRow : secondRow;
-        expect(rows(server)).toEqual([{ ...expected, player_hash: ada.playerHash }]);
+        expect(rows(server)).toEqual([own!]);
       }
     }
   });
@@ -118,16 +115,16 @@ describe("a merged player", () => {
     return { server, ada };
   }
 
-  test("counts once in the distribution, with the better result and its hints", async () => {
+  test("counts once in the distribution, with the account's own result and its hints", async () => {
     const { server, ada } = await bothPlayed();
     expect(await pool(server)).toMatchObject({ players: 2, wins: 1 });
 
     await merge(server, ada, { playerId: PLAYER_ID });
 
     const { players, wins, rows } = await pool(server);
-    expect({ players, wins }).toEqual({ players: 1, wins: 1 });
+    expect({ players, wins }).toEqual({ players: 1, wins: 0 });
     expect(rows.filter((row: { results: number }) => row.results > 0)).toEqual([
-      { outcome: "+1", results: 1, withHints: 1 },
+      { outcome: "1 ifrån", results: 1, withHints: 1 },
     ]);
     expect(rows.filter((row: { withHints: number }) => row.withHints !== 0)).toHaveLength(1);
   });
@@ -228,7 +225,7 @@ describe("a merged player", () => {
     await merge(server, ada, { playerId: PLAYER_ID });
 
     expect(others()).toEqual(before);
-    expect(await pool(server)).toMatchObject({ players: 2, wins: 2 });
+    expect(await pool(server)).toMatchObject({ players: 2, wins: 1 });
   });
 });
 
