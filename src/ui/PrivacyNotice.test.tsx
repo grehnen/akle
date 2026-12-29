@@ -64,6 +64,18 @@ describe("the privacy notice", () => {
     );
   });
 
+  test("says what an emailed code leaves with Cloudflare, outside the EU, and on what basis", () => {
+    const notice = text(renderToStaticMarkup(<PrivacyNotice />));
+
+    expect(notice).toContain("se adressen och ämnesraden, med koden, i upp till 31 dagar.");
+    expect(notice).toContain(
+      "Cloudflare kan behandla mejladressen utanför EU. Överföringar till USA stöder sig på EU:s och USA:s ramverk för dataskydd (Data Privacy Framework), och andra på EU-kommissionens standardavtalsklausuler.",
+    );
+    expect(notice).toContain(
+      "vårt berättigade intresse av att kunna skicka koder och stoppa missbruk (artikel 6.1 f i dataskyddsförordningen). Du har rätt att invända mot det.",
+    );
+  });
+
   test("says no IP addresses are stored and no cookie without an account, that Cloudflare limits calls per IP address and uses IP addresses itself", () => {
     const markup = renderToStaticMarkup(<PrivacyNotice />);
     const notice = text(markup);
@@ -75,7 +87,8 @@ describe("the privacy notice", () => {
       "Cloudflare, som driver servern, tar emot din IP-adress när sidan och svaren skickas till dig, men Åkle loggar inga anrop. För att stoppa missbruk begränsar Cloudflare hur många anrop som kan göras från samma IP-adress på kort tid. Cloudflare får också använda IP-adresser för att skydda sina tjänster mot attacker, enligt Cloudflares integritetspolicy",
     );
     expect(markup).toContain('href="https://www.cloudflare.com/privacypolicy/"');
-    expect(notice).not.toContain("31 dagar");
+    // Only the log of sent emails is kept that long, not one of calls.
+    expect(notice.slice(0, notice.indexOf("Mejladressen och koden"))).not.toContain("31 dagar");
     expect(notice).toContain("IMY");
     expect(notice).toContain("13 år");
   });
