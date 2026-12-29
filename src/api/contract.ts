@@ -165,9 +165,9 @@ export interface ResultsRequest {
 
 /**
  * What became of one item: `accepted` and counted, `duplicate` (what already counts for the same
- * pool stays) or `rejected` (it can't count, and resending won't change that). Without an account
- * the first result counts, so any later one is a `duplicate`; for an account the best one does, so
- * a `duplicate` is one that is not better than what already counts.
+ * pool stays) or `rejected` (it can't count, and resending won't change that). The
+ * first result counts, so any later one is a `duplicate`, also from another of an account's
+ * devices.
  */
 export type ResultAnswer = "accepted" | "duplicate" | "rejected";
 

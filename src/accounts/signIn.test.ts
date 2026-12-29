@@ -87,7 +87,7 @@ describe("signing in", () => {
 
     expect(await poolPlayers(server, 55)).toBe(1);
     for (const device of [phone, laptop]) {
-      expect(device.history()).toMatchObject({ 54: PERFEKT, 55: PERFEKT });
+      expect(device.history()).toMatchObject({ 54: PERFEKT, 55: PLUS_ONE });
     }
   });
 

@@ -61,8 +61,8 @@ export function MergeQuestion({
         ihop den med {next}?
       </p>
       <Choice name="Slå ihop" primary busy={busy} onChoose={answer("merge")}>
-        Dagliga resor du har spelat klart på enheten läggs till i statistiken för {next}, och bästa
-        resultatet gäller.{" "}
+        Dagliga resor du har spelat klart på enheten läggs till i statistiken för {next}. Har {next}{" "}
+        redan spelat samma resa gäller det resultatet.{" "}
         {previous ? (
           <>
             Resultat som inte har skickats än, även från fria resor och resplaner, räknas för {next}

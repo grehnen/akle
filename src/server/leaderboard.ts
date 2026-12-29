@@ -22,8 +22,6 @@ export type BoardTable<Fields> = {
   ranking: Ranking;
   /** Every field a result stores besides those every such table has, in column order. */
   fields: StoredField<Fields>[];
-  /** Columns a result also fills in that no board shows. */
-  hiddenColumns?: string[];
 };
 
 type Ranking = { column: string; direction: "ASC" | "DESC" }[];
@@ -43,34 +41,10 @@ export function storedFields<Fields>(board: BoardTable<Fields>, record: Record<s
 /** The column holding a result's pool. */
 export const poolColumnOf = <Fields>({ poolColumn = "pool_key" }: BoardTable<Fields>) => poolColumn;
 
-/** Every column that makes up a result, whoever's it is and whichever pool it is in. */
-export const resultColumns = <Fields>({ fields, hiddenColumns = [] }: BoardTable<Fields>) => [
-  ...fields.map(({ column }) => column),
-  ...hiddenColumns,
-  "received_at",
-];
-
-/** The columns that say how good a result is: its ranking without the time it was received. */
-export const meritsOf = <Fields>({ ranking }: BoardTable<Fields>) =>
-  ranking.filter(({ column }) => column !== "received_at");
-
-/**
- * What an insert does when the player already has a result in the pool: nothing for a player
- * without an account, whose first result counts. An account's best counts: a result that ranks
- * ahead replaces the old one, time received included. That time itself never makes one better, so
- * an equal result, or the same one sent again, changes nothing.
- */
-export function onExistingResult<Fields>(board: BoardTable<Fields>, player: Player): string {
-  if (player.accountId === undefined) return "ON CONFLICT DO NOTHING";
-  const replaced = resultColumns(board).map((column) => `${column} = excluded.${column}`);
-  return `ON CONFLICT (${poolColumnOf(board)}, scoring_version, player_hash)
-    DO UPDATE SET ${replaced.join(", ")} WHERE ${ranksAhead(meritsOf(board), "excluded", board.table)}`;
-}
-
 /**
  * The insert for a result under the current scoring version. It hits the unique key when the
- * player already has one for the pool, and then follows `onExistingResult`; it returns a row only
- * when it stored the result.
+ * player already has one for the pool and then does nothing; it returns a row only when it
+ * stored one.
  */
 export function insertResult<Fields>(
   db: D1Database,
@@ -90,7 +64,7 @@ export function insertResult<Fields>(
       `INSERT INTO ${board.table} (pool_key, scoring_version, player_hash, ${columns.join(", ")},
          received_at)
        VALUES (${placeholders.join(", ")})
-       ${onExistingResult(board, player)} RETURNING pool_key`,
+       ON CONFLICT DO NOTHING RETURNING pool_key`,
     )
     .bind(result.poolKey, SCORING_VERSION, player.idHash, ...values, receivedAt);
 }
@@ -189,7 +163,7 @@ export async function readLeaderboard<Fields>(
  * alias: it is ahead in the first ranking column they differ in. A NULL never compares, so NULLs
  * tie with each other.
  */
-export function ranksAhead(ranking: Ranking, ahead: string, behind: string): string {
+function ranksAhead(ranking: Ranking, ahead: string, behind: string): string {
   const conditions = ranking.map(({ column, direction }, index) => {
     const equalBefore = ranking
       .slice(0, index)

@@ -1,7 +1,7 @@
 import type { D1Database } from "../d1";
 import { DAILY_BOARD } from "../dailyResult";
 import { ITINERARY_BOARD } from "../itineraryResult";
-import { type BoardTable, meritsOf, poolColumnOf, ranksAhead, resultColumns } from "../leaderboard";
+import { type BoardTable, poolColumnOf } from "../leaderboard";
 import type { Player } from "../player";
 import { TRIP_BOARD } from "../tripResult";
 
@@ -23,8 +23,9 @@ const outcomeOf = (row: string) => `CASE
 END`;
 
 /**
- * Merges a device's player into an account: the better result counts in every pool, the player
- * itself is deleted, and its ID stands for nobody from then on. Merging it again changes nothing.
+ * Merges a device's player into an account: its results count for the account in every pool where
+ * the account has none, the player itself is deleted, and its ID stands for nobody from then on.
+ * Merging it again changes nothing.
  * Answers false, with nothing changed, when another account already has the player; fails when the
  * account is gone.
  */
@@ -35,7 +36,8 @@ export async function mergePlayer(
 ): Promise<boolean> {
   const statements = [
     "INSERT INTO claimed_players (player_hash, account_id) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
-    ...mergeResults(DAILY_BOARD, [UNCOUNT_SHARED_DAILY_TRIPS]),
+    UNCOUNT_SHARED_DAILY_TRIPS,
+    ...mergeResults(DAILY_BOARD),
     ...mergeResults(TRIP_BOARD),
     ...mergeResults(ITINERARY_BOARD),
     `UPDATE players SET first_seen = merged.first_seen FROM players AS merged
@@ -56,18 +58,10 @@ const samePool = <Fields>(board: BoardTable<Fields>) =>
    AND theirs.${poolColumnOf(board)} = mine.${poolColumnOf(board)}
    AND theirs.scoring_version = mine.scoring_version`;
 
-/**
- * Moves one table's results. Where both have one, the account's row takes the better result, or
- * the earlier of two equal; `beforeDelete` then sees both rows before the other one goes.
- */
-function mergeResults<Fields>(board: BoardTable<Fields>, beforeDelete: string[] = []): string[] {
+/** Moves one table's results, but for those in pools where the account has its own. */
+function mergeResults<Fields>(board: BoardTable<Fields>): string[] {
   const { table } = board;
-  const taken = resultColumns(board).map((column) => `${column} = theirs.${column}`);
-  const ranked = [...meritsOf(board), { column: "received_at", direction: "ASC" as const }];
   return [
-    `UPDATE ${table} AS mine SET ${taken.join(", ")} FROM ${table} AS theirs
-     WHERE ${samePool(board)} AND ${ranksAhead(ranked, "theirs", "mine")}`,
-    ...beforeDelete,
     `DELETE FROM ${table} AS theirs WHERE theirs.player_hash = ${MERGED} AND EXISTS (
        SELECT 1 FROM ${table} AS mine WHERE ${samePool(board)}
      )`,
@@ -77,8 +71,7 @@ function mergeResults<Fields>(board: BoardTable<Fields>, beforeDelete: string[] 
 
 /**
  * Two players who are now one count once, so the merged player's result leaves the distribution
- * for every daily trip both have. The trigger has already moved the account's own count if it took
- * that result, and results that only change owner stay counted where they are.
+ * for every daily trip both have. Results that only change owner stay counted where they are.
  */
 const UNCOUNT_SHARED_DAILY_TRIPS = `UPDATE daily_histogram SET
     results = results - 1,

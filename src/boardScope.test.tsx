@@ -122,7 +122,7 @@ describe("Topplista for an account", () => {
     expect(line?.querySelector("button")).toBeNull();
   });
 
-  test("a counted result other than the device's is called the best, not the first", async () => {
+  test("a counted result other than the device's is called the first, as without an account", async () => {
     const server = api();
     const ada = await server.signIn("Ada");
     const kind = KINDS["a free-play trip"];
@@ -130,10 +130,10 @@ describe("Topplista for an account", () => {
     const { fetch } = recordingFetch(server, { cookie: ada.cookie });
 
     const panel = await showBoard(await kind.open(signedInTo(ada), fetch));
-    expect(panel.textContent).toContain("Topplistan räknar ditt bästa resultat");
+    expect(panel.textContent).toContain("Topplistan räknar ditt första resultat");
 
     await click(buttonNamed(panel, "Fördelning"));
-    expect(panel.textContent).toContain("Fördelningen räknar ditt bästa resultat");
+    expect(panel.textContent).toContain("Fördelningen räknar ditt första resultat");
   });
 });
 

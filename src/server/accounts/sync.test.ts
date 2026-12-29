@@ -8,8 +8,6 @@ import {
 } from "../../api/accountContract";
 import { guessLimit } from "../../engine/guessLimit";
 import type { History } from "../../progress/history";
-import type { ComparedEntry } from "../../progress/historyMerge";
-import { BETTER_HISTORY_CASES, EQUAL_HISTORY_CASES } from "../../progress/historyMergeCases";
 import { deriveStats } from "../../progress/stats";
 import { rowsWritten } from "../../testSupport/sqliteD1";
 import { api, type SignedInDevice } from "../testApi";
@@ -89,7 +87,7 @@ describe("a sync", () => {
     expect(caughtUp.entries?.map(({ trip }) => trip)).toEqual([48, 49, 50]);
   });
 
-  test("sends the better entry back when the device's own changed nothing", async () => {
+  test("sends the account's entry back when the device's own changed nothing", async () => {
     const server = api();
     const phone = await server.signIn();
     const { revision } = await sync(server, phone, [finished(50)]);
@@ -124,27 +122,21 @@ describe("a sync", () => {
     expect(rowsWritten(server.sqlite)).toBe(written);
   });
 
-  test("ends the same however many run at once", async () => {
-    const server = api();
-    const phone = await server.signIn();
-    const laptop = await server.signIn();
-    const worse = [finished(49), finished(50, "✅✅✅✅🟥")];
-    const better = [finished(49, "✅✅✅✅", 1), finished(50, "✅✅✅✅", 1)];
+  test("keeps the first of two games of a trip, however good the later one is", async () => {
+    const games = [finished(50), finished(50, "✅✅✅✅", 1), finished(50, "✅🟥✅✅✅")];
+    for (const first of games) {
+      const server = api();
+      const { entries: stored } = await sync(server, await server.signIn(), [first]);
+      const laptop = await server.signIn();
 
-    await Promise.all(
-      [worse, better, worse, better].map((entries, index) =>
-        sync(server, index % 2 ? laptop : phone, entries),
-      ),
-    );
+      for (const later of games) await sync(server, laptop, [later]);
 
-    const { entries } = await sync(server, phone, []);
-    expect(entries).toEqual([
-      { ...finished(49), won: true, extra: 0, perfect: true },
-      { ...finished(50, "✅✅✅✅", 1), won: true, extra: 0, perfect: false },
-    ]);
+      expect((await sync(server, laptop, [])).entries).toEqual(stored!);
+      expect(stored).toMatchObject([first]);
+    }
   });
 
-  test("keeps the better of one trip sent twice", async () => {
+  test("keeps the first of one trip sent several times at once", async () => {
     const server = api();
     const phone = await server.signIn();
 
@@ -154,34 +146,33 @@ describe("a sync", () => {
       finished(50, "✅✅✅✅🟥🟥"),
     ]);
 
-    expect(entries?.map(({ emojiLine }) => emojiLine)).toEqual(["✅✅✅✅"]);
+    expect(entries?.map(({ emojiLine }) => emojiLine)).toEqual(["✅✅✅✅🟥"]);
   });
 
-  test("gives two devices the same history and streaks, whichever goes first", async () => {
-    const phoneTrips = [
+  test("gives two devices the same history and streaks, the first game of each trip", async () => {
+    const server = api();
+    const phone = await server.signIn();
+    const laptop = await server.signIn();
+    await sync(server, phone, [
       finished(52),
       finished(54),
-      finished(55, "🟥🟥🟥🟥🟥🟥🟥🟥🟥"),
+      finished(55, "✅✅✅✅🟥"),
       finished(56),
-    ];
-    const laptopTrips = [finished(53), finished(54, "✅✅✅✅🟥"), finished(55, "✅✅✅✅🟥")];
-    const bothOrders = [
-      [phoneTrips, laptopTrips],
-      [laptopTrips, phoneTrips],
-    ];
+    ]);
 
-    const histories = await Promise.all(
-      bothOrders.map(async ([first, second]) => {
-        const server = api();
-        await sync(server, await server.signIn(), first!);
-        return (await sync(server, await server.signIn(), second!)).entries!;
-      }),
-    );
+    const onLaptop = (
+      await sync(server, laptop, [
+        finished(53),
+        finished(54, "✅✅✅✅🟥"),
+        finished(55, "🟥🟥🟥🟥🟥🟥🟥🟥🟥"),
+      ])
+    ).entries!;
 
-    expect(histories[1]).toEqual(histories[0]!);
+    expect((await sync(server, phone, [])).entries).toEqual(onLaptop);
     const history: History = Object.fromEntries(
-      histories[0]!.map(({ trip, hints, ...entry }) => [trip, { ...entry, hintsUsed: hints }]),
+      onLaptop.map(({ trip, hints, ...entry }) => [trip, { ...entry, hintsUsed: hints }]),
     );
+    expect(history[54]?.perfect).toBe(true);
     expect(deriveStats(history, 56, {})).toMatchObject({ currentStreak: 5, longestStreak: 5 });
   });
 
@@ -208,32 +199,6 @@ describe("a sync", () => {
 
     expect((await sync(server, ada, [])).friendRequests).toBe(1);
     expect((await sync(server, bo, [])).friendRequests).toBe(0);
-  });
-});
-
-describe("which of two games of a trip a sync keeps", () => {
-  const asSent = ({ emojiLine, hintsUsed }: ComparedEntry) => finished(50, emojiLine, hintsUsed);
-  const asStored = ({ hintsUsed, ...entry }: ComparedEntry) => ({
-    trip: 50,
-    hints: hintsUsed,
-    ...entry,
-  });
-  /** What the account has after two devices sent one game each, in this order. */
-  const keptOf = async (...games: [ComparedEntry, ComparedEntry]) => {
-    const server = api();
-    const phone = await server.signIn();
-    for (const game of games) await sync(server, phone, [asSent(game)]);
-    return (await sync(server, phone, [])).entries;
-  };
-
-  test.each(BETTER_HISTORY_CASES)("is $why", async ({ better, worse }) => {
-    expect(await keptOf(worse, better)).toEqual([asStored(better)]);
-    expect(await keptOf(better, worse)).toEqual([asStored(better)]);
-  });
-
-  test.each(EQUAL_HISTORY_CASES)("is the first of $why", async ({ one, other }) => {
-    expect(await keptOf(one, other)).toEqual([asStored(one)]);
-    expect(await keptOf(other, one)).toEqual([asStored(other)]);
   });
 });
 

@@ -208,7 +208,7 @@ export interface AccountExport extends PlayerExport {
     noticeDate: string;
     /** The SHA-256 of the email address; the address isn't stored. */
     emailHash: string;
-    /** How many times an entry of `history` was added or replaced. */
+    /** How many entries `history` has had added. */
     historyRevision: number;
   };
   passkeys: {
