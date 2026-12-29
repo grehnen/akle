@@ -1,4 +1,4 @@
-import { isAnythingParked } from "../../accounts/parkedDevice";
+import { isAnythingSetAside } from "../../accounts/setAsideDevice";
 import { readSignedInAccount } from "../../accounts/signedInAccount";
 import type { AccountDevice } from "../../accounts/signIn";
 import type { AccountResponse } from "../../api/accountContract";
@@ -38,7 +38,7 @@ export function SignedIn({
 }) {
   // Changed on another device, the name reaches this one with a sync.
   const username = readSignedInAccount(device.storage)?.username ?? account.username;
-  const setAside = isAnythingParked(device.storage);
+  const setAside = isAnythingSetAside(device.storage);
   const statisticsNow = setAside
     ? "Enheten visar sin egen statistik igen."
     : "Statistiken på enheten finns kvar.";

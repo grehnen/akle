@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { isAnythingParked } from "../../accounts/parkedDevice";
+import { isAnythingSetAside } from "../../accounts/setAsideDevice";
 import {
   forgetPendingInvite,
   keepPendingInvite,
@@ -243,7 +243,7 @@ function OpenAccountPage({
     );
   };
 
-  const setAside = isAnythingParked(storage);
+  const setAside = isAnythingSetAside(storage);
   const onDevice = readSignedInAccount(storage);
   const endedAccount = onDevice?.username;
   const withoutAccount = (onDevice !== undefined || setAside) && (

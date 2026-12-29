@@ -125,7 +125,7 @@ export async function readLeaderboard<Fields>(
         `SELECT ${selected}, players.nickname AS name, 1 AS you,
            (SELECT COUNT(*) FROM ${table} AS better
             WHERE ${inPool("better")}
-              AND ${ranksAhead(ranking, "better", "results")}) + 1 AS rank
+              AND (${betterThanOwn(ranking)})) + 1 AS rank
          FROM ${table} AS results JOIN players ON players.id_hash = results.player_hash
          WHERE ${pool} AND results.player_hash = ?3`,
       )
@@ -159,17 +159,17 @@ export async function readLeaderboard<Fields>(
 }
 
 /**
- * The SQL condition that row `ahead` ranks strictly ahead of row `behind`, both named by their
- * alias: it is ahead in the first ranking column they differ in. A NULL never compares, so NULLs
- * tie with each other.
+ * Whether a row `better` ranks strictly ahead of the caller's row `results`: ahead in the first
+ * ranking column they differ in. A NULL never compares, so NULLs tie with each other.
  */
-function ranksAhead(ranking: Ranking, ahead: string, behind: string): string {
-  const conditions = ranking.map(({ column, direction }, index) => {
-    const equalBefore = ranking
-      .slice(0, index)
-      .map((earlier) => `${ahead}.${earlier.column} IS ${behind}.${earlier.column}`);
-    const isAhead = `${ahead}.${column} ${direction === "DESC" ? ">" : "<"} ${behind}.${column}`;
-    return `(${[...equalBefore, isAhead].join(" AND ")})`;
-  });
-  return `(${conditions.join(" OR ")})`;
+function betterThanOwn(ranking: BoardTable<unknown>["ranking"]): string {
+  return ranking
+    .map(({ column, direction }, index) => {
+      const equalBefore = ranking
+        .slice(0, index)
+        .map((earlier) => `better.${earlier.column} IS results.${earlier.column}`);
+      const ahead = `better.${column} ${direction === "DESC" ? ">" : "<"} results.${column}`;
+      return `(${[...equalBefore, ahead].join(" AND ")})`;
+    })
+    .join(" OR ");
 }

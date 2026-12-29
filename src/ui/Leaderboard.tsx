@@ -58,7 +58,7 @@ type LeaderboardPanelProps<Row extends LeaderboardRowBase> = {
   session: GlobalStatsSession;
   /** Where the result on screen stands with the server; none while it has no save. */
   status: SendStatus | undefined;
-  /** Whether the counted row is the result on the device, else a note says which one counts. */
+  /** Whether the counted row is the result on the device, else a note says the first counts. */
   isDeviceResult: (own: Row) => boolean;
   /** The cells after a row's rank and name, such as its outcome, time and score. */
   renderCells: (row: Row) => ReactNode;
@@ -129,7 +129,7 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
       <LeaderboardTab
         state={state}
         ownResult={status === "counted" ? undefined : status}
-        otherResultCounted={own !== null && !isDeviceResult(own)}
+        firstResultCounted={own !== null && !isDeviceResult(own)}
         unrankedNote={status === "counted" && own === null ? unrankedNote : undefined}
         onJoin={onJoin}
         onRetry={() => {
@@ -160,8 +160,8 @@ type LeaderboardTabProps<Row extends LeaderboardRowBase> = {
   state: JoinedTabState<ShownBoard<Row>>;
   /** Set when the player's own result isn't counted (yet): the board shows without _Du_. */
   ownResult?: OwnResultNote;
-  /** Which result counts, set when it isn't the one on the device: a note says so. */
-  otherResultCounted?: boolean;
+  /** Set when the counted result isn't the one on the device: a note says the first counts. */
+  firstResultCounted?: boolean;
   /** Set when the player's own result counts in the pool but isn't on the board. */
   unrankedNote?: string;
   onJoin: () => void;
@@ -181,7 +181,7 @@ type LeaderboardTabProps<Row extends LeaderboardRowBase> = {
 export function LeaderboardTab<Row extends LeaderboardRowBase>({
   state,
   ownResult,
-  otherResultCounted,
+  firstResultCounted,
   unrankedNote,
   onJoin,
   onRetry,
@@ -225,7 +225,7 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
             </button>
           )}
           {ownResult && <p className="leaderboard-note">{OWN_RESULT_NOTES[ownResult]}</p>}
-          {!ownResult && otherResultCounted && noFriendsShown !== "no-friends" && (
+          {!ownResult && firstResultCounted && noFriendsShown !== "no-friends" && (
             <p className="leaderboard-note">Topplistan räknar ditt första resultat</p>
           )}
           {unrankedNote && <p className="leaderboard-note">{unrankedNote}</p>}

@@ -29,9 +29,9 @@ import {
  */
 
 /** Where the device keeps what is set aside, the latest last; usually nothing, or one. */
-const PARKED_KEY = "akle:parked";
+const SET_ASIDE_KEY = "akle:set-aside";
 
-type ParkedDevice = {
+type SetAsideDevice = {
   /** The player ID, for a device that had joined. */
   playerId?: string;
   /** The account the device had, whose session was over. */
@@ -50,33 +50,33 @@ type ParkedDevice = {
   game?: unknown;
 };
 
-function readParked(storage: KeyValueStorage): ParkedDevice[] {
-  const stored = readJson(storage, PARKED_KEY);
-  return Array.isArray(stored) ? (stored as ParkedDevice[]) : [];
+function readSetAside(storage: KeyValueStorage): SetAsideDevice[] {
+  const stored = readJson(storage, SET_ASIDE_KEY);
+  return Array.isArray(stored) ? (stored as SetAsideDevice[]) : [];
 }
 
-function writeParked(storage: KeyValueStorage, parked: ParkedDevice[]): void {
-  if (parked.length > 0) writeJson(storage, PARKED_KEY, parked);
-  else removeKey(storage, PARKED_KEY);
+function writeSetAside(storage: KeyValueStorage, aside: SetAsideDevice[]): void {
+  if (aside.length > 0) writeJson(storage, SET_ASIDE_KEY, aside);
+  else removeKey(storage, SET_ASIDE_KEY);
 }
 
 /** Whether statistics of the device's own are set aside, to come back at sign-out. */
-export const isAnythingParked = (storage: KeyValueStorage): boolean =>
-  readParked(storage).length > 0;
+export const isAnythingSetAside = (storage: KeyValueStorage): boolean =>
+  readSetAside(storage).length > 0;
 
 /**
  * Sets the device's player or account, its history, its daily game and its results aside, leaving
  * it with none of them and nothing to send. The free-play and resplan saves stay in their lists,
  * marked so that they are told from those of whoever plays next.
  */
-export function parkDevice(storage: KeyValueStorage): void {
-  const others = readParked(storage);
+export function setDeviceAside(storage: KeyValueStorage): void {
+  const others = readSetAside(storage);
   const playerId = readPlayerId(storage);
   const account = readSignedInAccount(storage);
   const lastAccount = readLastAccount(storage);
   const game = readJson(storage, GAME_KEY);
   const depth = others.length + 1;
-  const parked: ParkedDevice = {
+  const aside: SetAsideDevice = {
     ...(playerId !== undefined && { playerId }),
     ...(account && { account }),
     ...(lastAccount && { lastAccount }),
@@ -85,7 +85,7 @@ export function parkDevice(storage: KeyValueStorage): void {
     itineraries: setSavesAside(storage, itinerarySaveList, depth),
     ...(game !== undefined && { game }),
   };
-  writeParked(storage, [...others, parked]);
+  writeSetAside(storage, [...others, aside]);
   writeHistory(storage, {});
   removeKey(storage, GAME_KEY);
   removeKey(storage, PLAYER_KEY);
@@ -96,21 +96,21 @@ export function parkDevice(storage: KeyValueStorage): void {
  * results in the lists are settled. A device that has no account by then keeps what it has
  * finished itself beside what comes back.
  */
-export function unparkDevice(storage: KeyValueStorage): void {
-  const all = readParked(storage);
-  const parked = all.at(-1);
-  if (!parked) return;
+export function bringDeviceBack(storage: KeyValueStorage): void {
+  const all = readSetAside(storage);
+  const aside = all.at(-1);
+  if (!aside) return;
   const leaving = readSignedInAccount(storage) !== undefined;
-  writeHistory(storage, { ...(!leaving && readHistory(storage)), ...parked.history });
-  if (parked.game !== undefined) writeJson(storage, GAME_KEY, parked.game);
+  writeHistory(storage, { ...(!leaving && readHistory(storage)), ...aside.history });
+  if (aside.game !== undefined) writeJson(storage, GAME_KEY, aside.game);
   else if (leaving) removeKey(storage, GAME_KEY);
-  bringSavesBack(storage, tripSaveList, parked.trips, all.length, leaving);
-  bringSavesBack(storage, itinerarySaveList, parked.itineraries, all.length, leaving);
-  if (parked.playerId !== undefined) writeJson(storage, PLAYER_KEY, parked.playerId);
-  keepLastAccount(storage, parked.lastAccount);
-  writeParked(storage, all.slice(0, -1));
+  bringSavesBack(storage, tripSaveList, aside.trips, all.length, leaving);
+  bringSavesBack(storage, itinerarySaveList, aside.itineraries, all.length, leaving);
+  if (aside.playerId !== undefined) writeJson(storage, PLAYER_KEY, aside.playerId);
+  keepLastAccount(storage, aside.lastAccount);
+  writeSetAside(storage, all.slice(0, -1));
   // Last, as it is what other tabs go by.
-  if (parked.account) keepSignedInAccount(storage, parked.account);
+  if (aside.account) keepSignedInAccount(storage, aside.account);
   else forgetSignedInAccount(storage);
 }
 
