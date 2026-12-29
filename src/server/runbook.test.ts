@@ -55,10 +55,12 @@ const ROUTE = ["0102", "0103", "0104"];
 const TRIP_LINK = encodeLinkPayload({ versionOrdinal: 0, trips: [THERE] });
 const ITINERARY_LINK = encodeLinkPayload({ versionOrdinal: 0, trips: [THERE, BACK] });
 
+const LOSS = "🟥🟥🟥🟥🟥🟥🟥🟥✅";
+
 /** A live daily win with a hint, a backfilled daily loss, a trip and an itinerary. */
 const ONE_OF_EACH = [
   { format: 1, kind: "daily", trip: 50, guesses: ["B", "X1", "C", "D", "E"], hints: 1 },
-  { format: 1, kind: "daily-backfill", trip: 49, emojiLine: "🟥🟥🟥🟥🟥🟥🟥🟥✅", hints: 0 },
+  { format: 1, kind: "daily-backfill", trip: 49, emojiLine: LOSS, hints: 0 },
   { format: 1, kind: "trip", link: TRIP_LINK, guesses: ROUTE, hints: 0 },
   {
     format: 1,
@@ -131,7 +133,7 @@ async function withFullAccount() {
   });
   await post(
     "/api/account/sync",
-    JSON.stringify({ revision: null, entries: [{ trip: 49, emojiLine: "✅✅✅✅", hints: 0 }] }),
+    JSON.stringify({ revision: null, entries: [{ trip: 49, emojiLine: LOSS, hints: 0 }] }),
     { ...ada.gameHeaders, Origin: TEST_SITE },
   );
   const ask = (from: SignedInDevice, username: string) =>
@@ -205,7 +207,7 @@ describe("the maintainer runbook", () => {
     expect([daily, trips, itineraries].map((rows) => rows!.length)).toEqual([2, 1, 1]);
     expect(players).toMatchObject([{ id_hash: ada.playerHash, nickname: "Ada" }]);
     expect(accounts).toMatchObject([{ id: ada.id, notice_date: "2026-12-20" }]);
-    expect(history).toMatchObject([{ trip_number: 49, emoji_line: "✅✅✅✅" }]);
+    expect(history).toMatchObject([{ trip_number: 49, emoji_line: LOSS }]);
     expect(passkeys).toMatchObject([{ public_key: "public key", counter: 3 }]);
     expect(sessions).toHaveLength(1);
     expect(codes).toMatchObject([{ created_at: DEC_20, attempts: 1 }]);

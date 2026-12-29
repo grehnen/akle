@@ -10,7 +10,7 @@ import type { Player } from "./player";
 import { type SubmittedGame, replayGame } from "./replay";
 import { SCORING_VERSION } from "./scoringVersion";
 
-/** The derived values a daily result is stored as; the game itself is thrown away. */
+/** The derived values a daily result is stored as; the guesses themselves are thrown away. */
 export interface DailyResult {
   trip: number;
   won: boolean;
@@ -20,6 +20,8 @@ export interface DailyResult {
   away?: number;
   perfect: boolean;
   hintsUsed: number;
+  /** One mark per guess: only an account's history keeps it. */
+  emojiLine: string;
   /** Sent in backfill as an emoji line, only checked for plausibility, not replayed. */
   backfilled?: true;
 }
@@ -46,6 +48,7 @@ export async function replayDailyGame(
     ...(won ? { extra: review.extra } : { away: review.away }),
     perfect: review.perfect,
     hintsUsed: review.hintsUsed,
+    emojiLine: review.cards.map(({ feedback }) => feedback).join(""),
   };
 }
 
@@ -80,6 +83,7 @@ export async function deriveBackfilledDaily(
     ...(won ? { extra } : { away: distance - onRoute }),
     perfect: won && hintsUsed === 0 && feedback.every((mark) => mark === "✅"),
     hintsUsed,
+    emojiLine,
     backfilled: true,
   };
 }
@@ -99,7 +103,8 @@ async function openedDailyTrip(data: GameData, receivedAt: number, tripNumber: n
 /**
  * The insert for a daily result under the current scoring version. It hits the unique key when
  * the player already has one for the trip and then does nothing, so the histogram's trigger never
- * counts a duplicate; it returns a row only when it stored one.
+ * counts a duplicate; it returns a row only when it stored one. An account's result counts only
+ * when its history has that very game, so that is stored first (`storeNewEntries`).
  */
 export function insertDailyResult(
   db: D1Database,
@@ -111,7 +116,11 @@ export function insertDailyResult(
     .prepare(
       `INSERT INTO daily_results (trip_number, scoring_version, player_hash, won, extra, away,
          perfect, hints_used, backfilled, received_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
+       WHERE ?11 IS NULL OR EXISTS (
+         SELECT 1 FROM history_entries WHERE account_id = ?11 AND trip_number = ?1
+           AND emoji_line = ?12 AND hints_used = ?8
+       )
        ON CONFLICT DO NOTHING RETURNING trip_number`,
     )
     .bind(
@@ -125,6 +134,8 @@ export function insertDailyResult(
       result.hintsUsed,
       result.backfilled ? 1 : 0,
       receivedAt,
+      player.accountId ?? null,
+      result.emojiLine,
     );
 }
 

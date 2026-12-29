@@ -10,11 +10,14 @@ import type { GlobalStatsSession } from "./useGlobalStatsSession";
 export function DailyLeaderboardPanel({
   tripNumber,
   status,
+  earlierGameCounts,
   session,
 }: {
   tripNumber: number;
   /** Where the player's own result stands with the server; none if they didn't play the trip. */
   status: SendStatus | undefined;
+  /** Whether the game on screen isn't the one that counts. */
+  earlierGameCounts: boolean;
   session: GlobalStatsSession;
 }) {
   return (
@@ -25,8 +28,7 @@ export function DailyLeaderboardPanel({
       resultKey={dailyResultKey(tripNumber)}
       session={session}
       status={status}
-      // A daily trip is played once, so the counted result is always the device's.
-      isDeviceResult={() => true}
+      isDeviceResult={() => !earlierGameCounts}
       // Leaving takes the result off the board but not out of the counts, and rejoining never resends it.
       unrankedNote="Ditt resultat räknas bara i fördelningen"
       renderCells={(row: DailyLeaderboardRow) => <RowOutcome row={row} />}
