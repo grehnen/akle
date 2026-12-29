@@ -5,7 +5,12 @@ import {
   NICKNAME_MIN_GRAPHEMES,
 } from "../../engine/nickname";
 import type { PasskeyAttempt } from "../../accounts/passkeys";
-import { MAX_FRIENDS, MAX_PASSKEYS, MAX_WAITING_REQUESTS } from "../../api/accountContract";
+import {
+  LOGIN_CODE_DIGITS,
+  MAX_FRIENDS,
+  MAX_PASSKEYS,
+  MAX_WAITING_REQUESTS,
+} from "../../api/accountContract";
 import type { ApiReply } from "../../globalStats/apiClient";
 
 /** What went wrong with a field's form, and whether it is what the field holds. */
@@ -19,7 +24,7 @@ const failed = (message: string): FieldError => ({ message, valueRefused: false 
 const UNREACHABLE = "Åkles server går inte att nå. Kontrollera anslutningen och försök igen.";
 
 export const NO_ADDRESS = refusedValue("Skriv en giltig mejladress.");
-export const NOT_A_CODE = refusedValue("Koden har 8 siffror.");
+export const NOT_A_CODE = refusedValue(`Koden har ${LOGIN_CODE_DIGITS} siffror.`);
 export const CODE_GONE = refusedValue("Koden gäller inte längre. Skicka en ny.");
 export const WRONG_ACCOUNT = refusedValue(
   "Den adressen hör inte till kontot. Skriv adressen du loggar in med, så skickar vi en ny kod.",

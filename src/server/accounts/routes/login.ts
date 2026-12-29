@@ -5,7 +5,7 @@ import {
   type LoginVerifyResponse,
   MAX_ACCOUNT_BODY_BYTES,
 } from "../../../api/accountContract";
-import { emptyAnswer, json, readJsonObject } from "../../http";
+import { emptyAnswer, json, readJsonObject, tooMany } from "../../http";
 import type { OpenContext } from "../../requestContext";
 import type { Route } from "../../route";
 import { accountByEmailHash, readUsername, signUp, suggestedUsername } from "../accounts";
@@ -27,9 +27,6 @@ function isCalendarDate(value: unknown): value is string {
   const time = Date.parse(value);
   return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
 }
-
-const tooMany = (retryAfterSeconds: number) =>
-  emptyAnswer(429, { "Retry-After": String(retryAfterSeconds) });
 
 /** `POST /api/login/code` */
 async function requestCode({ request, db, receivedAt, loginDelivery }: OpenContext) {

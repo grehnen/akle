@@ -18,6 +18,10 @@ export function emptyAnswer(status: number, headers: Record<string, string> = {}
   return new Response(null, { status, headers: { "Cache-Control": "no-store", ...headers } });
 }
 
+/** Asked too often: try again in so many seconds. */
+export const tooMany = (retryAfterSeconds: number): Response =>
+  emptyAnswer(429, { "Retry-After": String(retryAfterSeconds) });
+
 /** The body as text, or undefined when it's over `limit` bytes, which is never read in full. */
 export async function readBody(request: Request, limit: number): Promise<string | undefined> {
   const declared = Number(request.headers.get("Content-Length"));

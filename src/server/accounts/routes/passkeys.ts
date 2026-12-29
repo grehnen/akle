@@ -3,7 +3,7 @@ import {
   type PasskeyLoginResponse,
   type PasskeyResponse,
 } from "../../../api/accountContract";
-import { emptyAnswer, json, readJsonObject } from "../../http";
+import { emptyAnswer, json, readJsonObject, tooMany } from "../../http";
 import type { Route } from "../../route";
 import { secondsOverClientLimit } from "../clientLimit";
 import {
@@ -26,7 +26,7 @@ export const passkeysRoutes: Route[] = [
     access: "open",
     handle: async ({ request, db, site, receivedAt }) => {
       const retryAfter = secondsOverClientLimit("passkey-options", request, receivedAt);
-      if (retryAfter !== undefined) return emptyAnswer(429, { "Retry-After": String(retryAfter) });
+      if (retryAfter !== undefined) return tooMany(retryAfter);
       const options = await startPasskeyLogin(db, site, receivedAt);
       return options ? json(options) : emptyAnswer(503);
     },
