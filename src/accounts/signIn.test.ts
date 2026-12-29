@@ -25,7 +25,7 @@ import {
   signIn,
   THERE,
 } from "../testSupport/accountBrowser";
-import { isAnythingParked } from "./parkedDevice";
+import { isAnythingSetAside } from "./setAsideDevice";
 import {
   cancelSignIn,
   checkSession,
@@ -706,7 +706,7 @@ describe("Håll isär", () => {
     await signIn(server, device, "Bo", "keep-apart");
 
     expect(Object.keys(device.history())).toEqual(["50"]);
-    expect(isAnythingParked(device.storage)).toBe(true);
+    expect(isAnythingSetAside(device.storage)).toBe(true);
     expect(device.storage.getItem("akle:game")).toBeNull();
     expect(device.recorder.calls()).not.toContain("POST /api/results");
     expect(device.recorder.calls()).not.toContain("POST /api/account/device");
@@ -762,10 +762,10 @@ describe("Håll isär", () => {
       keep(device.storage, "akle:history", { ...device.history(), 52: PERFEKT });
       expect(await signOut(device)).toBe("unsent");
       expect(read(device.storage, "akle:account").username).toBe("Bo");
-      expect(isAnythingParked(device.storage)).toBe(true);
+      expect(isAnythingSetAside(device.storage)).toBe(true);
       expect(device.history()[52]).toMatchObject(PERFEKT);
     }
-    expect(read(device.storage, "akle:parked")).toEqual(before["akle:parked"]);
+    expect(read(device.storage, "akle:set-aside")).toEqual(before["akle:set-aside"]);
 
     device.recorder.intercept = undefined;
     expect(await signOut(device)).toBe("signed-out");
@@ -889,7 +889,7 @@ describe("Håll isär", () => {
     expect(await signOut(device)).toBe("signed-out");
     // Bo's session is still over, so the game not yet sent waits for Bo.
     expect(device.everything()).toEqual(bos);
-    expect(isAnythingParked(device.storage)).toBe(true);
+    expect(isAnythingSetAside(device.storage)).toBe(true);
 
     expect(await continueWithoutAccount(device, { losing: true })).toBe("left");
     expect(device.everything()).toEqual(adas);
@@ -914,8 +914,8 @@ describe("Håll isär", () => {
     await settle();
 
     expect(device.history()).toEqual({});
-    const [parked] = read(device.storage, "akle:parked");
-    expect(Object.keys(parked.history)).toEqual(["50", "53"]);
+    const [aside] = read(device.storage, "akle:set-aside");
+    expect(Object.keys(aside.history)).toEqual(["50", "53"]);
     const bosEntries = server.sqlite
       .query("SELECT COUNT(*) AS n FROM history_entries WHERE account_id = ?")
       .get(bo.id);
@@ -929,7 +929,7 @@ describe("Håll isär", () => {
     const before = device.everything();
     const { setItem } = device.storage;
     device.storage.setItem = (key, value) => {
-      if (key === "akle:parked") throw new Error("QuotaExceededError");
+      if (key === "akle:set-aside") throw new Error("QuotaExceededError");
       setItem(key, value);
     };
 
@@ -1060,7 +1060,7 @@ describe("deleting the account", () => {
 
       expect(await deleteAccount(device)).toBe("deleted");
 
-      expect(isAnythingParked(device.storage)).toBe(true);
+      expect(isAnythingSetAside(device.storage)).toBe(true);
       makeRoom();
       expect(await continueWithoutAccount(device)).toBe("left");
       expect(device.everything()).toEqual(before);

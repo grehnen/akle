@@ -14,7 +14,7 @@ import { readGameSlot } from "../progress/savedGame";
 import type { KeyValueStorage } from "../progress/storage";
 import { endSession, eraseAccount, loadAccount } from "./accountClient";
 import { unsyncedTrips } from "./accountSync";
-import { isAnythingParked, parkDevice, unparkDevice } from "./parkedDevice";
+import { isAnythingSetAside, setDeviceAside, bringDeviceBack } from "./setAsideDevice";
 import {
   forgetSignedInAccount,
   isDeleted,
@@ -116,7 +116,7 @@ export async function completeSignIn(
     if (session.kind !== "ok" && question) return "unreachable";
     const signedIn = allOrNothing(storage, (kept) => {
       const ended = readSignedInAccount(kept);
-      if (how === "keep-apart") parkDevice(kept);
+      if (how === "keep-apart") setDeviceAside(kept);
       else if (ended?.deleted) forgetCountedSends(kept);
       // What has counted for the account that was here stays there, and only that.
       else if (ended && ended.id !== id)
@@ -212,7 +212,7 @@ function unsavedResults({ storage, sender }: AccountDevice): string[] {
   const account = readSignedInAccount(storage);
   // Nobody can sign in to a deleted one again.
   if (!account || account.deleted) return [];
-  const unsynced = isAnythingParked(storage) ? unsyncedTrips(readHistory(storage)) : [];
+  const unsynced = isAnythingSetAside(storage) ? unsyncedTrips(readHistory(storage)) : [];
   return [
     ...unsynced.map(({ trip }) => `history:${trip}`),
     ...sender.unsent().map(({ key }) => key),
@@ -279,8 +279,8 @@ const changeIdentity = <T>({ accountSync, sender }: AccountDevice, change: () =>
  */
 function leaveAccount(storage: KeyValueStorage, { erased = false } = {}): boolean {
   return allOrNothing(storage, (kept) => {
-    if (isAnythingParked(kept)) {
-      unparkDevice(kept);
+    if (isAnythingSetAside(kept)) {
+      bringDeviceBack(kept);
       return;
     }
     const account = readSignedInAccount(kept);

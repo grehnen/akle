@@ -1,3 +1,4 @@
+import { LOGIN_CODE_MINUTES } from "../../api/accountContract";
 import type { LoginEmailSender } from "../../accounts/loginEmailSender";
 
 /**
@@ -71,8 +72,7 @@ export function cloudflareEmailDelivery(
 /** The login email: no images, links or tracking. */
 function loginEmail(code: string) {
   const shown = spacedCode(code);
-  const instructions =
-    "Skriv in koden på sidan där du bad om den. Den gäller i 10 minuter. Var det inte du? Då kan du strunta i det här mejlet.";
+  const instructions = `Skriv in koden på sidan där du bad om den. Den gäller i ${LOGIN_CODE_MINUTES} minuter. Var det inte du? Då kan du strunta i det här mejlet.`;
   return {
     subject: `Din kod till Åkle: ${shown}`,
     text: `Din kod till Åkle: ${shown}\n\n${instructions}\n`,
