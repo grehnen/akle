@@ -728,7 +728,7 @@ describe("the account", () => {
     await click(buttonNamed(tab, "Logga ut"));
 
     expect(alert(tab)).toBe(
-      "Det finns resultat som inte har skickats än, så du är fortfarande inloggad. De kommer aldrig med på topplistorna om du loggar ut nu. Försök igen om en stund om du vill ha med dem.",
+      "Alla resultat har inte skickats än, så du är fortfarande inloggad. Vänta en stund och välj Logga ut igen, så försöker vi skicka dem först. Väljer du Logga ut ändå kommer de aldrig med på topplistorna.",
     );
     await click(buttonNamed(tab, "Logga ut ändå"));
     expect(notice(tab)).toBe("Du är utloggad. Statistiken på enheten finns kvar.");
