@@ -27,6 +27,8 @@ type GlobalStatsPanelProps = {
   /** The device's own history, which places _Du_; the pool never says which row is the player's. */
   history: History;
   distances: TripDistances;
+  /** Whether today's game on screen isn't the one that counts: another device or tab came first. */
+  earlierGameCounts?: boolean;
   session: GlobalStatsSession;
 };
 
@@ -38,6 +40,7 @@ export function GlobalStatsPanel({
   tripNumber: today,
   history,
   distances,
+  earlierGameCounts = false,
   session,
 }: GlobalStatsPanelProps) {
   const [tripNumber, setTripNumber] = useState(today);
@@ -53,6 +56,7 @@ export function GlobalStatsPanel({
               today={today}
               history={history}
               distances={distances}
+              earlierGameCounts={earlierGameCounts}
               session={session}
             />
           ) : (
@@ -61,6 +65,7 @@ export function GlobalStatsPanel({
                 key={tripNumber}
                 tripNumber={tripNumber}
                 status={entry && sendStatus(entry)}
+                earlierGameCounts={earlierGameCounts && tripNumber === today}
                 session={session}
               />
               {entry === undefined && <NotPlayedNote />}
@@ -86,6 +91,7 @@ function DailyDistribution({
   today,
   history,
   distances,
+  earlierGameCounts = false,
   session,
 }: GlobalStatsPanelProps & { today: number }) {
   const { caller, signIn, fetch, sending, onJoin, onRetry } = session;
@@ -112,6 +118,7 @@ function DailyDistribution({
         state={state}
         you={you}
         ownResult={poolStatus === "counted" ? undefined : poolStatus}
+        firstResultCounted={earlierGameCounts && poolTrip === today}
         onJoin={onJoin}
         onRetry={() => {
           onRetry(dailyResultKey(tripNumber));
@@ -128,6 +135,7 @@ export function PoolTab({
   state,
   you,
   ownResult,
+  firstResultCounted = false,
   onJoin,
   onRetry,
 }: {
@@ -137,6 +145,8 @@ export function PoolTab({
   you: DailyOutcome | undefined;
   /** Set when the player's own result isn't counted (yet): the pool shows without _Du_. */
   ownResult?: OwnResultNote;
+  /** Set when the counted result isn't the one on screen: a note says the first counts. */
+  firstResultCounted?: boolean;
   onJoin: () => void;
   onRetry: () => void;
 }) {
@@ -159,6 +169,9 @@ export function PoolTab({
             updating={state.updating}
           />
           {ownResult && <p className="global-stats-note">{OWN_RESULT_NOTES[ownResult]}</p>}
+          {!ownResult && firstResultCounted && (
+            <p className="global-stats-note">Fördelningen räknar ditt första resultat</p>
+          )}
         </>
       );
   }

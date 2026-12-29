@@ -245,8 +245,8 @@ async function accountWithEverything(server: Server) {
   sqlite.run("INSERT INTO passkey_challenges VALUES ('challenge', ?, ?)", [ada.id, DEC_20 + DAY]);
   sqlite.run("INSERT INTO claimed_players VALUES (?, ?)", [PLAYER_HASH, ada.id]);
   sqlite.run(
-    `INSERT INTO history_entries VALUES (?1, 50, '✅🟥✅✅✅', 1, 1, 1, NULL, 0),
-       (?1, 49, '🟥🟥', 0, 0, NULL, 3, 0)`,
+    // Trip 50 is there already, from the result.
+    "INSERT INTO history_entries VALUES (?1, 49, '🟥🟥', 0, 0, NULL, 3, 0)",
     [ada.id],
   );
   sqlite.run("INSERT INTO friendships VALUES (?1, ?2, ?3), (?2, ?1, ?3)", [ada.id, bo.id, DEC_20]);
@@ -309,7 +309,7 @@ describe("GET /api/account/export", () => {
         },
         {
           trip: 50,
-          emojiLine: "✅🟥✅✅✅",
+          emojiLine: "✅🟧✅✅✅",
           hints: 1,
           won: true,
           extra: 1,

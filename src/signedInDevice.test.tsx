@@ -178,6 +178,9 @@ describe("today's trip, already finished on another device", () => {
   test("a better finish here doesn't count, as the first one does", async () => {
     const server = api();
     const ada = await server.signIn();
+    const { emojiLine } = PLUS_TWO;
+    const item = { format: 1, kind: "daily-backfill", trip: 56, emojiLine, hints: 0 };
+    await server.post("/api/results", JSON.stringify({ items: [item] }), ada.gameHeaders);
     const storage = signedInTo(ada);
     storage.setItem("akle:history", JSON.stringify({ 56: PLUS_TWO }));
 
@@ -186,6 +189,14 @@ describe("today's trip, already finished on another device", () => {
 
     expect(await shared(tab)).toContain("✅✅✅✅");
     expect(read(storage, "akle:history")[56]).toEqual(PLUS_TWO);
+    await click(buttonNamed(tab, "Global statistik"));
+    expect(tab.querySelector("#result-panel-global")?.textContent).toContain(
+      "Fördelningen räknar ditt första resultat",
+    );
+    await click(buttonNamed(tab, "Topplista"));
+    expect(tab.querySelector("#result-panel-global")?.textContent).toContain(
+      "Topplistan räknar ditt första resultat",
+    );
   });
 });
 

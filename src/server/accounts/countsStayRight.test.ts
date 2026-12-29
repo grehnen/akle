@@ -8,8 +8,8 @@ import { api, DEC_20, testEnv } from "../testApi";
 
 /**
  * Random histories of several devices and accounts, run against the API and against a model of
- * what should count: the first result each has in a pool, and the account's own when a player is
- * merged into it.
+ * what should count: the first result each has in a pool, the account's own when a player is merged
+ * into it, and never another game of a daily trip than the one in the account's history.
  */
 
 const POOLS = [dailyPool(48), dailyPool(49), dailyPool(50), tripPool(), itineraryPool()];
@@ -34,6 +34,8 @@ interface Game {
   table: Table;
   /** Without its player and time received. */
   row: Row;
+  /** A daily trip's, as an account's history keeps it. */
+  entry?: { emojiLine: string; hints: number };
 }
 
 /** Every game of every pool, its row as the API stores it for a player with no other result. */
@@ -49,12 +51,24 @@ const GAMES: Game[][] = await Promise.all(
             received_at: __,
             ...row
           } = sqlite.query(`SELECT * FROM ${table}`).get() as Row;
-          return { pool, item, table, row };
+          if (table !== "daily_results") return { pool, item, table, row };
+          const account = api();
+          await account.post(
+            "/api/results",
+            JSON.stringify({ items: [item] }),
+            (await account.signIn()).gameHeaders,
+          );
+          const entry = account.sqlite
+            .query("SELECT emoji_line AS emojiLine, hints_used AS hints FROM history_entries")
+            .get() as { emojiLine: string; hints: number };
+          return { pool, item, table, row, entry };
         }),
       ),
     ),
   ),
 );
+
+const DAILY_GAMES = GAMES.filter(([game]) => game?.table === "daily_results");
 
 /** Numbers from 0 up to 1, the same ones for the same seed (mulberry32). */
 function randomFrom(seed: number) {
@@ -67,6 +81,16 @@ function randomFrom(seed: number) {
   };
 }
 
+/** Whether a counted result may be of the game a history entry is of, as far as it can be told. */
+const mayBeSame = (counted: Game, entry: Game) =>
+  ["won", "extra", "away", "hints_used"].every((key) => counted.row[key] === entry.row[key]) &&
+  (counted.row.perfect === entry.row.perfect ||
+    // One sent afterwards could count as Perfekt by mistake before accounts.
+    (counted.row.backfilled === 1 && counted.row.perfect === 1));
+
+const isSameGame = (one: Game | undefined, other: Game) =>
+  one?.entry?.emojiLine === other.entry?.emojiLine && one?.entry?.hints === other.entry?.hints;
+
 interface Counted {
   game: Game;
   receivedAt: number;
@@ -75,6 +99,8 @@ interface Counted {
 /** What should count: each player's one result per pool, and the counts of those who left. */
 class Model {
   readonly players = new Map<string, Map<number, Counted>>();
+  /** The daily trips in each account's history, by its player's hash. */
+  readonly histories = new Map<string, Map<number, Game>>();
   /** Which account has each merged player, both by hash. */
   readonly claims = new Map<string, string>();
   /** Daily results whose player is gone: they stay in the distribution as anonymous numbers. */
@@ -86,9 +112,27 @@ class Model {
     return results;
   }
 
-  send(playerHash: string, game: Game, receivedAt: number) {
+  historyOf(accountHash: string) {
+    const history = this.histories.get(accountHash) ?? new Map<number, Game>();
+    this.histories.set(accountHash, history);
+    return history;
+  }
+
+  sync(accountHash: string, game: Game) {
+    const history = this.historyOf(accountHash);
+    const counted = this.resultsOf(accountHash).get(game.pool);
+    if (history.has(game.pool) || (counted && !mayBeSame(counted.game, game))) return;
+    history.set(game.pool, game);
+  }
+
+  send(playerHash: string, game: Game, receivedAt: number, isAccount: boolean) {
     const results = this.resultsOf(playerHash);
+    const isDaily = game.table === "daily_results";
+    if (isAccount && isDaily) this.sync(playerHash, game);
     if (results.has(game.pool)) return "duplicate";
+    if (isAccount && isDaily && !isSameGame(this.historyOf(playerHash).get(game.pool), game)) {
+      return "duplicate";
+    }
     results.set(game.pool, { game, receivedAt });
     return "accepted";
   }
@@ -98,7 +142,9 @@ class Model {
     if (owner !== undefined && owner !== accountHash) return 409;
     const mine = this.resultsOf(accountHash);
     for (const [pool, theirs] of this.players.get(playerHash) ?? []) {
-      if (!mine.has(pool)) mine.set(pool, theirs);
+      const inHistory = this.historyOf(accountHash).get(pool);
+      if (mine.has(pool) || (inHistory && !mayBeSame(theirs.game, inHistory))) continue;
+      mine.set(pool, theirs);
     }
     this.players.delete(playerHash);
     this.claims.set(playerHash, accountHash);
@@ -110,6 +156,7 @@ class Model {
       if (game.table === "daily_results") this.left.push(game);
     }
     this.players.delete(playerHash);
+    this.histories.delete(playerHash);
     for (const [merged, owner] of this.claims) if (owner === playerHash) this.claims.delete(merged);
   }
 
@@ -157,7 +204,7 @@ async function run(seed: number, { removals }: { removals: boolean }) {
   const hashes = new Map(
     await Promise.all(DEVICES.map(async (id) => [id, await sha256Hex(id)] as const)),
   );
-  const seen = { merges: 0, repeats: 0, conflicts: 0, repeated: 0, late: 0, removed: 0 };
+  const seen = { merges: 0, repeats: 0, conflicts: 0, repeated: 0, synced: 0, late: 0, removed: 0 };
 
   const passTime = (ms: number) => {
     now += ms;
@@ -177,7 +224,7 @@ async function run(seed: number, { removals }: { removals: boolean }) {
         expect(response.status).toBe(401);
         continue;
       }
-      const answers = games.map((game) => model.send(hash, game, now));
+      const answers = games.map((game) => model.send(hash, game, now, isAccount));
       seen.repeated += answers.filter((answer) => answer === "duplicate").length;
       expect(await response.json()).toEqual({ answers });
       if (random() < 0.5) wait();
@@ -197,6 +244,23 @@ async function run(seed: number, { removals }: { removals: boolean }) {
       async () => {
         const { gameHeaders, playerHash } = await server.signIn(oneOf(USERNAMES));
         await send(gameHeaders, playerHash, true);
+      },
+    ],
+    [
+      3,
+      async () => {
+        // A device's history arrives before its results do, or without them.
+        const { gameHeaders, accountHeaders, playerHash } = await server.signIn(oneOf(USERNAMES));
+        const games = Array.from({ length: 1 + below(2) }, () => oneOf(oneOf(DAILY_GAMES)));
+        const entries = games.map(({ row, entry }) => ({ trip: row.trip_number, ...entry }));
+        const response = await server.post(
+          "/api/account/sync",
+          JSON.stringify({ revision: null, entries }),
+          { ...gameHeaders, ...accountHeaders },
+        );
+        expect(await response.json()).toMatchObject({ rejected: [] });
+        for (const game of games) model.sync(playerHash, game);
+        seen.synced++;
       },
     ],
     [
@@ -270,6 +334,30 @@ async function run(seed: number, { removals }: { removals: boolean }) {
     for (const table of TABLES) {
       const stored = sqlite.query<Row, []>(`SELECT * FROM ${table}`).all();
       expect(inOrder(stored)).toEqual(inOrder(model.rows(table)));
+    }
+    const histories = sqlite
+      .query(
+        `SELECT accounts.player_hash, trip_number, emoji_line, hints_used FROM history_entries
+         JOIN accounts ON accounts.id = account_id ORDER BY 1, 2`,
+      )
+      .values() as [string, number, string, number][];
+    expect(histories).toEqual(
+      [...model.histories]
+        .flatMap(([hash, history]) =>
+          [...history.values()].map(({ row, entry }): [string, number, string, number] => [
+            hash,
+            row.trip_number as number,
+            entry!.emojiLine,
+            entry!.hints,
+          ]),
+        )
+        .sort(([a, x], [b, y]) => (a === b ? x - y : a < b ? -1 : 1)),
+    );
+    for (const [hash, history] of model.histories) {
+      for (const [pool, game] of history) {
+        const counted = model.players.get(hash)?.get(pool);
+        if (counted) expect(mayBeSame(counted.game, game)).toBe(true);
+      }
     }
     const claims = sqlite
       .query(

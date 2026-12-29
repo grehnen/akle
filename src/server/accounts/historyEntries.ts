@@ -1,22 +1,12 @@
 import type { SyncedHistoryEntry } from "../../api/accountContract";
-import { deriveBackfilledDaily } from "../dailyResult";
+import { type DailyResult, deriveBackfilledDaily } from "../dailyResult";
 import type { D1Database, D1PreparedStatement } from "../d1";
 import type { GameData } from "../gameData";
-
-/** A finished daily trip as `history_entries` stores it. */
-type HistoryRow = {
-  trip: number;
-  emojiLine: string;
-  hints: number;
-  won: 0 | 1;
-  extra: number | null;
-  away: number | null;
-  perfect: 0 | 1;
-};
+import { SCORING_VERSION } from "../scoringVersion";
 
 /** What a device sent, checked: the entries that can be stored, and the trips refused. */
 export interface CheckedEntries {
-  rows: HistoryRow[];
+  results: DailyResult[];
   rejected: number[];
 }
 
@@ -30,7 +20,7 @@ export async function checkEntries(
   receivedAt: number,
   sent: readonly unknown[],
 ): Promise<CheckedEntries> {
-  const rows: HistoryRow[] = [];
+  const results: DailyResult[] = [];
   const rejected = new Set<number>();
   for (const entry of sent) {
     const { trip, emojiLine, hints } = (entry ?? {}) as Record<string, unknown>;
@@ -43,36 +33,55 @@ export async function checkEntries(
       rejected.add(trip);
       continue;
     }
-    rows.push({
-      trip,
-      emojiLine: emojiLine as string,
-      hints: result.hintsUsed,
-      won: result.won ? 1 : 0,
-      extra: result.extra ?? null,
-      away: result.away ?? null,
-      perfect: result.perfect ? 1 : 0,
-    });
+    results.push(result);
   }
-  return { rows, rejected: [...rejected] };
+  return { results, rejected: [...rejected] };
 }
 
 /**
- * Stores each entry of a trip the account has none for, and returns a row for each it stored. It is
- * one statement however many entries there are, and running it again changes nothing.
+ * The SQL condition that a counted daily result may be of the same game as a history entry, whose
+ * columns `entry` gives: a result keeps no emoji line to know it by. Before accounts, one sent
+ * afterwards could count as Perfekt by mistake.
+ */
+export const mayBeSameGame = (result: string, entry: (column: string) => string) =>
+  `(${result}.won = ${entry("won")} AND ${result}.extra IS ${entry("extra")}
+    AND ${result}.away IS ${entry("away")} AND ${result}.hints_used = ${entry("hints_used")}
+    AND (${result}.perfect = ${entry("perfect")}
+      OR (${result}.backfilled = 1 AND ${result}.perfect = 1)))`;
+
+/**
+ * Stores each daily trip the account's history lacks, and returns a row for each it stored. One
+ * whose counted result is of another game, from a player merged before its history came, is left
+ * out until that game's own entry comes. It is one statement however many trips there are, and
+ * running it again changes nothing.
  */
 export function storeNewEntries(
   db: D1Database,
   accountId: string,
-  rows: readonly HistoryRow[],
+  results: readonly DailyResult[],
 ): D1PreparedStatement {
-  // `WHERE true` tells SQLite that the `ON` after it isn't a join's.
+  const rows = results.map((result) => ({
+    trip_number: result.trip,
+    emoji_line: result.emojiLine,
+    hints_used: result.hintsUsed,
+    won: result.won ? 1 : 0,
+    extra: result.extra ?? null,
+    away: result.away ?? null,
+    perfect: result.perfect ? 1 : 0,
+  }));
   return db
     .prepare(
       `INSERT INTO history_entries
          (account_id, trip_number, emoji_line, hints_used, won, extra, away, perfect)
-       SELECT ?1, value ->> 'trip', value ->> 'emojiLine', value ->> 'hints', value ->> 'won',
-         value ->> 'extra', value ->> 'away', value ->> 'perfect'
-       FROM json_each(?2) WHERE true
+       SELECT ?1, value ->> 'trip_number', value ->> 'emoji_line', value ->> 'hints_used',
+         value ->> 'won', value ->> 'extra', value ->> 'away', value ->> 'perfect'
+       FROM json_each(?2) AS sent WHERE NOT EXISTS (
+         SELECT 1 FROM daily_results AS counted
+         WHERE counted.player_hash = (SELECT player_hash FROM accounts WHERE id = ?1)
+           AND counted.trip_number = sent.value ->> 'trip_number'
+           AND counted.scoring_version = ${SCORING_VERSION}
+           AND NOT ${mayBeSameGame("counted", (column) => `(sent.value ->> '${column}')`)}
+       )
        ON CONFLICT (account_id, trip_number) DO NOTHING
        RETURNING trip_number`,
     )

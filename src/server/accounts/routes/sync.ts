@@ -31,9 +31,9 @@ async function syncHistory(context: SessionContext): Promise<Response> {
   if (!Array.isArray(sent) || sent.length > MAX_SYNC_ENTRIES) return emptyAnswer(400);
 
   const { accountId, username } = session;
-  const { rows, rejected } = await checkEntries(gameData, receivedAt, sent);
+  const { results, rejected } = await checkEntries(gameData, receivedAt, sent);
   const [stored, account, requests] = await db.batch([
-    storeNewEntries(db, accountId, rows),
+    storeNewEntries(db, accountId, results),
     readRevision(db, accountId),
     db
       .prepare(
@@ -51,10 +51,10 @@ async function syncHistory(context: SessionContext): Promise<Response> {
   };
 
   // Each change adds one to the revision, so this holds only when nobody else made any. An entry
-  // that changed nothing met an earlier one, which the device may not have.
+  // that changed nothing met another game of its trip, which the device may not have.
   const changes = stored!.results.length;
   const upToDate =
-    seen !== null && changes === rows.length && Number(revision) === Number(seen) + changes;
+    seen !== null && changes === results.length && Number(revision) === Number(seen) + changes;
   if (upToDate) {
     return json({ revision: Number(revision), ...answer } satisfies SyncResponse);
   }

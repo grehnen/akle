@@ -83,6 +83,10 @@ export function DailyPlayScreen({
     [storedHistory, graph, game],
   );
   const outcome = gameOutcome(review);
+  const counted = history[trip.number];
+  const isFirstGame =
+    counted === undefined ||
+    (counted.emojiLine === emojiLine(review.cards) && counted.hintsUsed === review.hintsUsed);
   // The game on screen, not today's entry: that may be an earlier one from another device.
   const share =
     outcome && shareText({ tripNumber: trip.number, outcome, emojiLine: emojiLine(review.cards) });
@@ -138,6 +142,7 @@ export function DailyPlayScreen({
               tripNumber={trip.number}
               history={history}
               distances={distances}
+              earlierGameCounts={finished && !isFirstGame}
               session={session}
             />
           ),
