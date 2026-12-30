@@ -20,7 +20,7 @@ export function UsernameField({
   return (
     <Field
       label={label}
-      hint="Ditt användarnamn syns på topplistorna."
+      hint="Syns för alla på topplistorna."
       name="username"
       autoComplete="off"
       spellCheck={false}

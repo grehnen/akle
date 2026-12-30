@@ -7,7 +7,6 @@ import { AppLink } from "../AppLink";
 import { PRIVACY_PATH } from "../paths";
 import { LAST_CHANGED } from "../privacyNoticeDate";
 import { useFieldError } from "./Field";
-import { LoginCookieNote } from "./LoginCookieNote";
 import { checkUsername, usernameError } from "./messages";
 import { UsernameField } from "./UsernameField";
 
@@ -51,38 +50,38 @@ export function SignUpForm({
   };
 
   return (
-    <form className="account-form" noValidate aria-busy={busy} onSubmit={submit}>
-      <p>Det finns inget konto med adressen än. Välj ett användarnamn för att skapa ett.</p>
-      <UsernameField
-        value={draft}
-        error={error}
-        busy={busy}
-        onChange={(value) => {
-          setDraft(value);
-          clearError();
-        }}
-      />
-      <p>
-        När du skapar kontot går du också med i Åkles globala statistik och topplistor. Dina
-        resultat, även de du redan har spelat klart på den här enheten, skickas till Åkles server,
-        och ditt användarnamn syns på topplistorna för alla som spelar. Du kan radera kontot när du
-        vill. <AppLink href={PRIVACY_PATH}>Så hanteras din data</AppLink>
-      </p>
-      <LoginCookieNote />
-      <p>Du behöver vara minst 13 år.</p>
-      <div className="account-actions">
-        <button type="submit" className="account-primary" aria-disabled={busy}>
-          Skapa konto och gå med
-        </button>
-        <button
-          type="button"
-          className="account-secondary"
-          aria-disabled={busy}
-          onClick={() => !busy && onCancel()}
-        >
-          Avbryt
-        </button>
+    <>
+      <p className="account-lead">Det finns inget konto med adressen än.</p>
+      <div className="account-ways-on">
+        <form className="account-form" noValidate aria-busy={busy} onSubmit={submit}>
+          <UsernameField
+            value={draft}
+            error={error}
+            busy={busy}
+            onChange={(value) => {
+              setDraft(value);
+              clearError();
+            }}
+          />
+          {/* What the button consents to, so it stands before it and in full. */}
+          <p className="account-note">
+            Du går med i global statistik och topplistor. Dina resultat skickas till Åkles server,
+            även de som redan finns på enheten. Du kan radera kontot när du vill. Du behöver vara
+            minst 13 år. <AppLink href={PRIVACY_PATH}>Så hanteras din data</AppLink>
+          </p>
+          <button type="submit" className="account-primary" aria-disabled={busy}>
+            Skapa konto och gå med
+          </button>
+          <button
+            type="button"
+            className="account-secondary"
+            aria-disabled={busy}
+            onClick={() => !busy && onCancel()}
+          >
+            Avbryt
+          </button>
+        </form>
       </div>
-    </form>
+    </>
   );
 }
