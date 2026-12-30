@@ -1,9 +1,10 @@
+import { tellPasskeysUsername } from "../../accounts/passkeys";
 import { isAnythingSetAside } from "../../accounts/setAsideDevice";
 import { readSignedInAccount } from "../../accounts/signedInAccount";
 import type { AccountDevice } from "../../accounts/signIn";
 import type { AccountResponse } from "../../api/accountContract";
 import type { Clock } from "../../engine/clock";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import type { SaveFile } from "../saveFile";
 import { AppLink } from "../AppLink";
 import { FRIENDS_PATH, SETTINGS_PATH } from "../paths";
@@ -51,6 +52,12 @@ export function SignedIn({
 }) {
   // Changed on another device, the name reaches this one with a sync.
   const username = readSignedInAccount(device.storage)?.username ?? account.username;
+  // On every visit, not only after a change here: it may have been made on another device. The
+  // server's name, as the one kept on this device may be older.
+  const hasPasskey = account.passkeys.length > 0;
+  useEffect(() => {
+    if (hasPasskey) void tellPasskeysUsername({ id: account.id, username: account.username });
+  }, [hasPasskey, account.id, account.username]);
   const setAside = isAnythingSetAside(device.storage);
   const statisticsNow = setAside
     ? "Enheten visar sin egen statistik igen."
@@ -121,7 +128,7 @@ export function SignedIn({
           <DeleteAccount
             device={device}
             account={name}
-            hasPasskey={account.passkeys.length > 0}
+            hasPasskey={hasPasskey}
             clock={clock}
             setAside={setAside}
             onDeleted={() =>

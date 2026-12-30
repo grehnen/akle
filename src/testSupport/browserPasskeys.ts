@@ -10,14 +10,18 @@ export type BrowserPasskeys = {
   failure: string | undefined;
   /** How many dialogs have been shown. */
   dialogs: number;
+  /** The usernames the page has told the password managers, by the user ID of their passkeys. */
+  toldNames: { userId: string; name: string }[];
 };
+
+type UserDetails = { rpId: string; userId: string; name: string; displayName: string };
 
 /**
  * Gives the test's browser passkeys, made in software: `navigator.credentials` as the real
  * `@simplewebauthn/browser` calls it. Take it away with `restore`.
  */
 export function installBrowserPasskeys(origin: string): BrowserPasskeys & { restore(): void } {
-  const browser: BrowserPasskeys = { passkeys: [], failure: undefined, dialogs: 0 };
+  const browser: BrowserPasskeys = { passkeys: [], failure: undefined, dialogs: 0, toldNames: [] };
   const openDialog = () => {
     browser.dialogs += 1;
     if (browser.failure) throw new DOMException("As the browser says it", browser.failure);
@@ -44,15 +48,27 @@ export function installBrowserPasskeys(origin: string): BrowserPasskeys & { rest
       );
     },
   };
+  const locationBefore = Object.getOwnPropertyDescriptor(globalThis, "location");
+  Object.defineProperty(globalThis, "location", { configurable: true, value: new URL(origin) });
   const navigatorBefore = Object.getOwnPropertyDescriptor(globalThis, "navigator");
   Object.defineProperty(globalThis, "navigator", {
     configurable: true,
     value: Object.create(globalThis.navigator, { credentials: { value: credentials } }),
   });
-  Object.assign(globalThis, { PublicKeyCredential: function PublicKeyCredential() {} });
+  const signalCurrentUserDetails = async ({ rpId, userId, name }: UserDetails) => {
+    if (rpId !== new URL(origin).hostname) throw new DOMException("Not the site", "SecurityError");
+    browser.toldNames.push({ userId, name });
+  };
+  Object.assign(globalThis, {
+    PublicKeyCredential: Object.assign(function PublicKeyCredential() {}, {
+      signalCurrentUserDetails,
+    }),
+  });
   return Object.assign(browser, {
     restore() {
       Reflect.deleteProperty(globalThis, "PublicKeyCredential");
+      if (locationBefore) Object.defineProperty(globalThis, "location", locationBefore);
+      else Reflect.deleteProperty(globalThis, "location");
       if (navigatorBefore) Object.defineProperty(globalThis, "navigator", navigatorBefore);
       else Reflect.deleteProperty(globalThis, "navigator");
     },

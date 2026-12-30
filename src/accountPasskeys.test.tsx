@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { act } from "react";
 import { memoryStorage } from "./progress/storage";
 import { api, TEST_SITE } from "./server/testApi";
@@ -318,6 +318,79 @@ describe("logging in with a passkey", () => {
 
     expect(browser.dialogs).toBe(1);
     expect(heading(tab)).toBe("Skriv in koden");
+  });
+});
+
+describe("the name passkeys are listed by", () => {
+  const names = () => browser.toldNames.map(({ name }) => name);
+
+  async function rename(tab: HTMLElement, username: string) {
+    await click(buttonNamed(tab, "Ändra användarnamn"));
+    await submit(tab.querySelector<HTMLElement>('[aria-labelledby="account-username"]')!, username);
+    await settle();
+  }
+
+  test("follows a changed username, for the user the passkey was made for", async () => {
+    const { tab, server } = await asAda();
+    await press(buttonNamed(tab, "Lägg till passkey"));
+
+    await rename(tab, "Åda Öst");
+
+    expect(names().at(-1)).toBe("Åda Öst");
+    const { id } = server.sqlite.query("SELECT id FROM accounts").get() as { id: string };
+    expect(browser.toldNames.at(-1)!.userId).toBe(Buffer.from(id).toString("base64url"));
+  });
+
+  test("catches up at the next login after a change on another device", async () => {
+    const { tab, server } = await asAda();
+    await press(buttonNamed(tab, "Lägg till passkey"));
+    closeTabs();
+    server.sqlite.run("UPDATE players SET nickname = 'Ada Lind'");
+    const { tab: other } = await signedOut(server);
+
+    await press(buttonNamed(other, "Logga in med passkey"));
+
+    expect(names().at(-1)).toBe("Ada Lind");
+  });
+
+  test("catches up when a device still signed in opens the account", async () => {
+    const { tab, server, open } = await asAda();
+    await press(buttonNamed(tab, "Lägg till passkey"));
+    closeTabs();
+    server.sqlite.run("UPDATE players SET nickname = 'Ada Lind'");
+    browser.toldNames = [];
+
+    await open();
+
+    expect(names()).not.toContain("Ada");
+    expect(names()).toContain("Ada Lind");
+  });
+
+  test("isn't told for an account without passkeys", async () => {
+    const { tab } = await asAda();
+
+    await rename(tab, "Ada Lind");
+
+    expect(names()).toEqual([]);
+  });
+
+  test("is left as it was by a browser that can't be told, or refuses", async () => {
+    const { tab } = await asAda();
+    await press(buttonNamed(tab, "Lägg till passkey"));
+    const passkeyApi = (globalThis as unknown as { PublicKeyCredential: object })
+      .PublicKeyCredential;
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    Object.assign(passkeyApi, {
+      signalCurrentUserDetails: () => Promise.reject(new DOMException("No", "SecurityError")),
+    });
+    await rename(tab, "Ada Lind");
+    expect(signedInName(tab)).toBe("Ada Lind");
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+
+    Reflect.deleteProperty(passkeyApi, "signalCurrentUserDetails");
+    await rename(tab, "Ada Berg");
+    expect(signedInName(tab)).toBe("Ada Berg");
   });
 });
 
