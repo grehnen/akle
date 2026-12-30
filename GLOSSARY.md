@@ -177,11 +177,11 @@ The share of a daily trip's pool whose result is as good as a player's or better
 _Avoid_: Rank, placement, Standing
 
 **Leaderboard** (in the UI: _Topplista_):
-A pool ranked from best to worst, with one result for every opted-in player: their first, which for an **account** is the first to reach it from any of its devices. Each is shown under the player's username or nickname, or as _Anonym_. A free-play trip link's ranks by wins, score and time, an itinerary link's by Standing, and tied results share a rank. A daily trip's ranks by outcome, then fewer hints, then whose result reached the server first; a backfilled result counts as finished when it was sent.
+A pool ranked from best to worst, with one result for every opted-in player: their first, which for an **account** is the first to reach it from any of its devices. Each is shown under the player's username or nickname, or as _Anonym_, a username underlined unless the **board scope** is _Vänner_. A free-play trip link's ranks by wins, score and time, an itinerary link's by Standing, and tied results share a rank. A daily trip's ranks by outcome, then fewer hints, then whose result reached the server first; a backfilled result counts as finished when it was sent.
 _Avoid_: High score list, ranking, scoreboard
 
 **Nickname** (in the UI: _Smeknamn_):
-The optional name a player without an **account** chooses to be shown by on every leaderboard, one per player ID and not unique, though a name that is someone's **username** can't be chosen; changing it renames every row they already have, and clearing it makes them _Anonym_ again.
+The optional name a player without an **account** chooses to be shown by on every leaderboard, one per player ID and not unique: others may have the same, and it may be someone's **username**; changing it renames every row they already have, and clearing it makes them _Anonym_ again.
 _Avoid_: Display name, handle, alias, username (an account's)
 
 **Account** (in the UI: _konto_):
@@ -189,7 +189,7 @@ An optional identity a player can sign in to on several devices, proved by an em
 _Avoid_: User, profile, membership
 
 **Username** (in the UI: _användarnamn_):
-The name an **account** is shown by on every leaderboard and found by when others want to be friends: required, changeable, and unique whatever its letter case, accents (but for å, ä and ö), spaces, hyphens and underscores.
+The name an **account** is shown by on every leaderboard and found by when others want to be friends: required, changeable, and unique whatever its letter case, accents (but for å, ä and ö), spaces, hyphens and underscores. Another player's **nickname** may be the same, so leaderboards mark which names are usernames.
 _Avoid_: Nickname (for an account's), handle, display name
 
 **Login code** (in the UI: _kod_):

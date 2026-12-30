@@ -72,24 +72,21 @@ export function insertPlayer(db: D1Database, player: Player, day: string): D1Pre
 
 /**
  * Saves a Smeknamn on the player's row, making an unknown ID a player as `insertPlayer` does.
- * Returns a row only when it saved: not for a name that is an account's username, by its folded
- * `usernameKey`, nor for an ID merged into an account.
+ * Returns a row only when it saved: not for an ID merged into an account.
  */
 export function insertPlayerWithNickname(
   db: D1Database,
   player: Player,
   day: string,
   nickname: string,
-  usernameKey: string,
 ): D1PreparedStatement {
   return db
     .prepare(
       `INSERT INTO players (id_hash, first_seen, last_seen, nickname)
        SELECT ?1, ?2, ?2, ?3
        WHERE NOT EXISTS (SELECT 1 FROM claimed_players WHERE player_hash = ?1)
-         AND NOT EXISTS (SELECT 1 FROM accounts WHERE username_key = ?4)
        ON CONFLICT (id_hash) DO UPDATE SET nickname = excluded.nickname
        RETURNING id_hash`,
     )
-    .bind(player.idHash, day, nickname, usernameKey);
+    .bind(player.idHash, day, nickname);
 }

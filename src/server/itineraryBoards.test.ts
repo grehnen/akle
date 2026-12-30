@@ -78,7 +78,16 @@ describe("POST /api/results with an itinerary", () => {
     const board = await boardOf(get, linkOf(trips));
     expect(board.players).toBe(1);
     expect(board.rows).toEqual([
-      { rank: 1, name: null, you: true, tripsWon: 2, trips: 2, score: 0, tieBreakerTime: 123 },
+      {
+        rank: 1,
+        name: null,
+        you: true,
+        account: false,
+        tripsWon: 2,
+        trips: 2,
+        score: 0,
+        tieBreakerTime: 123,
+      },
     ]);
     expect(board.own).toEqual(board.rows[0]);
   });
