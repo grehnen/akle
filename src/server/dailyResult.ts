@@ -96,7 +96,7 @@ export async function deriveBackfilledDaily(
  * playable. They aren't replayed, as a sync can bring hundreds of trips: the device that shows them
  * checks that they give the line.
  */
-export async function guessesBesideLine(
+export async function plausibleGuesses(
   data: GameData,
   { trip: tripNumber, emojiLine }: DailyResult,
   sent: unknown,

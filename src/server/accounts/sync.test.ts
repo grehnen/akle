@@ -203,7 +203,7 @@ describe("a sync", () => {
 });
 
 describe("the guesses of a synced trip", () => {
-  const PATH = ["B", "C", "D", "E"];
+  const ROUTE = ["B", "C", "D", "E"];
 
   test("reach another device in the order they were made", async () => {
     const server = api();
@@ -219,12 +219,44 @@ describe("the guesses of a synced trip", () => {
   test("come with a result that reaches the account before the sync does", async () => {
     const server = api();
     const phone = await server.signIn();
-    const item = { format: 1, kind: "daily", trip: 50, guesses: PATH, hints: 0 };
+    const item = { format: 1, kind: "daily", trip: 50, guesses: ROUTE, hints: 0 };
     await server.post("/api/results", JSON.stringify({ items: [item] }), phone.gameHeaders);
 
     const { entries } = await sync(server, phone, [finished(50)]);
 
-    expect(entries).toMatchObject([{ trip: 50, guesses: PATH }]);
+    expect(entries).toMatchObject([{ trip: 50, guesses: ROUTE }]);
+  });
+
+  test("are filled in when the trip came without them, and reach devices that had it", async () => {
+    const server = api();
+    const phone = await server.signIn();
+    const laptop = await server.signIn();
+    const item = { format: 1, kind: "daily-backfill", trip: 50, emojiLine: "✅✅✅✅", hints: 0 };
+    await server.post("/api/results", JSON.stringify({ items: [item] }), phone.gameHeaders);
+    const { revision, entries: before } = await sync(server, laptop, []);
+    expect(before?.[0]).not.toHaveProperty("guesses");
+
+    await sync(server, phone, [{ ...finished(50), guesses: ROUTE }]);
+
+    const { entries } = await sync(server, laptop, [], revision);
+    expect(entries).toMatchObject([{ trip: 50, guesses: ROUTE }]);
+  });
+
+  test("aren't filled in from another game, nor changed once there", async () => {
+    const server = api();
+    const phone = await server.signIn();
+    const { revision } = await sync(server, phone, [
+      finished(49),
+      { ...finished(50), guesses: ROUTE },
+    ]);
+
+    const { entries, revision: after } = await sync(server, phone, [
+      { ...finished(49, "✅✅✅✅", 1), guesses: ROUTE },
+      { ...finished(50), guesses: [...ROUTE].reverse() },
+    ]);
+
+    expect(entries?.map(({ guesses }) => guesses)).toEqual([undefined, ROUTE]);
+    expect(after).toBe(revision);
   });
 
   test.each([

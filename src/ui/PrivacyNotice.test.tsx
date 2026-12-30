@@ -122,7 +122,10 @@ describe("the privacy notice", () => {
         "the passkey kept on the device",
         "En passkey sparas av enheten eller din lösenordshanterare, med kontots ID och användarnamn.",
       ],
-      ["what stays at sign-out", "När du loggar ut finns statistiken kvar på enheten"],
+      [
+        "what stays at sign-out",
+        "När du loggar ut finns statistiken kvar på enheten, även det som kom från dina andra enheter och vilka kommuner du gissade på",
+      ],
       ["the invite link", `Länken gäller i ${INVITE_DAYS} dagar`],
       ["the codes' cleanup", "Uppgifterna om en kod raderas inom tre dagar."],
       ["expiry", "Har du inte använt det på två år raderas det automatiskt"],

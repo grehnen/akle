@@ -16,7 +16,7 @@ export type HistoryEntry = {
   hintsUsed: number;
   /** One ✅/🟩/🟧/🟥 per counted guess, in guess order. */
   emojiLine: string;
-  /** Kommun codes in guess order, for a trip an account has them of. */
+  /** Kommun codes in guess order: kept for a trip finished while signed in, or synced from an account. */
   guesses?: string[];
   /**
    * Set while signed in, once the account's history has the trip, by this game or an earlier one;

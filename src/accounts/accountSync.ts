@@ -13,7 +13,7 @@ import { answered, forgetRejected } from "../globalStats/sentMarker";
 import { itinerarySaveList } from "../freePlay/itinerarySaves";
 import { tripSaveList } from "../freePlay/tripSaves";
 import { type History, type HistoryEntry, readHistory, writeHistory } from "../progress/history";
-import { readGameSlot } from "../progress/savedGame";
+import { readGameSlot, slotHolds } from "../progress/savedGame";
 import { type KeyValueStorage, removeKey } from "../progress/storage";
 import { mergeDevicePlayer, syncHistory } from "./accountClient";
 import { SIGNED_IN_ACCOUNT_KEY } from "./accountsShown";
@@ -126,7 +126,7 @@ export function createAccountSync({
       if (current?.id !== account.id) return "failed";
       const unsent = unsyncedTrips(readHistory(storage)).filter(({ trip }) => !sentTrips.has(trip));
       if (unsent.length === 0 && sentTrips.size > 0) return "synced";
-      const entries = firstRequestful(withGuessesOnBoard(storage, unsent));
+      const entries = firstRequestful(withGuessesFromGameSlot(storage, unsent));
       for (const { trip } of entries) sentTrips.add(trip);
       const reply = await syncHistory(fetch, account.id, {
         revision: current.historyRevision,
@@ -219,15 +219,10 @@ export function unsyncedTrips(history: History): SyncedTrip[] {
  * The trips with today's guesses, for one finished before the device had an account: its entry has
  * none, but the game slot still does.
  */
-function withGuessesOnBoard(storage: KeyValueStorage, trips: SyncedTrip[]): SyncedTrip[] {
+function withGuessesFromGameSlot(storage: KeyValueStorage, trips: SyncedTrip[]): SyncedTrip[] {
   const slot = readGameSlot(storage);
   return trips.map((trip) =>
-    !trip.guesses &&
-    slot?.tripNumber === trip.trip &&
-    slot.guesses.length === Array.from(trip.emojiLine).length &&
-    slot.hintsTaken === trip.hints
-      ? { ...trip, guesses: slot.guesses }
-      : trip,
+    !trip.guesses && slotHolds(slot, trip) ? { ...trip, guesses: slot.guesses } : trip,
   );
 }
 
@@ -256,7 +251,9 @@ function withReply(history: History, reply: SyncResponse, sent: SyncedTrip[]): H
   for (const stored of reply.entries ?? []) {
     const entry = updated[stored.trip];
     updated[stored.trip] =
-      entry && isSameGame(entry, stored) ? { ...entry, synced: true } : accountEntry(stored);
+      entry && isSameGame(entry, stored)
+        ? { ...(stored.guesses && { guesses: stored.guesses }), ...entry, synced: true }
+        : accountEntry(stored);
   }
   return updated;
 }

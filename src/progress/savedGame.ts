@@ -43,6 +43,18 @@ export function readGameSlot(
   };
 }
 
+/**
+ * Whether the slot, from `readGameSlot`, still holds the game of a finished daily trip: another may
+ * have been begun since, or the same trip played again in another tab.
+ */
+export const slotHolds = (
+  slot: ReturnType<typeof readGameSlot>,
+  finished: { trip: number; emojiLine: string; hints: number },
+): slot is NonNullable<typeof slot> =>
+  slot?.tripNumber === finished.trip &&
+  slot.guesses.length === Array.from(finished.emojiLine).length &&
+  slot.hintsTaken === finished.hints;
+
 /** Today's game as last saved, or a fresh one when the saved game is for another trip number. */
 export function loadSavedGame(
   storage: KeyValueStorage,

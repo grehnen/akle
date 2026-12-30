@@ -1,5 +1,5 @@
 import type { SyncedHistoryEntry } from "../../api/accountContract";
-import { type DailyResult, deriveBackfilledDaily, guessesBesideLine } from "../dailyResult";
+import { type DailyResult, deriveBackfilledDaily, plausibleGuesses } from "../dailyResult";
 import type { D1Database, D1PreparedStatement } from "../d1";
 import type { GameData } from "../gameData";
 import { SCORING_VERSION } from "../scoringVersion";
@@ -33,7 +33,7 @@ export async function checkEntries(
       rejected.add(trip);
       continue;
     }
-    results.push({ ...result, guesses: await guessesBesideLine(data, result, guesses) });
+    results.push({ ...result, guesses: await plausibleGuesses(data, result, guesses) });
   }
   return { results, rejected: [...rejected] };
 }
@@ -50,7 +50,8 @@ export const mayBeSameGame = (result: string, entry: (column: string) => string)
       OR (${result}.backfilled = 1 AND ${result}.perfect = 1)))`;
 
 /**
- * Stores each daily trip the account's history lacks, and returns a row for each it stored. One
+ * Stores each daily trip the account's history lacks, fills in the guesses of one that came without
+ * them, and returns a row for each it stored or filled in, which each add one to the revision. One
  * whose counted result is of another game, from a player merged before its history came, is left
  * out until that game's own entry comes. It is one statement however many trips there are, and
  * running it again changes nothing.
@@ -84,7 +85,10 @@ export function storeNewEntries(
            AND counted.scoring_version = ${SCORING_VERSION}
            AND NOT ${mayBeSameGame("counted", (column) => `(sent.value ->> '${column}')`)}
        )
-       ON CONFLICT (account_id, trip_number) DO NOTHING
+       ON CONFLICT (account_id, trip_number) DO UPDATE SET guesses = excluded.guesses
+         WHERE history_entries.guesses IS NULL AND excluded.guesses IS NOT NULL
+           AND history_entries.emoji_line = excluded.emoji_line
+           AND history_entries.hints_used = excluded.hints_used
        RETURNING trip_number`,
     )
     .bind(accountId, JSON.stringify(rows));

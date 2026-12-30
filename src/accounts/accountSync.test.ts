@@ -93,6 +93,20 @@ describe("syncing the history", () => {
     expect(laptop.history()).toEqual({ 55: { ...PERFEKT, guesses, ...FROM_SERVER } });
   });
 
+  test("a device that has the trip without its guesses takes them in", async () => {
+    const server = api();
+    const guesses = ["B", "C", "D", "E"];
+    const phone = deviceOf(server, await server.signIn(), { 55: { ...PERFEKT, guesses } });
+    const laptop = deviceOf(server, await server.signIn(), {
+      55: { ...PERFEKT, ...FROM_SERVER },
+    });
+
+    await phone.accountSync.sync("load");
+    await laptop.accountSync.sync("load");
+
+    expect(laptop.history()).toEqual({ 55: { ...PERFEKT, ...FROM_SERVER, guesses } });
+  });
+
   test("once everything is synced, only what's new goes out, from the revision last got", async () => {
     const server = api();
     const device = deviceOf(server, await server.signIn(), { 54: PERFEKT });

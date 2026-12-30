@@ -1,6 +1,6 @@
 import { RESULTS_FORMAT, type ResultItem } from "../api/contract";
 import { readHistory, updateHistoryEntry } from "../progress/history";
-import { readGameSlot } from "../progress/savedGame";
+import { readGameSlot, slotHolds } from "../progress/savedGame";
 import type { KeyValueStorage } from "../progress/storage";
 import type { ResultSource, UnsentResult } from "./resultSender";
 import { awaitsSending } from "./sentMarker";
@@ -23,8 +23,8 @@ export function dailyResult(tripNumber: number, item: ResultItem): UnsentResult 
 
 /**
  * The daily trips awaiting sending, newest first. Today's trip goes out as a full game while
- * the game slot still holds it; any other entry has only its emoji line, and goes out in the
- * short form backfill sends. So does today's when another tab has played it again since: the slot
+ * the game slot still holds it; any other goes out in the short form backfill sends, with its emoji
+ * line and not the guesses an account's history may have. So does today's when another tab has played it again since: the slot
  * then has that game, and the history the first.
  */
 export const unsentDailyResults: ResultSource = (storage: KeyValueStorage) => {
@@ -36,9 +36,11 @@ export const unsentDailyResults: ResultSource = (storage: KeyValueStorage) => {
     .map(({ tripNumber, entry }) =>
       dailyResult(
         tripNumber,
-        slot?.tripNumber === tripNumber &&
-          slot.guesses.length === Array.from(entry.emojiLine).length &&
-          slot.hintsTaken === entry.hintsUsed
+        slotHolds(slot, {
+          trip: tripNumber,
+          emojiLine: entry.emojiLine,
+          hints: entry.hintsUsed,
+        })
           ? {
               format: RESULTS_FORMAT,
               kind: "daily",
