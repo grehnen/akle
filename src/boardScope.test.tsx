@@ -109,18 +109,21 @@ async function showBoard(tab: HTMLElement) {
 }
 
 describe("Topplista for an account", () => {
-  test.each(kinds)("%s: says which username shows, changed at /konto", async (_, kind) => {
-    const server = api();
-    const ada = await server.signIn("Ada");
-    const { fetch } = recordingFetch(server, { cookie: ada.cookie });
+  test.each(kinds)(
+    "%s: says which username shows, changed in the account's settings",
+    async (_, kind) => {
+      const server = api();
+      const ada = await server.signIn("Ada");
+      const { fetch } = recordingFetch(server, { cookie: ada.cookie });
 
-    const panel = await showBoard(await kind.open(signedInTo(ada), fetch));
+      const panel = await showBoard(await kind.open(signedInTo(ada), fetch));
 
-    const line = panel.querySelector(".leaderboard-nickname");
-    expect(line?.textContent).toBe("Du syns som Ada. Ändra på kontosidan");
-    expect(line?.querySelector("a")?.getAttribute("href")).toBe("/konto");
-    expect(line?.querySelector("button")).toBeNull();
-  });
+      const line = panel.querySelector(".leaderboard-nickname");
+      expect(line?.textContent).toBe("Du syns som Ada. Ändra på kontosidan");
+      expect(line?.querySelector("a")?.getAttribute("href")).toBe("/konto/installningar");
+      expect(line?.querySelector("button")).toBeNull();
+    },
+  );
 
   test("a counted result other than the device's is called the first, as without an account", async () => {
     const server = api();
@@ -311,7 +314,7 @@ describe("Vänner with nobody to show", () => {
     await click(buttonNamed(panel, "Vänner"));
 
     expect(status(panel)?.textContent).toBe("Du har inga vänner här än. Lägg till vänner");
-    expect(status(panel)?.querySelector("a")?.getAttribute("href")).toBe("/konto");
+    expect(status(panel)?.querySelector("a")?.getAttribute("href")).toBe("/konto/vanner");
     expect(rows(panel)).toEqual([]);
 
     await click(buttonNamed(panel, "Alla"));

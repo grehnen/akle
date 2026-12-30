@@ -238,7 +238,7 @@ describe("Din data and an account", () => {
     expect(section.textContent).toContain(
       "Du har kontot Ada. Exportera eller radera det på kontosidan.",
     );
-    expect(section.querySelector("a")?.getAttribute("href")).toBe("/konto");
+    expect(section.querySelector("a")?.getAttribute("href")).toBe("/konto/installningar");
     expect(section.textContent).not.toContain("inte gått med");
     expect(hasButton(section, "Exportera")).toBe(false);
   });

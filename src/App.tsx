@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { accountsShown } from "./accounts/accountsShown";
 import { createAccountSync, type SyncTrigger } from "./accounts/accountSync";
 import { readSignedInAccount } from "./accounts/signedInAccount";
@@ -28,7 +28,7 @@ import { LazyAccountPage } from "./ui/konto/LazyAccountPage";
 import { LazyPrivacyNotice } from "./ui/LazyPrivacyNotice";
 import { DEFAULT_PACING, type Pacing, PacingContext } from "./ui/pacing";
 import { RulesDialog, RulesIcon } from "./ui/RulesDialog";
-import { ACCOUNT_PATH, PRIVACY_PATH } from "./ui/paths";
+import { ACCOUNT_PATH, FRIENDS_PATH, PRIVACY_PATH, SETTINGS_PATH } from "./ui/paths";
 import { PrivacyLink, SiteFooterContext } from "./ui/siteFooter";
 import { browserSaveFile, type SaveFile } from "./ui/saveFile";
 import { StatsDialog, StatsIcon } from "./ui/StatsDialog";
@@ -75,6 +75,8 @@ const PAGE_PATHS: [Page, string][] = [
   ["itinerary", ITINERARY_PATH],
   ["privacy", PRIVACY_PATH],
   ["account", ACCOUNT_PATH],
+  ["account", FRIENDS_PATH],
+  ["account", SETTINGS_PATH],
 ];
 
 const PAGE_TITLES: Record<Page, string> = {
@@ -90,11 +92,16 @@ function accountLinkLabel(friendRequests: number): string {
   return `Konto, ${friendRequests} ${friendRequests === 1 ? "vänförfrågan" : "vänförfrågningar"}`;
 }
 
-/** The page at a path, however the server or the dev server spells it; today's trip otherwise. */
-function pageAt(path: string): Page {
-  const found = PAGE_PATHS.find(([, page]) => [page, `${page}/`, `${page}.html`].includes(path));
-  return found?.[0] ?? "daily";
-}
+/** Whether a path is that page's, however the server or the dev server spells it. */
+const isAt = (path: string, page: string) => [page, `${page}/`, `${page}.html`].includes(path);
+
+/** The page at a path; today's trip otherwise. */
+const pageAt = (path: string): Page =>
+  PAGE_PATHS.find(([, page]) => isAt(path, page))?.[0] ?? "daily";
+
+/** Whether going between two paths only changes the account page's tab, so the page stays. */
+const staysOnAccount = (from: string, to: string) =>
+  pageAt(from) === "account" && pageAt(to) === "account";
 
 export function App({
   source,
@@ -192,6 +199,8 @@ export function App({
   }, []);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [path, setPath] = useState(initialPath);
+  /** The path shown, for what happens between renders. */
+  const shownPath = useRef(initialPath);
   const [search, setSearch] = useState(initialSearch);
   // What the page opens on, kept with its history entry, such as the trip setup goes back from.
   const [pageState, setPageState] = useState<unknown>(() => globalThis.history?.state);
@@ -214,10 +223,13 @@ export function App({
 
   useEffect(() => {
     const onPopState = () => {
-      setPath(window.location.pathname);
-      setSearch(window.location.search);
+      const { pathname, search: query } = window.location;
+      const stays = staysOnAccount(shownPath.current, pathname) && query === "";
+      shownPath.current = pathname;
+      setPath(pathname);
+      setSearch(query);
       setPageState(window.history.state);
-      setVisit((count) => count + 1);
+      if (!stays) setVisit((count) => count + 1);
       setArrivedInApp(false);
     };
     window.addEventListener("popstate", onPopState);
@@ -231,10 +243,12 @@ export function App({
   const navigate = useCallback((to: string, state?: unknown) => {
     window.history.pushState(state ?? null, "", to);
     const { pathname, search: query } = window.location;
+    const stays = staysOnAccount(shownPath.current, pathname);
+    shownPath.current = pathname;
     setPath(pathname);
     setSearch(query);
     setPageState(window.history.state);
-    setVisit((count) => count + 1);
+    if (!stays) setVisit((count) => count + 1);
     setArrivedInApp(true);
     // A link in a dialog, such as Så spelar du's, leaves the dialog behind with its page.
     setRulesOpen(false);
@@ -280,6 +294,7 @@ export function App({
           <LazyAccountPage
             key={visit}
             open={showAccounts}
+            tab={isAt(path, SETTINGS_PATH) ? "settings" : "friends"}
             device={{ storage: progressStorage, fetch: apiFetch, sender, accountSync }}
             session={accountSession}
             clock={clock}

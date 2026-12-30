@@ -20,7 +20,7 @@ const notice = (tab: HTMLElement) => tab.querySelector(".account-notice")?.textC
 const heading = (tab: HTMLElement) => tab.querySelector(".account-page h2")?.textContent;
 /** The names in one of the section's lists; none when it isn't there. */
 const names = (tab: HTMLElement, list: string) =>
-  [...section(tab).querySelectorAll(`ul[aria-label="${list}"] strong`)].map(
+  [...section(tab).querySelectorAll(`ul[aria-label="${list}"] li > p`)].map(
     (name) => name.textContent,
   );
 const hasButton = (within: HTMLElement, name: string) =>
@@ -88,14 +88,14 @@ describe("asking by username", () => {
 
     await submit(section(tab), "bo");
     expect(news(tab)).toBe("Förfrågan till bo är skickad.");
-    expect(names(tab, "Väntar på svar")).toEqual(["Bo"]);
+    expect(names(tab, "Skickade vänförfrågningar")).toEqual(["Bo"]);
     expect(section(tab).querySelector<HTMLInputElement>(".account-field input")?.value).toBe("");
     expect(friendships(server)).toBe(0);
 
     await press(buttonNamed(section(tab), "Ta tillbaka"));
-    expect(names(tab, "Väntar på svar")).toEqual(["Bo"]);
+    expect(names(tab, "Skickade vänförfrågningar")).toEqual(["Bo"]);
     await press(buttonNamed(dialog(tab), "Ta tillbaka"));
-    expect(names(tab, "Väntar på svar")).toEqual([]);
+    expect(names(tab, "Skickade vänförfrågningar")).toEqual([]);
     expect(news(tab)).toBe("Förfrågan till Bo är tillbakatagen.");
     expect(document.activeElement?.textContent).toBe("Vänner");
   });
@@ -148,7 +148,7 @@ describe("answering a request", () => {
     const { tab } = await openAs(server, "Ada");
     expect(names(tab, "Vänförfrågningar")).toEqual(["Bo"]);
     expect(friendships(server)).toBe(0);
-    const friendsTab = tab.querySelector('.account-page [role="tab"]');
+    const friendsTab = tab.querySelector('.account-tabs a[href="/konto/vanner"]');
     expect(friendsTab?.textContent).toBe("Vänner (1)");
 
     await press(buttonNamed(section(tab), "Bli vänner"));
@@ -178,7 +178,7 @@ describe("answering a request", () => {
     expect(hasButton(section(tab), "Skapa vänlänk")).toBe(true);
     closeTabs();
     const { tab: bos } = await openAs(server, "Bo");
-    expect(names(bos, "Väntar på svar")).toEqual(["Ada"]);
+    expect(names(bos, "Skickade vänförfrågningar")).toEqual(["Ada"]);
     expect(section(bos).textContent).not.toMatch(/nek|sagt nej/i);
   });
 

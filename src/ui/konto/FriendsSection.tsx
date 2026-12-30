@@ -212,7 +212,7 @@ export function FriendsSection({
         />
         {said("form")}
         {outgoing.length > 0 && (
-          <PlayerList heading="Väntar på svar" players={outgoing}>
+          <PlayerList heading="Skickade vänförfrågningar" players={outgoing}>
             {(player) =>
               ask(
                 "take-back",
@@ -365,9 +365,7 @@ function PlayerList<T extends AccountName>({
       <ul className="account-list" aria-label={heading}>
         {players.map((player) => (
           <li key={player.id}>
-            <p>
-              <strong>{player.username}</strong>
-            </p>
+            <p>{player.username}</p>
             <div className="account-actions">{children(player)}</div>
           </li>
         ))}
@@ -414,7 +412,12 @@ function RequestForm({
   };
 
   return (
-    <form className="account-form" noValidate aria-busy={busy} onSubmit={submit}>
+    <form
+      className="account-form account-friend-request"
+      noValidate
+      aria-busy={busy}
+      onSubmit={submit}
+    >
       <Field
         label="Lägg till en vän"
         hint="Skriv vännens exakta användarnamn."

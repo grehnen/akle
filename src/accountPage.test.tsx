@@ -39,8 +39,8 @@ async function openAccountPage(
 
 /** Opens the tab with everything on the account but its friends, and gives its panel. */
 async function openSettings(tab: HTMLElement) {
-  await click(buttonNamed(tab, "Inställningar"));
-  return tab.querySelector<HTMLElement>('.account-page [role="tabpanel"]:not([hidden])')!;
+  await click(tab.querySelector<HTMLElement>('.account-tabs a[href="/konto/installningar"]')!);
+  return tab.querySelector<HTMLElement>(".account-panel:not([hidden])")!;
 }
 
 /** Fills in the form's one field, and submits it. */
@@ -678,20 +678,69 @@ describe("the account", () => {
     return { server, ada, storage, recorder, tab };
   }
 
-  test("friends come first, and the settings have a tab of their own", async () => {
-    const { tab } = await asAda();
-    const tabs = [...tab.querySelectorAll<HTMLElement>('.account-page [role="tab"]')];
-    const shown = () =>
-      [...tab.querySelectorAll<HTMLElement>('.account-page [role="tabpanel"]')]
-        .filter((panel) => !panel.hidden)
-        .map((panel) => panel.getAttribute("aria-labelledby"));
-    expect(tabs.map((each) => each.textContent)).toEqual(["Vänner", "Inställningar"]);
-    expect(shown()).toEqual([tabs[0]!.id]);
+  const tabs = (tab: HTMLElement) =>
+    [...tab.querySelectorAll<HTMLElement>(".account-tabs a")].map((link) => [
+      link.textContent,
+      link.getAttribute("aria-current"),
+    ]);
+  const shown = (tab: HTMLElement) =>
+    tab.querySelector(".account-panel:not([hidden]) h3")?.textContent;
 
-    await click(tabs[1]!);
+  test.each(["/konto", "/konto/vanner", "/konto/vanner/"])(
+    "%s opens on the friends",
+    async (path) => {
+      const { tab } = await asAda({ path });
 
-    expect(shown()).toEqual([tabs[1]!.id]);
-    expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
+      expect(heading(tab)).toBe("Konto");
+      expect(tabs(tab)).toEqual([
+        ["Vänner", "page"],
+        ["Inställningar", null],
+      ]);
+      expect(shown(tab)).toBe("Vänner");
+    },
+  );
+
+  test("/konto/installningar opens on the settings", async () => {
+    const { tab } = await asAda({ path: "/konto/installningar" });
+
+    expect(document.title).toBe("Åkle – Konto");
+    expect(tabs(tab)).toEqual([
+      ["Vänner", null],
+      ["Inställningar", "page"],
+    ]);
+    expect(shown(tab)).toBe("Användarnamn");
+  });
+
+  test("changing tab changes the address and nothing else on the page, as does Back", async () => {
+    dom.window.history.replaceState(null, "", "/konto");
+    const { tab, recorder } = await asAda();
+    const friend = field(tab);
+    const calls = recorder.calls().length;
+
+    await openSettings(tab);
+    expect(dom.window.location.pathname).toBe("/konto/installningar");
+    expect(shown(tab)).toBe("Användarnamn");
+
+    await act(async () => {
+      dom.window.history.replaceState(null, "", "/konto");
+      dom.window.dispatchEvent(new dom.window.PopStateEvent("popstate"));
+    });
+    expect(shown(tab)).toBe("Vänner");
+    expect(field(tab)).toBe(friend);
+    expect(recorder.calls()).toHaveLength(calls);
+  });
+
+  test("logging in at the settings' address leads to them", async () => {
+    const server = api();
+    await accountOf(server, "ada");
+    const tab = await openAccountPage(recordingFetch(server), memoryStorage(), {
+      path: "/konto/installningar",
+    });
+    expect(heading(tab)).toBe("Logga in eller skapa konto");
+
+    await logIn(tab, server, "ada@example.com");
+
+    expect(shown(tab)).toBe("Användarnamn");
   });
 
   test("the username can be changed, with the rules as at sign-up", async () => {

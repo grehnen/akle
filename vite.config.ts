@@ -37,10 +37,18 @@ export default defineConfig({
     // Only the app's pages: the Worker environment takes its entry from cloudflare.config.ts.
     client: {
       build: {
-        // Each page is built for real, so /fri, /resplan, /integritet and /konto never rely on a
-        // fallback to index.html.
+        // Each page is built for real, so /fri, /resplan, /integritet, /konto and its tabs never
+        // rely on a fallback to index.html.
         rollupOptions: {
-          input: ["index.html", "fri.html", "resplan.html", "integritet.html", "konto.html"],
+          input: [
+            "index.html",
+            "fri.html",
+            "resplan.html",
+            "integritet.html",
+            "konto.html",
+            "konto/vanner.html",
+            "konto/installningar.html",
+          ],
         },
       },
     },

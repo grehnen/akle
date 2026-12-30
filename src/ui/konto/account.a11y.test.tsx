@@ -46,6 +46,7 @@ const codeForm = (since: number) => (
 const page = (open: boolean) => (
   <AccountPage
     open={open}
+    tab="friends"
     device={device}
     session={memoryStorage()}
     clock={clock}
@@ -125,6 +126,7 @@ const states: Record<string, ReactNode> = {
   ),
   "signed in": (
     <SignedIn
+      tab="settings"
       device={device}
       account={account}
       clock={clock}
