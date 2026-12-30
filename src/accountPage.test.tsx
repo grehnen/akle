@@ -616,6 +616,19 @@ describe("signing in to another account than the device last had", () => {
     expect(signedInName(tab)).toBe("Bo");
   });
 
+  test("a failed answer after a failed cancel says what went wrong last", async () => {
+    const { tab, recorder } = await asBo();
+    recorder.intercept = () => {
+      throw new TypeError("Failed to fetch");
+    };
+    await click(buttonNamed(tab, "Avbryt och logga ut"));
+    expect(alert(tab)).toBe("Det gick inte att avbryta just nu. Försök igen.");
+
+    await click(buttonNamed(tab, "Slå ihop"));
+
+    expect(alert(tab)).toBe("Det gick inte att logga in just nu. Försök igen.");
+  });
+
   test("cut short by a reload, the question comes back", async () => {
     const { recorder, storage } = await asBo();
     closeTabs();
@@ -982,6 +995,32 @@ describe("once the session is over", () => {
     expect(heading(tab)).toBe("Du är utloggad");
     expect(tab.textContent).toContain("Resultat som inte har synkats går förlorade.");
     await click(buttonNamed(tab, "Fortsätt utan konto"));
+    expect(Object.keys(read(storage, "akle:history"))).toEqual(["55"]);
+  });
+
+  test("without room to bring the device's own back it says so, and can be tried again", async () => {
+    const server = api();
+    const inner = signedInTo(await accountOf(server, "Ada"));
+    keep(inner, "akle:set-aside", [{ history: { 55: PERFEKT }, trips: [], itineraries: [] }]);
+    let full = true;
+    const storage: KeyValueStorage = {
+      ...inner,
+      setItem(key, value) {
+        if (full && key === "akle:history") throw new Error("QuotaExceededError");
+        inner.setItem(key, value);
+      },
+    };
+    const tab = await openAccountPage(recordingFetch(server), storage);
+
+    await click(buttonNamed(tab, "Fortsätt utan konto"));
+    await settle();
+
+    expect(alert(tab)).toBe(
+      "Webbläsaren har inte plats för att ta tillbaka statistiken. Frigör utrymme och försök igen.",
+    );
+    full = false;
+    await click(buttonNamed(tab, "Fortsätt utan konto"));
+    expect(heading(tab)).toBe("Logga in eller skapa konto");
     expect(Object.keys(read(storage, "akle:history"))).toEqual(["55"]);
   });
 
