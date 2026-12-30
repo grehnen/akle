@@ -24,6 +24,9 @@ const heading = (tab: HTMLElement) => tab.querySelector(".account-page h2")?.tex
 const hasButton = (within: HTMLElement, name: string) =>
   [...within.querySelectorAll("button")].some((button) => button.textContent === name);
 
+/** Opens the tab the account's passkeys are in. */
+const openSettings = (tab: HTMLElement) => click(buttonNamed(tab, "Inställningar"));
+
 async function submit(within: HTMLElement, value: string) {
   const setValue = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value");
   const input = within.querySelector<HTMLInputElement>(".account-field input")!;
@@ -54,7 +57,9 @@ async function signedInAs(username: string, server = api()) {
   );
   const recorder = recordingFetch(server, { cookie: account.cookie });
   const open = () => openTab(storage, recorder.fetch, { path: "/konto", accountsOpen: true });
-  return { server, recorder, open, tab: await open() };
+  const tab = await open();
+  await openSettings(tab);
+  return { server, recorder, open, tab };
 }
 
 /** A signed-out browser on /konto. */
@@ -218,6 +223,7 @@ describe("a browser without passkeys", () => {
     Reflect.deleteProperty(globalThis, "PublicKeyCredential");
 
     const again = await open();
+    await openSettings(again);
     expect(hasButton(again, "Lägg till passkey")).toBe(false);
     await press(buttonNamed(section(again)!, "Ta bort"));
     await press(buttonNamed(dialog(again), "Ta bort passkey"));
@@ -407,7 +413,7 @@ describe("the offer of a passkey after a login by email", () => {
 
     expect(heading(tab)).toBe("Konto");
     expect(tab.querySelector(".account-notice")?.textContent).toContain(
-      "Du kan lägga till en passkey här på kontosidan i stället.",
+      "Du kan lägga till en passkey under Inställningar i stället.",
     );
     expect(hasButton(section(tab)!, "Lägg till passkey")).toBe(true);
   });

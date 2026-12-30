@@ -10,25 +10,6 @@
   margin: 0;
 }
 
-.free-play-tabs {
-  display: flex;
-  border-bottom: 1px solid var(--rule);
-}
-
-.free-play-tabs [role="tab"] {
-  flex: 1;
-  border-radius: 0;
-  background: transparent;
-  color: var(--muted);
-  font-weight: 400;
-}
-
-.free-play-tabs [role="tab"][aria-selected="true"] {
-  color: var(--text);
-  font-weight: 700;
-  background: linear-gradient(var(--text), var(--text)) bottom / 100% 3px no-repeat;
-}
-
 .free-play-panel {
   display: flex;
   flex-direction: column;

@@ -111,7 +111,7 @@ export function PasskeySection({
       </p>
       <p>
         {supported
-          ? "Med en passkey loggar du in med fingeravtryck, ansikte eller skärmlås i stället för en mejlad kod."
+          ? "Logga in med fingeravtryck, ansikte eller skärmlås i stället för en kod."
           : "Den här webbläsaren har inte stöd för passkeys, men du kan ta bort dem som finns."}
       </p>
       {passkeys.length > 0 && (

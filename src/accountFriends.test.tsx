@@ -148,9 +148,12 @@ describe("answering a request", () => {
     const { tab } = await openAs(server, "Ada");
     expect(names(tab, "Vänförfrågningar")).toEqual(["Bo"]);
     expect(friendships(server)).toBe(0);
+    const friendsTab = tab.querySelector('.account-page [role="tab"]');
+    expect(friendsTab?.textContent).toBe("Vänner (1)");
 
     await press(buttonNamed(section(tab), "Bli vänner"));
 
+    expect(friendsTab?.textContent).toBe("Vänner");
     expect(friendships(server)).toBe(1);
     expect(news(tab)).toBe("Du och Bo är vänner.");
     expect(names(tab, "Vänförfrågningar")).toEqual([]);
