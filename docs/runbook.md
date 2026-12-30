@@ -194,7 +194,9 @@ It all runs in one transaction, and the subtraction reads the very rows the dele
 
 ## Opening accounts
 
-Accounts ship closed: `LOGIN_EMAIL_SENDER` in [`src/accounts/loginEmailSender.ts`](../src/accounts/loginEmailSender.ts) is `null`, so nothing in the game leads to them and no code can be sent. To open them:
+Accounts are open while `LOGIN_EMAIL_SENDER` in [`src/accounts/loginEmailSender.ts`](../src/accounts/loginEmailSender.ts) is set. While it is `null`, nothing in the game leads to them and no code can be sent.
+
+Steps 2–4 were done on 2026-12-30 for `akle.grehn.net`, and a test email from it reached an inbox. To open accounts again after [closing](#closing-accounts) them, steps 1, 6 and 7 are enough. For another domain or Cloudflare account, do them all:
 
 1. **Approve the texts** a player agrees to: the privacy notice at `/integritet` and the sign-up at `/konto`. Each account stores the notice's date (`LAST_CHANGED` in [`src/ui/privacyNoticeDate.ts`](../src/ui/privacyNoticeDate.ts)), so it must be the day the wording last changed.
 2. **Check that the Cloudflare account has Workers Paid.** On the free plan, mail goes only to addresses verified in the account. Paid includes 3,000 emails a month, then $0.35 per 1,000.
