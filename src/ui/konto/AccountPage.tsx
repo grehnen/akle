@@ -30,13 +30,17 @@ import type { KeyValueStorage } from "../../progress/storage";
 import type { SaveFile } from "../saveFile";
 import { type AwaitedCode, CodeForm } from "./CodeForm";
 import { InviteView } from "./InviteView";
-import { LogIn } from "./LogIn";
+import { LogIn as RealLogIn } from "./LogIn";
+import { LogInPrototype } from "./LogIn.prototype";
 import { MergeQuestion } from "./MergeQuestion";
 import { SignedIn } from "./SignedIn";
 import { SignUpForm } from "./SignUpForm";
 import { MovedOnContext, StepHeading } from "./StepHeading";
 import { WithoutAccount } from "./WithoutAccount";
 import "./AccountPage.css";
+
+// PROTOTYPE: the layouts to choose from, on the dev server only.
+const LogIn = import.meta.env.DEV ? LogInPrototype : RealLogIn;
 
 /** Where the page is. Whether a logged-out device still has an account is read from the device. */
 type Step =
