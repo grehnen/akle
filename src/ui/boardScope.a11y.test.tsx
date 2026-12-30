@@ -12,6 +12,7 @@ const OWN = {
   rank: 1,
   name: "Ada",
   you: true,
+  account: true,
   won: true,
   perfect: true,
   extra: 0,
@@ -52,4 +53,21 @@ describe("Vänner's accessibility", () => {
       ]);
     },
   );
+
+  test("a board for everyone, its accounts underlined with a tooltip", async () => {
+    expect(
+      await seriousViolations(
+        <LeaderboardTab
+          state={{ kind: "loaded", loaded: { board: BOARD, all: false } }}
+          onJoin={() => {}}
+          onRetry={() => {}}
+          onShowAll={() => {}}
+          renderCells={(row) => <RowOutcome row={row} />}
+        />,
+      ),
+    ).toEqual([]);
+    expect(dom.window.document.querySelector(".leaderboard-account button")?.textContent).toBe(
+      "Ada",
+    );
+  });
 });

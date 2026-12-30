@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { ResultItem } from "./api/contract";
+import { PLAYER_ID_HEADER, type ResultItem } from "./api/contract";
 import { newGame } from "./engine/game";
 import { encodeLinkPayload, type LinkedTrip } from "./freePlay/linkPayload";
 import { freePlayRules } from "./freePlay/modeRules";
@@ -141,12 +141,14 @@ const scopeGroup = (within: HTMLElement) =>
   within.querySelector<HTMLElement>('[role="group"][aria-label="Visa topplista för"]');
 const pressed = (within: HTMLElement) =>
   scopeGroup(within)?.querySelector('[aria-pressed="true"]')?.textContent;
-/** The board's rows as rank and name, the player's own marked. */
+/** The board's rows as rank and name, an account's _underlined_ and the player's own marked. */
 const rows = (within: HTMLElement) =>
   [...within.querySelectorAll<HTMLElement>(".leaderboard-row")].map((row) => {
-    const [rank, name] = [".leaderboard-rank", ".leaderboard-name-text"].map(
-      (part) => row.querySelector(part)?.textContent,
-    );
+    const rank = row.querySelector(".leaderboard-rank")?.textContent;
+    const account = row.querySelector(".leaderboard-account button")?.textContent;
+    const name = account
+      ? `_${account}_`
+      : row.querySelector(".leaderboard-name-text")?.textContent;
     return `${rank} ${name}${row.getAttribute("aria-current") ? " (Du)" : ""}`;
   });
 
@@ -197,7 +199,7 @@ describe("Alla / Vänner", () => {
     const { recorder, storage } = await adaAndHerFriend(kind);
     const panel = await showBoard(await kind.open(storage, recorder.fetch));
     expect(pressed(panel)).toBe("Alla");
-    expect(rows(panel)).toEqual(["1 Cia", "2 Ada (Du)", "3 Bo"]);
+    expect(rows(panel)).toEqual(["1 _Cia_", "2 _Ada_ (Du)", "3 _Bo_"]);
 
     await click(buttonNamed(panel, "Vänner"));
 
@@ -207,7 +209,22 @@ describe("Alla / Vänner", () => {
     expect(boardCalls(recorder)).toEqual([`GET ${kind.board}`, `GET ${kind.board}/friends`]);
 
     await click(buttonNamed(panel, "Alla"));
-    expect(rows(panel)).toHaveLength(3);
+    expect(rows(panel)).toEqual(["1 _Cia_", "2 _Ada_ (Du)", "3 _Bo_"]);
+  });
+
+  test("a Smeknamn that is an account's username isn't underlined, and a tooltip tells why", async () => {
+    const { server, recorder, storage } = await adaAndHerFriend(DAILY);
+    await server.submit([DAILY.result(3)]);
+    await server.send("PUT", "/api/player/nickname", {
+      body: JSON.stringify({ nickname: "Cia" }),
+      headers: { [PLAYER_ID_HEADER]: PLAYER_ID },
+    });
+
+    const panel = await showBoard(await DAILY.open(storage, recorder.fetch));
+
+    expect(rows(panel)).toEqual(["1 _Cia_", "2 _Ada_ (Du)", "3 _Bo_", "4 Cia"]);
+    await click(panel.querySelector<HTMLElement>(".leaderboard-account button")!);
+    expect(panel.querySelector('[role="tooltip"]')?.textContent).toBe("Har konto");
   });
 
   test.each(kinds)("%s: Fördelning has no such choice", async (_, kind) => {
@@ -299,7 +316,7 @@ describe("Vänner with nobody to show", () => {
 
     await click(buttonNamed(panel, "Alla"));
     expect(status(panel)?.textContent).toBe("");
-    expect(rows(panel)).toEqual(["1 Ada (Du)"]);
+    expect(rows(panel)).toEqual(["1 _Ada_ (Du)"]);
   });
 
   test("no friend has played: says so, over the player's own row", async () => {

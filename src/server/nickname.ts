@@ -1,15 +1,15 @@
 import { MAX_NICKNAME_BODY_BYTES, type NicknameResponse } from "../api/contract";
 import { cleanNickname } from "../engine/nickname";
-import { usernameKey } from "../engine/usernameKey";
 import { emptyAnswer, json, parseJsonBody, readBody } from "./http";
 import { isBlockedNickname } from "./nicknameBlocklist";
-import { calendarDay, insertPlayerWithNickname, markSeen } from "./player";
+import { calendarDay, insertPlayerWithNickname } from "./player";
 import type { GameContext } from "./requestContext";
 
 /**
  * `PUT /api/player/nickname`: cleans the name and saves it on the player's row, creating the row,
  * seen today, for an ID the server doesn't know yet. Every board reads names from that row, so a
- * change renames all the player's rows at once. A 409 for a name that is an account's username.
+ * change renames all the player's rows at once. An account's username isn't refused: the boards mark
+ * which rows are an account's.
  */
 export async function saveNickname({ request, db, player, receivedAt }: GameContext) {
   if (!player) return emptyAnswer(400);
@@ -22,13 +22,9 @@ export async function saveNickname({ request, db, player, receivedAt }: GameCont
   if (isBlockedNickname(cleaned.nickname)) return emptyAnswer(422);
 
   const today = calendarDay(receivedAt);
-  const key = usernameKey(cleaned.nickname);
-  const saved = await insertPlayerWithNickname(db, player, today, cleaned.nickname, key).first();
-  if (!saved) {
-    // Taken as a username, unless the ID was merged into an account just now.
-    const { claimed } = await markSeen(db, player, today);
-    return emptyAnswer(claimed ? 401 : 409);
-  }
+  const saved = await insertPlayerWithNickname(db, player, today, cleaned.nickname).first();
+  // The ID was merged into an account just now.
+  if (!saved) return emptyAnswer(401);
   return json({ nickname: cleaned.nickname } satisfies NicknameResponse);
 }
 

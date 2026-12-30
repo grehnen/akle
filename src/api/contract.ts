@@ -189,6 +189,8 @@ export interface LeaderboardRowBase {
   name: string | null;
   /** Whether this is the caller's own result. */
   you: boolean;
+  /** Whether the player has an account, whose username only they can have; a Smeknamn may equal it. */
+  account: boolean;
 }
 
 /** A free-play trip's result as its board ranks it: wins first, then lower score, then time. */
@@ -268,7 +270,7 @@ export type ItineraryLeaderboard = Leaderboard<ItineraryLeaderboardRow>;
 
 /**
  * `PUT /api/player/nickname`: saves the caller's Smeknamn, the same on every board, making them a
- * player if the ID is new. The server cleans the name as `cleanNickname` (`src/engine/nickname.ts`)
+ * player if the ID is new. It needn't be unique, and may be an account's username. The server cleans the name as `cleanNickname` (`src/engine/nickname.ts`)
  * does and answers with the name as saved. A name against the rules, or a body that isn't this
  * shape, is a 400; a name on the blocklist a 422; a body over `MAX_NICKNAME_BODY_BYTES` a 413.
  * `DELETE /api/player/nickname` clears it, making the player _Anonym_ again: a 204, also for an

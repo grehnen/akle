@@ -127,7 +127,7 @@ D1 Time Travel can still restore deleted rows for up to 30 days (the backups the
 
 ## Finding a player by Smeknamn
 
-An abusive player is found by the hash, worked out from their ID if you have it, or by the name shown on a leaderboard, which is a username for an account and a Smeknamn for anyone else. A username is unique among accounts, but a player without one may have had the same Smeknamn first, so the query lists every player with that exact name, whether they have an account, and how many results each has stored; pick the one the report is about.
+An abusive player is found by the hash, worked out from their ID if you have it, or by the name shown on a leaderboard, which is a username for an account and a Smeknamn for anyone else. A username is unique among accounts, but players without one may have the same name as their Smeknamn, so the query lists every player with that exact name, whether they have an account, and how many results each has stored; pick the one the report is about.
 
 ```sh
 nickname='<name as shown on the leaderboard>'
