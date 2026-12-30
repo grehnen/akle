@@ -31,6 +31,7 @@ import type { KeyValueStorage } from "../../progress/storage";
 import type { SaveFile } from "../saveFile";
 import { type AwaitedCode, CodeForm } from "./CodeForm";
 import { InviteView } from "./InviteView";
+import { AccountPrototype } from "./SignedIn.prototype";
 import { LogIn } from "./LogIn";
 import { MergeQuestion } from "./MergeQuestion";
 import { OfferPasskey } from "./OfferPasskey";
@@ -71,6 +72,14 @@ type AccountPageProps = {
 
 /** The page at `/konto`: logging in, signing up, and the account once signed in. */
 export function AccountPage({ open, ...props }: AccountPageProps) {
+  // PROTOTYPE: made-up account, on the dev server only.
+  if (import.meta.env.DEV && new URLSearchParams(globalThis.location?.search).has("variant")) {
+    return (
+      <article className="account-page">
+        <AccountPrototype />
+      </article>
+    );
+  }
   return (
     <article className="account-page">
       {open ? (

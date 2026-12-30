@@ -45,10 +45,13 @@ type News = { at: "top" | "form" | "link"; text: string };
 export function FriendsSection({
   device,
   accountId,
+  short = false,
   onSessionOver,
 }: {
   device: AccountDevice;
   accountId: string;
+  /** PROTOTYPE: the shorter texts. */
+  short?: boolean;
   onSessionOver: () => void;
 }) {
   const { fetch, accountSync } = device;
@@ -203,9 +206,14 @@ export function FriendsSection({
             {(player) => ask("remove", player, "Ta bort", `Ta bort ${player.username}`)}
           </PlayerList>
         ) : (
-          <p>Du har inga vänner här än. Skicka en förfrågan eller en vänlänk.</p>
+          <p>
+            {short
+              ? "Du har inga vänner här än."
+              : "Du har inga vänner här än. Skicka en förfrågan eller en vänlänk."}
+          </p>
         )}
         <RequestForm
+          short={short}
           busy={busy}
           onAsk={(username) => act(() => askToBeFriends(fetch, accountId, username))}
           onAsked={(text) => setNews({ at: "form", text })}
@@ -252,7 +260,7 @@ export function FriendsSection({
           <>
             <p>
               Den som öppnar länken och tackar ja blir din vän direkt. Den gäller i {INVITE_DAYS}{" "}
-              dagar, och du kan stänga den när du vill.
+              dagar{short ? "." : ", och du kan stänga den när du vill."}
             </p>
             <button
               type="button"
@@ -377,10 +385,12 @@ function PlayerList<T extends AccountName>({
 
 /** Asks someone by their exact username. */
 function RequestForm({
+  short,
   busy,
   onAsk,
   onAsked,
 }: {
+  short: boolean;
   busy: boolean;
   onAsk: (username: string) => Promise<ApiReply<FriendRequestResponse> | undefined>;
   onAsked: (news: string) => void;
@@ -416,7 +426,11 @@ function RequestForm({
     <form className="account-form" noValidate aria-busy={busy} onSubmit={submit}>
       <Field
         label="Lägg till en vän"
-        hint="Skriv exakt det användarnamn som din vän har på sitt konto."
+        hint={
+          short
+            ? "Skriv vännens exakta användarnamn."
+            : "Skriv exakt det användarnamn som din vän har på sitt konto."
+        }
         name="friend"
         autoComplete="off"
         autoCapitalize="none"
