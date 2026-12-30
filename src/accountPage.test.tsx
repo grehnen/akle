@@ -22,6 +22,8 @@ const read = (storage: KeyValueStorage, key: string) => JSON.parse(storage.getIt
 
 const header = (tab: HTMLElement) => tab.querySelector<HTMLElement>(".site-header")!;
 const heading = (tab: HTMLElement) => tab.querySelector(".account-page h2")?.textContent;
+const signedInName = (tab: HTMLElement) =>
+  tab.querySelector(".account-identity strong")?.textContent;
 const alert = (tab: HTMLElement) => tab.querySelector('.account-page [role="alert"]')?.textContent;
 const notice = (tab: HTMLElement) => tab.querySelector(".account-notice")?.textContent;
 const field = (tab: HTMLElement) => tab.querySelector<HTMLInputElement>(".account-field input")!;
@@ -95,7 +97,7 @@ describe("while accounts are closed", () => {
     const tab = await openAccountPage(recorder, signedInTo(ada), { accountsOpen: undefined });
 
     expect(header(tab).querySelector('a[aria-label="Konto"]')).not.toBeNull();
-    expect(tab.textContent).toContain("Du syns som Ada på topplistorna.");
+    expect(signedInName(tab)).toBe("Ada");
   });
 });
 
@@ -161,7 +163,7 @@ describe("signing up", () => {
         ?.body,
     ).toMatchObject({ username: "Ada", noticeDate: LAST_CHANGED.date });
     expect(heading(tab)).toBe("Konto");
-    expect(tab.textContent).toContain("Du syns som Ada på topplistorna.");
+    expect(signedInName(tab)).toBe("Ada");
     expect(read(storage, "akle:account").username).toBe("Ada");
     expect(read(storage, "akle:history")[55]).toMatchObject({
       sent: { answer: "accepted" },
@@ -201,7 +203,7 @@ describe("signing up", () => {
     expect(suggested).not.toBe("fitta");
     await submit(tab, suggested);
 
-    expect(tab.textContent).toContain(`Du syns som ${suggested} på topplistorna.`);
+    expect(signedInName(tab)).toBe(suggested);
     // The device's player is the account's now.
     expect(storage.getItem("akle:player")).toBeNull();
   });
@@ -322,7 +324,7 @@ describe("giving the code", () => {
     await submit(tab, wrong === lastCode(server) ? "00000002" : wrong);
     expect(alert(tab)).toBe("Koden stämmer inte. Använd den senaste koden.");
     await submit(tab, lastCode(server));
-    expect(tab.textContent).toContain("Du syns som ada på topplistorna.");
+    expect(signedInName(tab)).toBe("ada");
   });
 
   test("a new one can be asked for after half a minute, or the address changed", async () => {
@@ -461,7 +463,7 @@ describe("signing in to another account than the device last had", () => {
     test("on an earlier day isn't asked about, as it can't be finished any more", async () => {
       const { tab } = await bosLogin(DEC_20 + DAY);
 
-      expect(tab.textContent).toContain("Du syns som Bo på topplistorna.");
+      expect(signedInName(tab)).toBe("Bo");
     });
 
     test("on an earlier day isn't mentioned beside statistics", async () => {
@@ -471,7 +473,7 @@ describe("signing in to another account than the device last had", () => {
       expect(tab.textContent).not.toContain("färdigspelad");
       expect(tab.textContent).not.toContain("den dagliga resan");
       await click(buttonNamed(tab, "Slå ihop"));
-      expect(tab.textContent).toContain("Du syns som Bo på topplistorna.");
+      expect(signedInName(tab)).toBe("Bo");
     });
 
     test("is still there to finish when midnight passes before the answer", async () => {
@@ -481,7 +483,7 @@ describe("signing in to another account than the device last had", () => {
 
       await click(buttonNamed(tab, "Slå ihop"));
 
-      expect(tab.textContent).toContain("Du syns som Bo på topplistorna.");
+      expect(signedInName(tab)).toBe("Bo");
       // An open page keeps the trip of the day it was opened.
       await click(tab.querySelector<HTMLElement>("h1 a")!);
       expect(tab.textContent).toContain("Dagens resa #56");
@@ -495,7 +497,7 @@ describe("signing in to another account than the device last had", () => {
 
       const tab = await open();
 
-      expect(tab.textContent).toContain("Du syns som Bo på topplistorna.");
+      expect(signedInName(tab)).toBe("Bo");
     });
   });
 
@@ -518,7 +520,7 @@ describe("signing in to another account than the device last had", () => {
 
     await click(buttonNamed(tab, "Slå ihop"));
 
-    expect(tab.textContent).toContain("Du syns som Bo på topplistorna.");
+    expect(signedInName(tab)).toBe("Bo");
     expect(read(storage, "akle:history")[55]).toMatchObject({ ...PLUS_ONE, synced: true });
     expect(server.sqlite.query("SELECT COUNT(*) AS n FROM daily_results").get()).toEqual({ n: 0 });
   });
@@ -623,7 +625,7 @@ describe("signing in to another account than the device last had", () => {
 
     recorder.intercept = undefined;
     await click(buttonNamed(tab, "Slå ihop"));
-    expect(tab.textContent).toContain("Du syns som Bo på topplistorna.");
+    expect(signedInName(tab)).toBe("Bo");
   });
 
   test("cut short by a reload, the question comes back", async () => {
@@ -643,7 +645,7 @@ test("a sign-in cut short with nothing to ask finishes by itself", async () => {
 
   const tab = await openAccountPage(recordingFetch(server, { cookie: ada.cookie }), storage);
 
-  expect(tab.textContent).toContain("Du syns som Ada på topplistorna.");
+  expect(signedInName(tab)).toBe("Ada");
   expect(read(storage, "akle:account").id).toBe(ada.id);
 });
 
@@ -708,7 +710,7 @@ describe("the account", () => {
       ["Vänner", null],
       ["Inställningar", "page"],
     ]);
-    expect(shown(tab)).toBe("Användarnamn");
+    expect(shown(tab)).toBe("Profil");
   });
 
   test("changing tab changes the address and nothing else on the page, as does Back", async () => {
@@ -719,7 +721,7 @@ describe("the account", () => {
 
     await openSettings(tab);
     expect(dom.window.location.pathname).toBe("/konto/installningar");
-    expect(shown(tab)).toBe("Användarnamn");
+    expect(shown(tab)).toBe("Profil");
 
     await act(async () => {
       dom.window.history.replaceState(null, "", "/konto");
@@ -740,7 +742,7 @@ describe("the account", () => {
 
     await logIn(tab, server, "ada@example.com");
 
-    expect(shown(tab)).toBe("Användarnamn");
+    expect(shown(tab)).toBe("Profil");
   });
 
   test("the username can be changed, with the rules as at sign-up", async () => {
@@ -755,9 +757,9 @@ describe("the account", () => {
     expect(alert(settings)).toBe("Namnet är upptaget. Välj ett annat.");
     await submit(settings, "Ada Åkare");
 
-    expect(tab.textContent).toContain("Du syns som Ada Åkare på topplistorna.");
+    expect(signedInName(tab)).toBe("Ada Åkare");
     expect(notice(tab)).toBe("Användarnamnet är sparat.");
-    expect(document.activeElement?.textContent).toBe("Ändra användarnamn");
+    expect(document.activeElement?.textContent).toBe("Ändra");
     expect(read(storage, "akle:account").username).toBe("Ada Åkare");
   });
 
@@ -767,12 +769,12 @@ describe("the account", () => {
     closeTabs();
     const again = await openAccountPage(recorder, storage);
     expect(tab.isConnected).toBe(false);
-    expect(again.textContent).toContain("Du är inloggad här och på en annan enhet.");
+    expect(again.textContent).toContain("Inloggad på 1 till");
 
     await openSettings(again);
     await click(buttonNamed(again, "Logga ut alla andra enheter"));
 
-    expect(again.textContent).toContain("Du är inloggad bara på den här enheten.");
+    expect(again.textContent).toContain("Inte inloggad på någon");
     expect(notice(again)).toBe("Alla andra enheter är utloggade.");
   });
 
@@ -945,7 +947,7 @@ describe("once the session is over", () => {
 
     await logIn(tab, server, "ada@example.com");
 
-    expect(tab.textContent).toContain("Du syns som Ada på topplistorna.");
+    expect(signedInName(tab)).toBe("Ada");
   });
 
   test("Fortsätt utan konto leaves the account and keeps the statistics", async () => {

@@ -5,21 +5,29 @@ import type { Clock } from "../../engine/clock";
 import { Modal } from "../Modal";
 import { ConfirmLogin } from "./ConfirmLogin";
 import { useReturnFocus } from "./focus";
+import { Setting } from "./Setting";
 
-/** _Radera kontot_, apart from the rest, and the dialog that asks first. */
+/** _Radera kontot_, and the dialog that asks first. */
 export function DeleteAccount(props: Omit<ComponentProps<typeof DeleteDialog>, "onClose">) {
   const [asking, setAsking] = useState(false);
   return (
-    <div className="account-section">
-      <button
-        type="button"
-        className="account-secondary account-danger"
-        onClick={() => setAsking(true)}
-      >
-        Radera kontot
-      </button>
+    <Setting
+      id="account-delete"
+      name="Radera kontot"
+      note="Går inte att ångra"
+      button={
+        <button
+          type="button"
+          className="account-secondary account-danger"
+          aria-label="Radera kontot"
+          onClick={() => setAsking(true)}
+        >
+          Radera
+        </button>
+      }
+    >
       {asking && <DeleteDialog {...props} onClose={() => setAsking(false)} />}
-    </div>
+    </Setting>
   );
 }
 

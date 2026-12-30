@@ -203,9 +203,10 @@ export async function setUpAppPage() {
   return { dom, openTab, closeTabs, click, play, settle, tellOtherTabs, comeBackOnline };
 }
 
+/** The button that says `name`, or has it as its accessible name. */
 export function buttonNamed(within: HTMLElement, name: string): HTMLElement {
   const found = [...within.querySelectorAll<HTMLElement>("button")].find(
-    (button) => button.textContent?.trim() === name,
+    (button) => button.textContent?.trim() === name || button.ariaLabel === name,
   );
   if (!found) throw new Error(`No button named ${name}`);
   return found;

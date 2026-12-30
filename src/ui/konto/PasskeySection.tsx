@@ -7,9 +7,11 @@ import type { Clock } from "../../engine/clock";
 import { Modal } from "../Modal";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ConfirmLogin } from "./ConfirmLogin";
-import { dateAndTime } from "./dateAndTime";
+import { date, dateAndTime, dayAsOf } from "./dateAndTime";
 import { useFocusNext, useReturnFocus } from "./focus";
 import { passkeyAddError } from "./messages";
+import { PasskeyIcon } from "./PasskeyIcon";
+import { Setting } from "./Setting";
 
 /**
  * The account's passkeys, to add to or remove from. In a browser without support it only lists
@@ -37,8 +39,8 @@ export function PasskeySection({
   /** Adding one needs a recent login: first that is confirmed, then the passkey made. */
   const [dialog, setDialog] = useState<"confirm" | "add">();
   const [removing, setRemoving] = useState<PasskeySummary>();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const focusHeading = useFocusNext(heading);
+  const name = useRef<HTMLHeadingElement>(null);
+  const focusName = useFocusNext(name);
 
   const supported = passkeysSupported();
   if (!supported && passkeys.length === 0 && news === "") return null;
@@ -80,21 +82,10 @@ export function PasskeySection({
     setError(undefined);
     onChanged(passkeys.filter((passkey) => passkey.id !== id));
     setNews("Passkeyn är borttagen.");
-    focusHeading();
+    focusName();
     return undefined;
   };
 
-  const addButton = (
-    <button
-      type="button"
-      className={dialog ? "account-primary" : "account-secondary"}
-      autoFocus={dialog === "add"}
-      aria-disabled={busy}
-      onClick={() => void add()}
-    >
-      Lägg till passkey
-    </button>
-  );
   const problem = error !== undefined && (
     <p role="alert" className="account-error">
       {error}
@@ -102,33 +93,48 @@ export function PasskeySection({
   );
 
   return (
-    <section className="account-section" aria-labelledby="account-passkeys">
-      <h3 id="account-passkeys" ref={heading} tabIndex={-1}>
-        Passkeys
-      </h3>
+    <Setting
+      id="account-passkeys"
+      name="Passkeys"
+      nameRef={name}
+      note={
+        supported
+          ? "Logga in utan kod"
+          : "Den här webbläsaren har inte stöd för passkeys, men du kan ta bort dem som finns."
+      }
+      button={
+        supported && (
+          <button
+            type="button"
+            className="account-secondary"
+            aria-label="Lägg till passkey"
+            aria-disabled={busy}
+            onClick={() => void add()}
+          >
+            Lägg till
+          </button>
+        )
+      }
+    >
       <p role="status" className="account-notice">
         {news}
       </p>
-      <p>
-        {supported
-          ? "Logga in med fingeravtryck, ansikte eller skärmlås i stället för en kod."
-          : "Den här webbläsaren har inte stöd för passkeys, men du kan ta bort dem som finns."}
-      </p>
       {passkeys.length > 0 && (
-        <ul className="account-list" aria-label="Kontots passkeys">
+        <ul className="account-passkeys" aria-label="Kontots passkeys">
           {passkeys.map((passkey) => (
             <li key={passkey.id}>
+              <PasskeyIcon />
               <p>
-                Tillagd {dateAndTime.format(passkey.createdAt)}
+                Tillagd {addedAt(passkey, passkeys)}
                 <span className="account-note">
                   {passkey.lastUsedAt === null
                     ? "Inte använd än"
-                    : `Senast använd ${dateAndTime.format(passkey.lastUsedAt)}`}
+                    : `Senast använd ${dayAsOf(passkey.lastUsedAt, clock())}`}
                 </span>
               </p>
               <button
                 type="button"
-                className="account-secondary"
+                className="account-link-button"
                 aria-label={`Ta bort passkeyn tillagd ${dateAndTime.format(passkey.createdAt)}`}
                 onClick={() => {
                   setNews("");
@@ -141,7 +147,6 @@ export function PasskeySection({
           ))}
         </ul>
       )}
-      {supported && addButton}
       {!dialog && problem}
       {dialog && (
         <AddPasskeyDialog onClose={() => setDialog(undefined)}>
@@ -162,7 +167,15 @@ export function PasskeySection({
             <>
               <h2>Lägg till passkey</h2>
               <p>Tack, nu kan du lägga till en passkey på den här enheten.</p>
-              {addButton}
+              <button
+                type="button"
+                className="account-primary"
+                autoFocus
+                aria-disabled={busy}
+                onClick={() => void add()}
+              >
+                Lägg till passkey
+              </button>
               {problem}
             </>
           )}
@@ -187,8 +200,17 @@ export function PasskeySection({
           )}
         </ConfirmDialog>
       )}
-    </section>
+    </Setting>
   );
+}
+
+/** When it was added: the day, and the time too if that is what tells it from another. */
+function addedAt({ id, createdAt }: PasskeySummary, passkeys: PasskeySummary[]): string {
+  const day = date.format(createdAt);
+  const isOnlyThatDay = passkeys.every(
+    (other) => other.id === id || date.format(other.createdAt) !== day,
+  );
+  return isOnlyThatDay ? day : dateAndTime.format(createdAt);
 }
 
 function AddPasskeyDialog({

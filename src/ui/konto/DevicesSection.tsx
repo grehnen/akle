@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { endOtherSessions } from "../../accounts/accountClient";
 import type { AccountDevice } from "../../accounts/signIn";
+import { Setting } from "./Setting";
 
 /** Where else the account is signed in, and signing out there. */
 export function DevicesSection({
@@ -31,31 +32,29 @@ export function DevicesSection({
   };
 
   return (
-    <section className="account-section" aria-labelledby="account-devices">
-      <h3 id="account-devices">Enheter</h3>
-      <p>{whereSignedIn(otherSessions)}</p>
-      {otherSessions > 0 && (
-        <button
-          type="button"
-          className="account-secondary"
-          aria-disabled={busy}
-          onClick={() => void signOutOthers()}
-        >
-          Logga ut alla andra enheter
-        </button>
-      )}
+    <Setting
+      id="account-devices"
+      name="Andra enheter"
+      note={otherSessions === 0 ? "Inte inloggad på någon" : `Inloggad på ${otherSessions} till`}
+      button={
+        otherSessions > 0 && (
+          <button
+            type="button"
+            className="account-secondary"
+            aria-label="Logga ut alla andra enheter"
+            aria-disabled={busy}
+            onClick={() => void signOutOthers()}
+          >
+            Logga ut
+          </button>
+        )
+      }
+    >
       {failed && (
         <p role="alert" className="account-error">
           Det gick inte att logga ut de andra enheterna just nu. Försök igen.
         </p>
       )}
-    </section>
+    </Setting>
   );
-}
-
-function whereSignedIn(otherSessions: number): string {
-  if (otherSessions === 0) return "Du är inloggad bara på den här enheten.";
-  return otherSessions === 1
-    ? "Du är inloggad här och på en annan enhet."
-    : `Du är inloggad här och på ${otherSessions} andra enheter.`;
 }

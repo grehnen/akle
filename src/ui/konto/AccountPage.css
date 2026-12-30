@@ -257,10 +257,6 @@
   min-width: 0;
 }
 
-.account-list .account-note {
-  display: block;
-}
-
 .account-passkey-login {
   align-self: flex-start;
   display: flex;
@@ -320,24 +316,115 @@
   border-top: 1px solid var(--rule);
 }
 
-/* The groups on the friends tab, headed as the sections on the settings tab are. */
-.account-section h4,
-.account-friend-request {
-  margin: 0.9rem 0 0;
+.account-section > .account-form {
+  align-self: stretch;
 }
 
-/* First on the tab, with no message above it. */
-.account-section > h3 + .account-notice:empty + h4 {
-  margin-top: 0;
+/* On both tabs, what belongs together stands in a box. */
+.account-group {
+  align-self: stretch;
 }
 
-.account-section h4,
-.account-friend-request label {
+.account-group + .account-group {
+  margin-top: 0.5rem;
+}
+
+.account-section > .account-group + .account-group {
+  margin-top: 0.65rem;
+}
+
+.account-group > :is(h3, h4) {
+  margin: 0 0 0.5rem;
   font-size: 1.1rem;
 }
 
-.account-section > .account-form {
-  align-self: stretch;
+.account-group-box {
+  padding-inline: 0.75rem;
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.account-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+}
+
+.account-setting + .account-setting {
+  border-top: 1px solid var(--rule);
+}
+
+.account-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.account-setting :is(h4, p) {
+  margin: 0;
+}
+
+.account-setting h4 {
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+/* Narrow enough to keep Slumpa beside it on a phone. */
+.account-setting input[name="username"] {
+  flex-basis: 8rem;
+}
+
+.account-setting > button {
+  align-self: flex-start;
+}
+
+/* As wide as one another, for an even edge down the page. */
+.account-setting-row > button {
+  flex: none;
+  min-width: 6.75rem;
+}
+
+/* A list that grows, sunk into the box so as not to look like more settings. */
+.account-passkeys {
+  margin: 0;
+  padding: 0.25rem 0.6rem;
+  border-radius: 8px;
+  background: var(--night);
+  list-style: none;
+}
+
+.account-passkeys li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-block: 0.4rem;
+  font-size: 0.95rem;
+}
+
+.account-passkeys svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.account-passkeys p {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-passkeys .account-note {
+  display: block;
+}
+
+.account-link-button {
+  flex: none;
+  padding: 0 0.25rem;
+  background: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 400;
+  text-decoration: underline;
 }
 
 /* Someone asks for an answer: set apart from the account's own sections. */

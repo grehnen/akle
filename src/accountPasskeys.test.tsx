@@ -21,8 +21,12 @@ const dialog = (tab: HTMLElement) => tab.querySelector<HTMLElement>("dialog")!;
 const alert = (within: HTMLElement) => within.querySelector('[role="alert"]')?.textContent;
 const news = (tab: HTMLElement) => section(tab)?.querySelector('[role="status"]')?.textContent;
 const heading = (tab: HTMLElement) => tab.querySelector(".account-page h2")?.textContent;
+const signedInName = (tab: HTMLElement) =>
+  tab.querySelector(".account-identity strong")?.textContent;
 const hasButton = (within: HTMLElement, name: string) =>
-  [...within.querySelectorAll("button")].some((button) => button.textContent === name);
+  [...within.querySelectorAll("button")].some(
+    (button) => button.textContent === name || button.ariaLabel === name,
+  );
 
 /** Opens the tab the account's passkeys are in. */
 const openSettings = (tab: HTMLElement) =>
@@ -83,9 +87,9 @@ describe("passkeys on the account", () => {
     expect(news(tab)).toBe("Passkeyn är tillagd.");
     expect(section(tab)?.querySelectorAll("li")).toHaveLength(1);
     expect(section(tab)?.querySelector("li")?.textContent).toContain(
-      "Tillagd 20 december 2026 kl. 12:00",
+      "Tillagd 20 december 2026Inte använd än",
     );
-    expect(document.activeElement?.textContent).toBe("Lägg till passkey");
+    expect(document.activeElement).toBe(buttonNamed(section(tab)!, "Lägg till passkey"));
   });
 
   test("closing the browser's dialog is no error, and the next try starts afresh", async () => {
@@ -148,7 +152,7 @@ describe("passkeys on the account", () => {
     await press(buttonNamed(dialog(tab), "Lägg till passkey"));
     expect(dialog(tab)).toBeNull();
     expect(section(tab)?.querySelectorAll("li")).toHaveLength(2);
-    expect(document.activeElement?.textContent).toBe("Lägg till passkey");
+    expect(document.activeElement).toBe(buttonNamed(section(tab)!, "Lägg till passkey"));
 
     server.passTime(11 * MINUTE);
     await press(buttonNamed(tab, "Lägg till passkey"));
@@ -166,7 +170,7 @@ describe("passkeys on the account", () => {
 
     expect(hasButton(dialog(tab), "Använd passkey")).toBe(false);
     await click(dialog(tab).querySelector<HTMLElement>('[aria-label="Stäng"]')!);
-    expect(document.activeElement?.textContent).toBe("Lägg till passkey");
+    expect(document.activeElement).toBe(buttonNamed(section(tab)!, "Lägg till passkey"));
   });
 
   test("removing one takes a confirmation, which warns when it is the last", async () => {
@@ -174,6 +178,8 @@ describe("passkeys on the account", () => {
     await press(buttonNamed(tab, "Lägg till passkey"));
     await press(buttonNamed(tab, "Lägg till passkey"));
 
+    // Added the same day, they are told apart by the time.
+    expect(section(tab)?.querySelector("li")?.textContent).toContain("20 december 2026 kl. 12:00");
     await press(buttonNamed(section(tab)!, "Ta bort"));
     expect(dialog(tab).textContent).not.toContain("enda passkey");
     await press(buttonNamed(dialog(tab), "Avbryt"));
@@ -184,6 +190,7 @@ describe("passkeys on the account", () => {
     await press(buttonNamed(dialog(tab), "Ta bort passkey"));
     expect(section(tab)?.querySelectorAll("li")).toHaveLength(1);
     expect(news(tab)).toBe("Passkeyn är borttagen.");
+    expect(section(tab)?.querySelector("li")?.textContent).not.toContain("kl.");
     expect(document.activeElement?.textContent).toBe("Passkeys");
 
     await press(buttonNamed(section(tab)!, "Ta bort"));
@@ -251,8 +258,8 @@ describe("logging in with a passkey", () => {
     await press(buttonNamed(tab, "Logga in med passkey"));
 
     expect(heading(tab)).toBe("Konto");
-    expect(tab.textContent).toContain("Du syns som Ada på topplistorna.");
-    expect(section(tab)?.textContent).toContain("Senast använd 20 december 2026 kl. 12:00");
+    expect(signedInName(tab)).toBe("Ada");
+    expect(section(tab)?.textContent).toContain("Senast använd i dag");
   });
 
   test("closing the browser's dialog is no error", async () => {
@@ -377,7 +384,7 @@ describe("the offer of a passkey after a login by email", () => {
     await click(buttonNamed(tab, "Inte nu"));
 
     expect(heading(tab)).toBe("Konto");
-    expect(tab.textContent).toContain("Du syns som Ada på topplistorna.");
+    expect(signedInName(tab)).toBe("Ada");
     expect(browser.dialogs).toBe(0);
     closeTabs();
     expect(heading(await logInByCode(server))).toBe(OFFER);
