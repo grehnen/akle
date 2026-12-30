@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { askForLoginCode } from "../../accounts/accountClient";
 import type { ApiFetch } from "../../globalStats/apiClient";
 import { Field, useFieldError } from "./Field";
@@ -11,17 +11,19 @@ export type SentCode = { loginId: string; email: string };
 export function EmailForm({
   fetch,
   onSent,
+  submitLabel = "Skicka kod",
+  secondary = false,
   initialError,
   focusOnOpen,
-  children,
 }: {
   fetch: ApiFetch;
   onSent: (sent: SentCode) => void;
+  submitLabel?: string;
+  /** Beside another, preferred way on. */
+  secondary?: boolean;
   initialError?: FieldError;
   /** Within a dialog, where there is no heading of its own to take the focus. */
   focusOnOpen?: boolean;
-  /** What to know before asking for a code, below the button. */
-  children?: ReactNode;
 }) {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -60,13 +62,16 @@ export function EmailForm({
           clearError();
         }}
       />
-      <button type="submit" className="account-primary" aria-disabled={busy}>
-        Skicka kod
+      <button
+        type="submit"
+        className={secondary ? "account-secondary" : "account-primary"}
+        aria-disabled={busy}
+      >
+        {submitLabel}
       </button>
       {import.meta.env.AKLE_PREVIEW_BUILD === true && (
         <p className="account-note">Förhandsversion: inga mejl skickas.</p>
       )}
-      {children}
     </form>
   );
 }
