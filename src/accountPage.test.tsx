@@ -940,9 +940,7 @@ describe("once the session is over", () => {
 
   test("Fortsätt utan konto leaves the account and keeps the statistics", async () => {
     const { tab, storage } = await ended();
-    expect(tab.textContent).toContain(
-      "Statistiken på enheten finns kvar om du fortsätter utan konto, och en daglig resa som du har börjat på också.",
-    );
+    expect(tab.textContent).toContain("Statistiken på enheten finns kvar.");
 
     await click(buttonNamed(tab, "Fortsätt utan konto"));
 
@@ -955,7 +953,7 @@ describe("once the session is over", () => {
   test("says first what Fortsätt utan konto would lose, and not when it loses nothing", async () => {
     const { tab, storage, server } = await ended();
     expect(tab.textContent).toContain(
-      "Det finns resultat som inte har skickats än. De kommer aldrig med på topplistorna om du fortsätter utan konto.",
+      "Resultat som inte har skickats kommer aldrig med på topplistorna.",
     );
     closeTabs();
     keep(storage, "akle:history", { 55: { ...PERFEKT, sent: { answer: "accepted" } } });
@@ -982,9 +980,7 @@ describe("once the session is over", () => {
 
     // Signing out would have lost it without a word.
     expect(heading(tab)).toBe("Du är utloggad");
-    expect(tab.textContent).toContain(
-      "Det finns resultat som inte har synkats än. De går förlorade om du fortsätter utan konto.",
-    );
+    expect(tab.textContent).toContain("Resultat som inte har synkats går förlorade.");
     await click(buttonNamed(tab, "Fortsätt utan konto"));
     expect(Object.keys(read(storage, "akle:history"))).toEqual(["55"]);
   });
@@ -1000,7 +996,9 @@ describe("once the session is over", () => {
 
     await click(buttonNamed(again, "Fortsätt utan konto"));
 
-    expect(again.textContent).toContain("Det finns resultat som inte har skickats än.");
+    expect(again.textContent).toContain(
+      "Resultat som inte har skickats kommer aldrig med på topplistorna.",
+    );
     expect(storage.getItem("akle:account")).not.toBeNull();
     await click(buttonNamed(again, "Fortsätt utan konto"));
     expect(storage.getItem("akle:account")).toBeNull();
@@ -1041,7 +1039,7 @@ test("signed out with statistics still set aside, Fortsätt utan konto brings th
   }
   const tab = await openAccountPage(recorder, storage);
   await click(buttonNamed(tab, "Logga ut"));
-  expect(tab.textContent).toContain("Enhetens egen statistik är undansparad.");
+  expect(tab.textContent).toContain("Enhetens egen statistik kommer tillbaka.");
 
   await click(buttonNamed(tab, "Fortsätt utan konto"));
 
