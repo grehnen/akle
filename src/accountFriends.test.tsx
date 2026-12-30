@@ -325,7 +325,7 @@ describe("someone else's invite link", () => {
       });
     const first = await open(`?van=${token}`);
     expect(invitation(first)?.textContent).toContain("Bo vill bli vän med dig på Åkle.");
-    expect(hasButton(invitation(first)!, "Bli vänner")).toBe(false);
+    expect(invitation(first)?.querySelector("button")).toBeNull();
     await submit(first, "ada@example.com");
     closeTabs();
 
