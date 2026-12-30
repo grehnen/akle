@@ -12,7 +12,8 @@ export const NICKNAME_MAX_CODE_UNITS = 64;
 /**
  * What came of cleaning a typed name: the name as it would be saved, or why it can't be.
  * `too-long` covers both the grapheme and the code-unit cap; `disallowed-character` names the
- * first grapheme that isn't a Latin letter, ASCII digit, space, `-`, `_` or emoji.
+ * first grapheme that isn't a Latin letter, ASCII digit, space, `-`, `_` or emoji, or that has a
+ * line below it.
  */
 export type CleanedNickname =
   | { kind: "ok"; nickname: string }
@@ -75,6 +76,12 @@ function normalizeNickname(raw: string): string {
 const LATIN_LETTER_OR_DIGIT = /^(?:(?=\p{L})\p{Script=Latin}\p{M}*|[0-9])$/u;
 const SEPARATOR = /^[ _-]$/;
 /**
+ * A letter with a line drawn below it, as on ḏ. A row of them looks underlined, which is how a
+ * Topplista marks an account's name.
+ */
+const LINE_BELOW = /[\u0320\u0331-\u0333\u0347\u035F\uFE2B-\uFE2D]/u;
+const hasLineBelow = (grapheme: string) => LINE_BELOW.test(grapheme.normalize("NFD"));
+/**
  * Only code points an emoji sequence is made of. The components include the joiner, the emoji
  * variation selector, the keycap, skin tones, regional indicators and tags.
  */
@@ -85,10 +92,11 @@ const FLAG = /^\p{Regional_Indicator}{2}$/u;
 const KEYCAP = /^[0-9#*]\uFE0F?\u20E3$/u;
 
 /**
- * Whether one grapheme of a cleaned name is allowed: a Latin letter, ASCII digit, space, `-`,
- * `_` or emoji.
+ * Whether one grapheme of a cleaned name is allowed: a Latin letter without a line below it, ASCII
+ * digit, space, `-`, `_` or emoji.
  */
 function isAllowedGrapheme(grapheme: string): boolean {
+  if (hasLineBelow(grapheme)) return false;
   if (LATIN_LETTER_OR_DIGIT.test(grapheme) || SEPARATOR.test(grapheme)) return true;
   return (
     EMOJI_PARTS.test(grapheme) &&
@@ -99,9 +107,10 @@ function isAllowedGrapheme(grapheme: string): boolean {
 /**
  * Cleans a typed name and checks it against the Smeknamn rules: 2–24 graphemes, at most 64
  * UTF-16 code units, and only Latin-script letters (accents included), ASCII digits, space, `-`,
- * `_` and emoji. Letters of other scripts (Cyrillic, Greek, Arabic, CJK…) are refused, as the
- * Swedish and English blocklist couldn't check them. The app shows the reason; the Worker saves
- * `nickname` exactly as returned.
+ * `_` and emoji. A letter with a line below it is refused, as it could pass for an account's
+ * underlined name on a Topplista. Letters of other scripts (Cyrillic, Greek, Arabic, CJK…) are
+ * refused, as the Swedish and English blocklist couldn't check them. The app shows the reason; the
+ * Worker saves `nickname` exactly as returned.
  */
 export function cleanNickname(raw: string): CleanedNickname {
   const nickname = normalizeNickname(raw);

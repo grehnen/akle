@@ -138,6 +138,19 @@ describe("cleanNickname: rules", () => {
     }
   });
 
+  test("refuses letters with a line below, which could pass for an account's underlined name", () => {
+    for (const line of ["\u0332", "\u0331", "\u0333", "\u0320", "\u0347", "\u035F", "\uFE2D"]) {
+      expect(reasonFor(`Å${line}d${line}a${line}`)).toBe("disallowed-character");
+    }
+    // One code point, but the same letter.
+    expect(cleanNickname("A\u1E0Fa")).toEqual({
+      kind: "invalid",
+      reason: "disallowed-character",
+      character: "\u1E0F",
+    });
+    expect(cleaned("Ţuţu Ąçę")).toBe("Ţuţu Ąçę");
+  });
+
   test("refuses punctuation and symbols, naming the first character it refuses", () => {
     for (const name of ["O'Brien", "<script>", "Hej!", "a.b", "a@b", "a$b", "a/b", "a\\b"]) {
       expect(reasonFor(name)).toBe("disallowed-character");
