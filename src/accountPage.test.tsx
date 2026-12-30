@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { act } from "react";
+import { accountsShown } from "./accounts/accountsShown";
 import { cancelSignIn, completeSignIn, mergeQuestion } from "./accounts/signIn";
 import { globalStatsOver } from "./globalStats/globalStats";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
@@ -78,7 +79,10 @@ describe("while accounts are closed", () => {
   test("the header has its four buttons, and /konto says so without asking the server", async () => {
     const recorder = recordingFetch(api());
 
-    const tab = await openTab(memoryStorage(), recorder.fetch, { path: "/konto" });
+    const storage = memoryStorage();
+    const accountsOpen = accountsShown(storage, null);
+
+    const tab = await openTab(storage, recorder.fetch, { path: "/konto", accountsOpen });
 
     expect(header(tab).className).toBe("site-header");
     expect(header(tab).querySelectorAll(".header-button")).toHaveLength(4);
@@ -94,7 +98,10 @@ describe("while accounts are closed", () => {
     const ada = await accountOf(server, "Ada");
     const recorder = recordingFetch(server, { cookie: ada.cookie });
 
-    const tab = await openAccountPage(recorder, signedInTo(ada), { accountsOpen: undefined });
+    const storage = signedInTo(ada);
+    const accountsOpen = accountsShown(storage, null);
+
+    const tab = await openAccountPage(recorder, storage, { accountsOpen });
 
     expect(header(tab).querySelector('a[aria-label="Konto"]')).not.toBeNull();
     expect(signedInName(tab)).toBe("Ada");

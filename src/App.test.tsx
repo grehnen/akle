@@ -53,8 +53,15 @@ describe("App", () => {
       ([tag]) => tag.match(/aria-label="([^"]*)"/)?.[1] ?? (tag === '<a href="/">' ? "Åkle" : tag),
     );
 
-    // On screen: rules and stats at the left, the title centred, then 🗺 and 🎲 at the right.
-    expect(controls).toEqual(["Så spelar du", "Visa statistik", "Åkle", "Resplan", "Fri resa"]);
+    // On screen: rules and stats at the left, the title centred, then 🗺, 🎲 and the account at the right.
+    expect(controls).toEqual([
+      "Så spelar du",
+      "Visa statistik",
+      "Åkle",
+      "Resplan",
+      "Fri resa",
+      "Konto",
+    ]);
   });
 
   test("gives every header button a tooltip that matches its accessible name", () => {
@@ -67,7 +74,7 @@ describe("App", () => {
       }),
     );
 
-    expect(buttons).toHaveLength(4);
+    expect(buttons).toHaveLength(5);
     for (const { label, title } of buttons) expect(title).toBe(label);
   });
 
