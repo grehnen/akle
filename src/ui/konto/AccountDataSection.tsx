@@ -2,6 +2,7 @@ import { useState } from "react";
 import { loadAccountExport } from "../../accounts/accountClient";
 import type { AccountDevice } from "../../accounts/signIn";
 import type { SaveFile } from "../saveFile";
+import { Setting } from "./Setting";
 
 const EXPORT_FILE_NAME = "akle-konto.json";
 
@@ -32,22 +33,27 @@ export function AccountDataSection({
   };
 
   return (
-    <section className="account-section" aria-labelledby="account-data">
-      <h3 id="account-data">Din data</h3>
-      <p>Ladda ner det som Åkles server har sparat om ditt konto.</p>
-      <button
-        type="button"
-        className="account-secondary"
-        aria-disabled={exporting}
-        onClick={() => void exportData()}
-      >
-        Exportera
-      </button>
+    <Setting
+      id="account-data"
+      name="Din data"
+      note="Ladda ner den som en fil"
+      button={
+        <button
+          type="button"
+          className="account-secondary"
+          aria-label="Exportera din data"
+          aria-disabled={exporting}
+          onClick={() => void exportData()}
+        >
+          Exportera
+        </button>
+      }
+    >
       {failed && (
         <p role="alert" className="account-error">
           Det gick inte att exportera din data just nu. Försök igen senare.
         </p>
       )}
-    </section>
+    </Setting>
   );
 }

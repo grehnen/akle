@@ -25,6 +25,7 @@ import { Field, useFieldError } from "./Field";
 import { dateAndTime } from "./dateAndTime";
 import { useFocusNext } from "./focus";
 import { checkUsername, friendRequestError, friendshipError } from "./messages";
+import { SettingGroup } from "./Setting";
 
 /** The link to send, to this deployment: another one knows nothing of the invite. */
 const inviteUrl = (token: string): string =>
@@ -203,14 +204,22 @@ export function FriendsSection({
             {(player) => ask("remove", player, "Ta bort", `Ta bort ${player.username}`)}
           </PlayerList>
         ) : (
-          <p>Du har inga vänner här än.</p>
+          <SettingGroup heading="Dina vänner" headingLevel="h4">
+            <div className="account-setting">
+              <p>Du har inga vänner här än.</p>
+            </div>
+          </SettingGroup>
         )}
-        <RequestForm
-          busy={busy}
-          onAsk={(username) => act(() => askToBeFriends(fetch, accountId, username))}
-          onAsked={(text) => setNews({ at: "form", text })}
-        />
-        {said("form")}
+        <SettingGroup heading="Lägg till en vän" headingLevel="h4">
+          <div className="account-setting">
+            <RequestForm
+              busy={busy}
+              onAsk={(username) => act(() => askToBeFriends(fetch, accountId, username))}
+              onAsked={(text) => setNews({ at: "form", text })}
+            />
+            {said("form")}
+          </div>
+        </SettingGroup>
         {outgoing.length > 0 && (
           <PlayerList heading="Skickade vänförfrågningar" players={outgoing}>
             {(player) =>
@@ -223,49 +232,53 @@ export function FriendsSection({
             }
           </PlayerList>
         )}
-        <h4 ref={linkHeading} tabIndex={-1}>
-          Vänlänk
-        </h4>
-        {said("link")}
-        {invite ? (
-          <>
-            <p>
-              Skicka länken till dem du vill bli vän med. Den gäller till{" "}
-              {dateAndTime.format(invite.expiresAt)}. Alla som har den kan bli din vän.
-            </p>
-            <div className="account-actions">
-              <CopyLinkButton url={inviteUrl(invite.token)} fallbackTarget={copyFallback} />
-              <button
-                type="button"
-                className="account-secondary"
-                aria-disabled={busy}
-                onClick={() =>
-                  void changeLink(() => closeInvite(fetch, accountId), "Länken är stängd.")
-                }
-              >
-                Stäng länken
-              </button>
-            </div>
-            <div ref={setCopyFallback} className="account-copy-fallback" />
-          </>
-        ) : (
-          <>
-            <p>
-              Den som öppnar länken och tackar ja blir din vän direkt. Den gäller i {INVITE_DAYS}{" "}
-              dagar.
-            </p>
-            <button
-              type="button"
-              className="account-secondary"
-              aria-disabled={busy}
-              onClick={() =>
-                void changeLink(() => createInvite(fetch, accountId), "Länken är klar att skicka.")
-              }
-            >
-              Skapa vänlänk
-            </button>
-          </>
-        )}
+        <SettingGroup heading="Vänlänk" headingLevel="h4" headingRef={linkHeading}>
+          <div className="account-setting">
+            {said("link")}
+            {invite ? (
+              <>
+                <p>
+                  Skicka länken till dem du vill bli vän med. Den gäller till{" "}
+                  {dateAndTime.format(invite.expiresAt)}. Alla som har den kan bli din vän.
+                </p>
+                <div className="account-actions">
+                  <CopyLinkButton url={inviteUrl(invite.token)} fallbackTarget={copyFallback} />
+                  <button
+                    type="button"
+                    className="account-secondary"
+                    aria-disabled={busy}
+                    onClick={() =>
+                      void changeLink(() => closeInvite(fetch, accountId), "Länken är stängd.")
+                    }
+                  >
+                    Stäng länken
+                  </button>
+                </div>
+                <div ref={setCopyFallback} className="account-copy-fallback" />
+              </>
+            ) : (
+              <>
+                <p>
+                  Den som öppnar länken och tackar ja blir din vän direkt. Den gäller i{" "}
+                  {INVITE_DAYS} dagar.
+                </p>
+                <button
+                  type="button"
+                  className="account-secondary"
+                  aria-disabled={busy}
+                  onClick={() =>
+                    void changeLink(
+                      () => createInvite(fetch, accountId),
+                      "Länken är klar att skicka.",
+                    )
+                  }
+                >
+                  Skapa vänlänk
+                </button>
+              </>
+            )}
+          </div>
+        </SettingGroup>
       </>
     );
   }
@@ -360,8 +373,7 @@ function PlayerList<T extends AccountName>({
   children: (player: T) => ReactNode;
 }) {
   return (
-    <>
-      <h4>{heading}</h4>
+    <SettingGroup heading={heading} headingLevel="h4">
       <ul className="account-list" aria-label={heading}>
         {players.map((player) => (
           <li key={player.id}>
@@ -370,7 +382,7 @@ function PlayerList<T extends AccountName>({
           </li>
         ))}
       </ul>
-    </>
+    </SettingGroup>
   );
 }
 
@@ -412,15 +424,9 @@ function RequestForm({
   };
 
   return (
-    <form
-      className="account-form account-friend-request"
-      noValidate
-      aria-busy={busy}
-      onSubmit={submit}
-    >
+    <form className="account-form" noValidate aria-busy={busy} onSubmit={submit}>
       <Field
-        label="Lägg till en vän"
-        hint="Skriv vännens exakta användarnamn."
+        label="Vännens exakta användarnamn"
         name="friend"
         autoComplete="off"
         autoCapitalize="none"

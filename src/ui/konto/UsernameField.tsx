@@ -7,7 +7,6 @@ import type { FieldError } from "./messages";
 export function UsernameField({
   label = "Användarnamn",
   labelNote,
-  hint,
   value,
   error,
   busy,
@@ -15,7 +14,6 @@ export function UsernameField({
 }: {
   label?: string;
   labelNote?: string;
-  hint?: string;
   value: string;
   error: FieldError | undefined;
   busy: boolean;
@@ -25,7 +23,6 @@ export function UsernameField({
     <Field
       label={label}
       labelNote={labelNote}
-      hint={hint}
       name="username"
       autoComplete="off"
       spellCheck={false}

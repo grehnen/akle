@@ -13,14 +13,16 @@ import { DevicesSection } from "./DevicesSection";
 import { FriendsSection } from "./FriendsSection";
 import { Identity } from "./Identity";
 import { PasskeySection } from "./PasskeySection";
+import { SettingGroup } from "./Setting";
 import { StepHeading } from "./StepHeading";
 import { UsernameSection } from "./UsernameSection";
 
 export type AccountTab = "friends" | "settings";
 
 /**
- * The account's own page: who is signed in, their friends, and in a tab of its own what to change. Each tab has an
- * address, so they are links; both stay on the page, so that nothing in them is lost by a switch.
+ * The account's own page: who is signed in, their friends, and in a tab of its own what to change.
+ * Each tab has an address, so they are links; both stay on the page, so that nothing in them is
+ * lost by a switch.
  */
 export function SignedIn({
   tab,
@@ -79,54 +81,60 @@ export function SignedIn({
         <FriendsSection device={device} accountId={account.id} onSessionOver={onSessionOver} />
       </div>
       <div className="account-panel" hidden={tab !== "settings"}>
-        <UsernameSection
-          device={device}
-          accountId={account.id}
-          username={username}
-          onChanged={(changed) =>
-            onChanged({ ...account, username: changed }, "Användarnamnet är sparat.")
-          }
-          onSessionOver={onSessionOver}
-        />
-        <PasskeySection
-          device={device}
-          account={name}
-          passkeys={account.passkeys}
-          clock={clock}
-          onChanged={(passkeys) => onChanged({ ...account, passkeys }, "")}
-          onSessionOver={onSessionOver}
-        />
-        <DevicesSection
-          device={device}
-          accountId={account.id}
-          otherSessions={account.otherSessions}
-          onOthersSignedOut={() =>
-            onChanged({ ...account, otherSessions: 0 }, "Alla andra enheter är utloggade.")
-          }
-          onSessionOver={onSessionOver}
-        />
-        <AccountDataSection
-          device={device}
-          accountId={account.id}
-          saveFile={saveFile}
-          onSessionOver={onSessionOver}
-        />
-        <DeleteAccount
-          device={device}
-          account={name}
-          hasPasskey={account.passkeys.length > 0}
-          clock={clock}
-          setAside={setAside}
-          onDeleted={() =>
-            // Without room to take it off the device, the page says so itself.
-            onLeft(
-              readSignedInAccount(device.storage)?.deleted
-                ? ""
-                : `Kontot är raderat. ${statisticsNow}`,
-            )
-          }
-          onSessionOver={onSessionOver}
-        />
+        <SettingGroup heading="Profil">
+          <UsernameSection
+            device={device}
+            accountId={account.id}
+            username={username}
+            onChanged={(changed) =>
+              onChanged({ ...account, username: changed }, "Användarnamnet är sparat.")
+            }
+            onSessionOver={onSessionOver}
+          />
+        </SettingGroup>
+        <SettingGroup heading="Inloggning">
+          <PasskeySection
+            device={device}
+            account={name}
+            passkeys={account.passkeys}
+            clock={clock}
+            onChanged={(passkeys) => onChanged({ ...account, passkeys }, "")}
+            onSessionOver={onSessionOver}
+          />
+          <DevicesSection
+            device={device}
+            accountId={account.id}
+            otherSessions={account.otherSessions}
+            onOthersSignedOut={() =>
+              onChanged({ ...account, otherSessions: 0 }, "Alla andra enheter är utloggade.")
+            }
+            onSessionOver={onSessionOver}
+          />
+        </SettingGroup>
+        <SettingGroup heading="Kontot">
+          <AccountDataSection
+            device={device}
+            accountId={account.id}
+            saveFile={saveFile}
+            onSessionOver={onSessionOver}
+          />
+          <DeleteAccount
+            device={device}
+            account={name}
+            hasPasskey={account.passkeys.length > 0}
+            clock={clock}
+            setAside={setAside}
+            onDeleted={() =>
+              // Without room to take it off the device, the page says so itself.
+              onLeft(
+                readSignedInAccount(device.storage)?.deleted
+                  ? ""
+                  : `Kontot är raderat. ${statisticsNow}`,
+              )
+            }
+            onSessionOver={onSessionOver}
+          />
+        </SettingGroup>
       </div>
     </>
   );

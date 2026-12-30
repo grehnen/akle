@@ -4,9 +4,10 @@ import { keepSignedInAccount, readSignedInAccount } from "../../accounts/signedI
 import type { AccountDevice } from "../../accounts/signIn";
 import { useFieldError } from "./Field";
 import { checkUsername, usernameError } from "./messages";
+import { Setting } from "./Setting";
 import { UsernameField } from "./UsernameField";
 
-/** The username, and a form to change it. */
+/** Changing the username, which stands at the top of the page. */
 export function UsernameSection({
   device: { fetch, storage },
   accountId,
@@ -69,9 +70,25 @@ export function UsernameSection({
   };
 
   return (
-    <section className="account-section" aria-labelledby="account-username">
-      <h3 id="account-username">Användarnamn</h3>
-      {editing ? (
+    <Setting
+      id="account-username"
+      name="Användarnamn"
+      note="Syns för alla på topplistorna"
+      button={
+        !editing && (
+          <button
+            ref={openButton}
+            type="button"
+            className="account-secondary"
+            aria-label="Ändra användarnamn"
+            onClick={() => toggle(true)}
+          >
+            Ändra
+          </button>
+        )
+      }
+    >
+      {editing && (
         <form
           ref={form}
           className="account-form"
@@ -81,7 +98,6 @@ export function UsernameSection({
         >
           <UsernameField
             label="Nytt användarnamn"
-            hint="Syns för alla på topplistorna."
             value={draft}
             error={error}
             busy={busy}
@@ -91,7 +107,7 @@ export function UsernameSection({
             }}
           />
           <div className="account-actions">
-            <button type="submit" aria-disabled={busy}>
+            <button type="submit" className="account-primary" aria-disabled={busy}>
               Spara
             </button>
             <button
@@ -104,21 +120,7 @@ export function UsernameSection({
             </button>
           </div>
         </form>
-      ) : (
-        <>
-          <p>
-            Du syns som <strong className="account-name">{username}</strong> på topplistorna.
-          </p>
-          <button
-            ref={openButton}
-            type="button"
-            className="account-secondary"
-            onClick={() => toggle(true)}
-          >
-            Ändra användarnamn
-          </button>
-        </>
       )}
-    </section>
+    </Setting>
   );
 }
