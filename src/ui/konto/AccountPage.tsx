@@ -324,33 +324,35 @@ function OpenAccountPage({
         return (
           <>
             <StepHeading>Skriv in koden</StepHeading>
-            <CodeForm
-              fetch={fetch}
-              clock={clock}
-              code={step.code}
-              playerId={readPlayerId(storage)}
-              submitLabel="Fortsätt"
-              onVerified={(answer) => {
-                if (answer.kind === "signed-in") {
-                  forgetPendingLogin(session);
-                  loggedInByEmail.current = true;
-                  void enter(answer.account);
-                  return;
-                }
-                const { loginId } = step.code;
-                const { suggestedUsername } = answer;
-                keepPendingLogin(session, {
-                  step: "sign-up",
-                  loginId,
-                  suggestedUsername,
-                  since: clock(),
-                });
-                moveOn({ kind: "sign-up", loginId, suggestedUsername });
-              }}
-              // The same step, with a new code: nothing to move on to.
-              onResent={(code) => setStep(awaitCode(code))}
-              onChangeAddress={() => startOver()}
-            />
+            <div className="account-ways-on">
+              <CodeForm
+                fetch={fetch}
+                clock={clock}
+                code={step.code}
+                playerId={readPlayerId(storage)}
+                submitLabel="Fortsätt"
+                onVerified={(answer) => {
+                  if (answer.kind === "signed-in") {
+                    forgetPendingLogin(session);
+                    loggedInByEmail.current = true;
+                    void enter(answer.account);
+                    return;
+                  }
+                  const { loginId } = step.code;
+                  const { suggestedUsername } = answer;
+                  keepPendingLogin(session, {
+                    step: "sign-up",
+                    loginId,
+                    suggestedUsername,
+                    since: clock(),
+                  });
+                  moveOn({ kind: "sign-up", loginId, suggestedUsername });
+                }}
+                // The same step, with a new code: nothing to move on to.
+                onResent={(code) => setStep(awaitCode(code))}
+                onChangeAddress={() => startOver()}
+              />
+            </div>
           </>
         );
       case "sign-up":
