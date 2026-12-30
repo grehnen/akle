@@ -390,14 +390,9 @@ describe("signing in to another account than the device last had", () => {
     const { tab, storage } = await asBo();
 
     expect(heading(tab)).toBe("Slå ihop statistiken?");
+    expect(tab.textContent).toContain("Enheten har statistik från Ada.");
     expect(tab.textContent).toContain(
-      "Den här enheten har statistik från Ada. Vill du lägga ihop den med Bo?",
-    );
-    expect(tab.textContent).toContain(
-      "Resultat som redan räknats för Ada ligger kvar på topplistorna under det namnet.",
-    );
-    expect(tab.textContent).toContain(
-      "Resultat som inte har skickats än, även från fria resor och resplaner, räknas för Bo.",
+      "Resorna läggs till i Bo. Det som redan finns på topplistorna ligger kvar under Ada. Går inte att ångra.",
     );
     expect(storage.getItem("akle:account")).toBeNull();
   });
@@ -411,10 +406,8 @@ describe("signing in to another account than the device last had", () => {
     const tab = await openAccountPage(recordingFetch(server), storage);
     await logIn(tab, server, "bo@example.com");
 
-    expect(tab.textContent).toContain(
-      "Den här enheten har statistik från ett konto som är raderat. Vill du lägga ihop den med Bo?",
-    );
-    expect(tab.textContent).not.toContain("ligger kvar på topplistorna");
+    expect(tab.textContent).toContain("Enheten har statistik från ett konto som är raderat.");
+    expect(tab.textContent).not.toContain("ligger kvar");
   });
 
   test("with only a daily trip left unfinished, it asks who goes on with that", async () => {
@@ -426,15 +419,13 @@ describe("signing in to another account than the device last had", () => {
     const tab = await openAccountPage(recordingFetch(server), storage);
     await logIn(tab, server, "bo@example.com");
 
-    expect(heading(tab)).toBe("Slå ihop?");
+    expect(heading(tab)).toBe("Spela vidare på resan?");
+    expect(tab.textContent).toContain("Enheten har en påbörjad daglig resa från Ada.");
+    expect(tab.textContent).toContain("Du spelar vidare på resan, och den räknas för Bo.");
     expect(tab.textContent).toContain(
-      "Enheten hade kontot Ada innan, och har en daglig resa som inte är färdigspelad. Vill du spela vidare på den som Bo?",
+      "Resan sparas undan och kommer tillbaka om du loggar ut samma dag.",
     );
-    expect(tab.textContent).toContain("Resan räknas för Bo när den är färdigspelad.");
-    expect(tab.textContent).toContain(
-      "Resan sparas undan så länge du är inloggad som Bo. Loggar du ut samma dag kommer den tillbaka.",
-    );
-    await click(buttonNamed(tab, "Håll isär"));
+    await click(buttonNamed(tab, "Spara undan"));
     expect(storage.getItem("akle:game")).toBeNull();
     await click(buttonNamed(tab, "Logga ut"));
     expect(read(storage, "akle:game").guesses).toEqual(["0180"]);
@@ -470,18 +461,17 @@ describe("signing in to another account than the device last had", () => {
       const { tab } = await bosLogin(DEC_20 + DAY, { 55: PERFEKT });
 
       expect(heading(tab)).toBe("Slå ihop statistiken?");
-      expect(tab.textContent).not.toContain("färdigspelad");
-      expect(tab.textContent).not.toContain("den dagliga resan");
+      expect(tab.textContent).not.toContain("påbörjade");
       await click(buttonNamed(tab, "Slå ihop"));
       expect(signedInName(tab)).toBe("Bo");
     });
 
     test("is still there to finish when midnight passes before the answer", async () => {
       const { tab, time } = await bosLogin(DEC_20);
-      expect(tab.textContent).toContain("Resan räknas för Bo när den är färdigspelad.");
+      expect(tab.textContent).toContain("Du spelar vidare på resan, och den räknas för Bo.");
       time.now += DAY;
 
-      await click(buttonNamed(tab, "Slå ihop"));
+      await click(buttonNamed(tab, "Spela vidare"));
 
       expect(signedInName(tab)).toBe("Bo");
       // An open page keeps the trip of the day it was opened.
@@ -503,15 +493,13 @@ describe("signing in to another account than the device last had", () => {
 
   test("beside statistics, it says where the unfinished trip goes", async () => {
     const { tab, storage } = await asBo();
-    expect(tab.textContent).not.toContain("färdigspelad");
+    expect(tab.textContent).not.toContain("påbörjade");
     keep(storage, "akle:game", { tripNumber: 56, guesses: ["0180"] });
     await tellOtherTabs("akle:account");
 
+    expect(tab.textContent).toContain("Resorna, även den påbörjade, läggs till i Bo.");
     expect(tab.textContent).toContain(
-      "Den dagliga resan som inte är färdigspelad räknas också för Bo när den är klar.",
-    );
-    expect(tab.textContent).toContain(
-      "Enhetens egen statistik och den dagliga resan sparas undan och kommer tillbaka när du loggar ut.",
+      "Statistiken och den påbörjade resan sparas undan och kommer tillbaka när du loggar ut.",
     );
   });
 
@@ -572,7 +560,7 @@ describe("signing in to another account than the device last had", () => {
   test("Avbryt ends the session and changes nothing on the device", async () => {
     const { tab, storage, recorder } = await asBo();
 
-    await click(buttonNamed(tab, "Avbryt"));
+    await click(buttonNamed(tab, "Avbryt och logga ut"));
 
     expect(heading(tab)).toBe("Logga in eller skapa konto");
     expect(notice(tab)).toBe("Inloggningen är avbruten.");
@@ -603,7 +591,7 @@ describe("signing in to another account than the device last had", () => {
 
     expect(heading(tab)).toBe("Slå ihop statistiken?");
     expect(notice(tab)).toBe("Inloggningen har ändrats i en annan flik.");
-    expect(tab.textContent).toContain("Den här enheten har statistik från Cia.");
+    expect(tab.textContent).toContain("Enheten har statistik från Cia.");
     expect(storage.getItem("akle:account")).toBeNull();
   });
 
@@ -612,7 +600,7 @@ describe("signing in to another account than the device last had", () => {
     keep(storage, "akle:account", { id: "cia", username: "Cia", historyRevision: null });
     await tellOtherTabs("akle:account");
 
-    expect(tab.textContent).toContain("Den här enheten har statistik från Cia.");
+    expect(tab.textContent).toContain("Enheten har statistik från Cia.");
   });
 
   test("answered without the server it stays, and can be answered again", async () => {
