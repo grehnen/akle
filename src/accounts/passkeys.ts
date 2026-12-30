@@ -1,4 +1,4 @@
-import type { PasskeyLoginResponse, PasskeyOptions } from "../api/accountContract";
+import type { AccountName, PasskeyLoginResponse, PasskeyOptions } from "../api/accountContract";
 import type { ApiFetch, ApiReply } from "../globalStats/apiClient";
 import {
   addPasskey,
@@ -57,6 +57,35 @@ export const makePasskey = (fetch: ApiFetch, accountId: string): Promise<Passkey
       }),
     (response) => addPasskey(fetch, accountId, response),
   );
+
+/**
+ * Tells the device's password managers the account's username, as its passkeys are listed by the
+ * name they were made with. Only a request: a manager may ignore it, and nobody says if it did.
+ * Called directly, as the library would have to load each time the account is shown.
+ */
+export async function tellPasskeysUsername({ id, username }: AccountName): Promise<void> {
+  const { PublicKeyCredential: api } = globalThis as {
+    PublicKeyCredential?: Partial<typeof PublicKeyCredential>;
+  };
+  try {
+    await api?.signalCurrentUserDetails?.({
+      // The server makes passkeys for the page's own hostname, with the account's ID as the user.
+      rpId: location.hostname,
+      userId: base64url(id),
+      name: username,
+      displayName: username,
+    });
+  } catch (error) {
+    // The passkeys work as before, under the old name.
+    console.warn(error);
+  }
+}
+
+const base64url = (text: string) =>
+  btoa(String.fromCharCode(...new TextEncoder().encode(text)))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
 
 async function attempt<T>(
   askForOptions: () => Promise<ApiReply<PasskeyOptions>>,
