@@ -105,7 +105,7 @@ export function CodeForm({
 
   return (
     <form className="account-form" noValidate aria-busy={busy} onSubmit={submit}>
-      <p>
+      <p className="account-lead">
         Om {email === undefined ? "adressen" : <strong>{email}</strong>} stämmer kommer koden inom
         någon minut. Titta i skräpposten också. Koden gäller i {LOGIN_CODE_MINUTES} minuter.
       </p>
