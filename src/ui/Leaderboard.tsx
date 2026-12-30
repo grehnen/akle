@@ -29,6 +29,9 @@ import type { GlobalStatsSession } from "./useGlobalStatsSession";
 import { NicknameField, UsernameLine } from "./NicknameField";
 import { SignedOutNote } from "./SignedOutNote";
 import "./Leaderboard.css";
+// PROTOTYPE: how a row shows that it belongs to an account.
+import { MarkedName } from "./prototype/accountMark/MarkedName";
+import { currentVariant, type MarkedRow } from "./prototype/accountMark/stubDevice";
 
 /** A board as its Topplista shows it. */
 export type ShownBoard<Row extends LeaderboardRowBase> = {
@@ -278,13 +281,18 @@ function LeaderboardRow<Row extends LeaderboardRowBase>({
   renderCells: (row: Row) => ReactNode;
 }) {
   const name = boardName(row.name);
+  const variant = currentVariant();
   return (
     <li className="leaderboard-row" aria-current={you ? "true" : undefined}>
       <span className="leaderboard-rank">{row.rank}</span>
       <span className="leaderboard-name">
-        <span className="leaderboard-name-text" title={name}>
-          {name}
-        </span>
+        {variant ? (
+          <MarkedName variant={variant} name={name} account={(row as MarkedRow).account} />
+        ) : (
+          <span className="leaderboard-name-text" title={name}>
+            {name}
+          </span>
+        )}
         {you && <span className="leaderboard-you">Du</span>}
       </span>
       {renderCells(row)}

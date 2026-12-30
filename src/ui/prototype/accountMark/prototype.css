@@ -1,0 +1,74 @@
+.proto-mark-slot {
+  flex: none;
+  width: 0.95rem;
+}
+
+.proto-mark {
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.proto-mark svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.proto-mark-slot .proto-mark {
+  vertical-align: -0.1em;
+}
+
+.proto-link-name {
+  min-width: 0;
+  display: flex;
+}
+
+.proto-link-name .tooltip {
+  min-width: 0;
+  display: flex;
+}
+
+.proto-link-name .tooltip-trigger {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.proto-link-name .tooltip-bubble {
+  padding: 0.25rem 0.5rem;
+}
+
+.proto-switcher {
+  position: fixed;
+  z-index: 10000;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 999px;
+  background: #ff00aa;
+  color: #fff;
+  font:
+    700 0.85rem system-ui,
+    sans-serif;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 50%);
+  white-space: nowrap;
+}
+
+.proto-switcher button {
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 25%);
+  color: #fff;
+  font: inherit;
+}
