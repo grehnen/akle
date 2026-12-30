@@ -49,7 +49,12 @@ export function replayGame(
   return { ...review, hintsUsed: hints, perfect: review.perfect && hints === 0 };
 }
 
-function guessesArePlayable(graph: GraphVersion, trip: Trip, guesses: readonly KommunCode[]) {
+/** Whether the guesses are known kommuner, each named once and neither of the trip's ends. */
+export function guessesArePlayable(
+  graph: GraphVersion,
+  trip: Trip,
+  guesses: readonly KommunCode[],
+) {
   const seen = new Set<KommunCode>([trip.start, trip.destination]);
   for (const guess of guesses) {
     if (!graph.kommuner.has(guess) || seen.has(guess)) return false;

@@ -205,7 +205,7 @@ One browser being signed in to an **account**, from logging in until it signs ou
 _Avoid_: Login (that starts one), connection
 
 **Sync** (in the UI: _synka_):
-Bringing the finished daily trips of an **account**'s devices together, so that each shows the same personal stats; for a trip finished on more than one, the first game to reach the account stays. Unfinished games, saved games and drafts stay on their device.
+Bringing the finished daily trips of an **account**'s devices together, so that each shows the same personal stats, and today's trip as finished with its guesses; for a trip finished on more than one, the first game to reach the account stays. A finished game takes the place of an unfinished one of the same trip. Unfinished games, saved games and drafts stay on their device.
 _Avoid_: Backfill (that goes to the pools), backup, import
 
 **Merge** (in the UI: _slå ihop_):

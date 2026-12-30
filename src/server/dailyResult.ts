@@ -7,10 +7,10 @@ import type { D1PreparedStatement, D1Database } from "./d1";
 import type { GameData } from "./gameData";
 import type { BoardTable, RowFields } from "./leaderboard";
 import type { Player } from "./player";
-import { type SubmittedGame, replayGame } from "./replay";
+import { guessesArePlayable, type SubmittedGame, replayGame } from "./replay";
 import { SCORING_VERSION } from "./scoringVersion";
 
-/** The derived values a daily result is stored as; the guesses themselves are thrown away. */
+/** The derived values a daily result is stored as; only an account's history keeps the guesses. */
 export interface DailyResult {
   trip: number;
   won: boolean;
@@ -22,6 +22,8 @@ export interface DailyResult {
   hintsUsed: number;
   /** One mark per guess: only an account's history keeps it. */
   emojiLine: string;
+  /** Kommun codes in guess order, when they were sent: only an account's history keeps them. */
+  guesses?: readonly string[];
   /** Sent in backfill as an emoji line, only checked for plausibility, not replayed. */
   backfilled?: true;
 }
@@ -49,6 +51,7 @@ export async function replayDailyGame(
     perfect: review.perfect,
     hintsUsed: review.hintsUsed,
     emojiLine: review.cards.map(({ feedback }) => feedback).join(""),
+    guesses: game.guesses,
   };
 }
 
@@ -86,6 +89,22 @@ export async function deriveBackfilledDaily(
     emojiLine,
     backfilled: true,
   };
+}
+
+/**
+ * The guesses sent beside a trip's emoji line, if they can be of that game: one for each mark, and
+ * playable. They aren't replayed, as a sync can bring hundreds of trips: the device that shows them
+ * checks that they give the line.
+ */
+export async function guessesBesideLine(
+  data: GameData,
+  { trip: tripNumber, emojiLine }: DailyResult,
+  sent: unknown,
+): Promise<string[] | undefined> {
+  if (!Array.isArray(sent) || sent.length !== Array.from(emojiLine).length) return undefined;
+  if (!sent.every((code): code is string => typeof code === "string")) return undefined;
+  const daily = await data.dailyTrip(tripNumber);
+  return daily && guessesArePlayable(daily.graph, daily.trip, sent) ? sent : undefined;
 }
 
 /**

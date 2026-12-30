@@ -59,8 +59,8 @@ export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
           <li>när du först och senast använde global statistik eller topplistor</li>
           <li>
             dina resultat på dagliga resor, fria resor och resplaner, som servern räknar fram: till
-            exempel om du kom fram, antal gissningar, poäng, tid och ledtrådar. Själva gissningarna
-            sparas inte.
+            exempel om du kom fram, antal gissningar, poäng, tid och ledtrådar. Vilka kommuner du
+            gissade på sparas bara om du har ett konto, och bara för dagliga resor.
           </li>
           <li>ditt smeknamn, om du har valt ett</li>
         </ul>
@@ -181,7 +181,7 @@ export function PrivacyNotice({ device }: { device?: YourDataDevice } = {}) {
   );
 }
 
-/** What an account adds to the rest of the notice: checked against `migrations/0005_accounts.sql`. */
+/** What an account adds to the rest of the notice: checked against `migrations/`, from 0005 on. */
 function AccountSection() {
   return (
     <PrivacySection title="Om du skapar ett konto">
@@ -205,8 +205,9 @@ function AccountSection() {
         <li>en hash av varje spelar-ID som har slagits ihop med kontot</li>
         <li>
           dina färdigspelade dagliga resor, så att statistiken och sviten blir likadana på alla dina
-          enheter: resans nummer, en färgmarkering för varje gissning, antal ledtrådar och hur det
-          gick, och hur många gånger listan har ändrats. Vilka kommuner du gissade på sparas inte.
+          enheter och du kan se dagens resa på dem alla: resans nummer, vilka kommuner du gissade
+          på, en färgmarkering för varje gissning, antal ledtrådar och hur det gick, och hur många
+          gånger listan har ändrats
         </li>
         <li>
           för varje webbläsare där du är inloggad: en hash av kakans innehåll, när du loggade in,

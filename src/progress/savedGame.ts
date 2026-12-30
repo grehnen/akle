@@ -89,6 +89,7 @@ function readHints(graph: GraphVersion, stored: unknown): TakenHints | undefined
   if (!Number.isInteger(taken) || (taken as number) < 1 || (taken as number) > HINT_COUNT) {
     return undefined;
   }
+  if (nextKommun === undefined) return { taken: taken as number };
   if (typeof nextKommun !== "string" || !graph.kommuner.has(nextKommun)) return undefined;
   return { taken: taken as number, nextKommun };
 }

@@ -103,7 +103,14 @@ describe("the privacy notice", () => {
       ["who sends the mail", "lämnar Åkle adressen till Cloudflare, som skickar mejlet"],
       ["the suppression list", "kan Cloudflare spara adressen i en spärrlista"],
       ["merged player IDs", "en hash av varje spelar-ID som har slagits ihop med kontot"],
-      ["the synced history", "en färgmarkering för varje gissning, antal ledtrådar"],
+      [
+        "the synced history",
+        "resans nummer, vilka kommuner du gissade på, en färgmarkering för varje gissning, antal ledtrådar",
+      ],
+      [
+        "that only an account keeps guesses",
+        "Vilka kommuner du gissade på sparas bara om du har ett konto, och bara för dagliga resor.",
+      ],
       ["passkeys", "dess ID och publika nyckel, en räknare, hur den kan nås"],
       ["the IP addresses counted", "Räkningen finns bara i serverns arbetsminne"],
       ["the login kept in the tab", "sparar fliken ett inloggnings-ID, en tid och ibland ett"],

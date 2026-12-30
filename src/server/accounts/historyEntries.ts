@@ -1,5 +1,5 @@
 import type { SyncedHistoryEntry } from "../../api/accountContract";
-import { type DailyResult, deriveBackfilledDaily } from "../dailyResult";
+import { type DailyResult, deriveBackfilledDaily, guessesBesideLine } from "../dailyResult";
 import type { D1Database, D1PreparedStatement } from "../d1";
 import type { GameData } from "../gameData";
 import { SCORING_VERSION } from "../scoringVersion";
@@ -23,7 +23,7 @@ export async function checkEntries(
   const results: DailyResult[] = [];
   const rejected = new Set<number>();
   for (const entry of sent) {
-    const { trip, emojiLine, hints } = (entry ?? {}) as Record<string, unknown>;
+    const { trip, emojiLine, hints, guesses } = (entry ?? {}) as Record<string, unknown>;
     if (typeof trip !== "number" || !Number.isFinite(trip)) continue;
     const result =
       Number.isInteger(trip) && typeof emojiLine === "string" && typeof hints === "number"
@@ -33,7 +33,7 @@ export async function checkEntries(
       rejected.add(trip);
       continue;
     }
-    results.push(result);
+    results.push({ ...result, guesses: await guessesBesideLine(data, result, guesses) });
   }
   return { results, rejected: [...rejected] };
 }
@@ -68,13 +68,15 @@ export function storeNewEntries(
     extra: result.extra ?? null,
     away: result.away ?? null,
     perfect: result.perfect ? 1 : 0,
+    guesses: result.guesses ? JSON.stringify(result.guesses) : null,
   }));
   return db
     .prepare(
       `INSERT INTO history_entries
-         (account_id, trip_number, emoji_line, hints_used, won, extra, away, perfect)
+         (account_id, trip_number, emoji_line, hints_used, won, extra, away, perfect, guesses)
        SELECT ?1, value ->> 'trip_number', value ->> 'emoji_line', value ->> 'hints_used',
-         value ->> 'won', value ->> 'extra', value ->> 'away', value ->> 'perfect'
+         value ->> 'won', value ->> 'extra', value ->> 'away', value ->> 'perfect',
+         value ->> 'guesses'
        FROM json_each(?2) AS sent WHERE NOT EXISTS (
          SELECT 1 FROM daily_results AS counted
          WHERE counted.player_hash = (SELECT player_hash FROM accounts WHERE id = ?1)
@@ -92,6 +94,10 @@ export function storeNewEntries(
 export const readRevision = (db: D1Database, accountId: string): D1PreparedStatement =>
   db.prepare("SELECT history_revision AS revision FROM accounts WHERE id = ?1").bind(accountId);
 
+/** An entry's `guesses` from its column; nothing for a trip that came without them. */
+export const storedGuesses = (column: unknown): { guesses?: string[] } =>
+  typeof column === "string" ? { guesses: JSON.parse(column) as string[] } : {};
+
 /** The account's whole history and the revision it is, or undefined once the account is deleted. */
 export async function readHistoryEntries(
   db: D1Database,
@@ -101,7 +107,7 @@ export async function readHistoryEntries(
     readRevision(db, accountId),
     db
       .prepare(
-        `SELECT trip_number, emoji_line, hints_used, won, extra, perfect
+        `SELECT trip_number, emoji_line, hints_used, won, extra, perfect, guesses
          FROM history_entries WHERE account_id = ?1 ORDER BY trip_number`,
       )
       .bind(accountId),
@@ -117,6 +123,7 @@ export async function readHistoryEntries(
       won: row.won === 1,
       extra: row.extra === null ? null : Number(row.extra),
       perfect: row.perfect === 1,
+      ...storedGuesses(row.guesses),
     })),
   };
 }

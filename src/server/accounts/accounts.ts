@@ -11,6 +11,7 @@ import type { D1Database } from "../d1";
 import { isBlockedNickname } from "../nicknameBlocklist";
 import { calendarDay, type Player } from "../player";
 import { exportPlayer, playerDeletion } from "../playerData";
+import { storedGuesses } from "./historyEntries";
 import { type Session, startSession } from "./sessions";
 
 /** A name that may be a username, if nobody has it. */
@@ -259,6 +260,7 @@ export async function exportAccount(
       extra: row.extra as number | null,
       away: row.away as number | null,
       perfect: row.perfect === 1,
+      ...storedGuesses(row.guesses),
     })),
     friends: friends!.map((row) => ({
       username: String(row.username),

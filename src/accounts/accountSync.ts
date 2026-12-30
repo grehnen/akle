@@ -13,6 +13,7 @@ import { answered, forgetRejected } from "../globalStats/sentMarker";
 import { itinerarySaveList } from "../freePlay/itinerarySaves";
 import { tripSaveList } from "../freePlay/tripSaves";
 import { type History, type HistoryEntry, readHistory, writeHistory } from "../progress/history";
+import { readGameSlot } from "../progress/savedGame";
 import { type KeyValueStorage, removeKey } from "../progress/storage";
 import { mergeDevicePlayer, syncHistory } from "./accountClient";
 import { SIGNED_IN_ACCOUNT_KEY } from "./accountsShown";
@@ -125,7 +126,7 @@ export function createAccountSync({
       if (current?.id !== account.id) return "failed";
       const unsent = unsyncedTrips(readHistory(storage)).filter(({ trip }) => !sentTrips.has(trip));
       if (unsent.length === 0 && sentTrips.size > 0) return "synced";
-      const entries = firstRequestful(unsent);
+      const entries = firstRequestful(withGuessesOnBoard(storage, unsent));
       for (const { trip } of entries) sentTrips.add(trip);
       const reply = await syncHistory(fetch, account.id, {
         revision: current.historyRevision,
@@ -206,7 +207,28 @@ export function unsyncedTrips(history: History): SyncedTrip[] {
         entry.emojiLine.length <= LONGEST_EMOJI_LINE &&
         !entry.synced,
     )
-    .map(([key, { emojiLine, hintsUsed }]) => ({ trip: Number(key), emojiLine, hints: hintsUsed }));
+    .map(([key, { emojiLine, hintsUsed, guesses }]) => ({
+      trip: Number(key),
+      emojiLine,
+      hints: hintsUsed,
+      ...(guesses && { guesses }),
+    }));
+}
+
+/**
+ * The trips with today's guesses, for one finished before the device had an account: its entry has
+ * none, but the game slot still does.
+ */
+function withGuessesOnBoard(storage: KeyValueStorage, trips: SyncedTrip[]): SyncedTrip[] {
+  const slot = readGameSlot(storage);
+  return trips.map((trip) =>
+    !trip.guesses &&
+    slot?.tripNumber === trip.trip &&
+    slot.guesses.length === Array.from(trip.emojiLine).length &&
+    slot.hintsTaken === trip.hints
+      ? { ...trip, guesses: slot.guesses }
+      : trip,
+  );
 }
 
 const utf8Bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).byteLength;
@@ -249,12 +271,14 @@ const accountEntry = ({
   perfect,
   hints,
   emojiLine,
+  guesses,
 }: SyncedHistoryEntry): HistoryEntry => ({
   won,
   extra,
   perfect,
   hintsUsed: hints,
   emojiLine,
+  ...(guesses && { guesses }),
   ...answered("duplicate"),
   synced: true,
 });

@@ -246,7 +246,7 @@ async function accountWithEverything(server: Server) {
   sqlite.run("INSERT INTO claimed_players VALUES (?, ?)", [PLAYER_HASH, ada.id]);
   sqlite.run(
     // Trip 50 is there already, from the result.
-    "INSERT INTO history_entries VALUES (?1, 49, '🟥🟥', 0, 0, NULL, 3, 0)",
+    "INSERT INTO history_entries VALUES (?1, 49, '🟥🟥', 0, 0, NULL, 3, 0, NULL)",
     [ada.id],
   );
   sqlite.run("INSERT INTO friendships VALUES (?1, ?2, ?3), (?2, ?1, ?3)", [ada.id, bo.id, DEC_20]);
@@ -315,6 +315,7 @@ describe("GET /api/account/export", () => {
           extra: 1,
           away: null,
           perfect: false,
+          guesses: DAILY.guesses,
         },
       ],
       friends: [{ username: "Bo", since: RECEIVED }],
@@ -340,7 +341,12 @@ describe("GET /api/account/export", () => {
     const server = api();
     const ada = await server.signIn("Ada");
     const entries = [
-      { trip: 49, emojiLine: "🟥🟥🟥🟥🟥🟥🟥🟥✅", hints: 0 },
+      {
+        trip: 49,
+        emojiLine: "🟥🟥🟥🟥🟥🟥🟥🟥✅",
+        hints: 0,
+        guesses: ["X1", "X2", "X3", "X4", "X5", "X6", "X7", "X8", "B"],
+      },
       { trip: 50, emojiLine: "✅🟥✅✅✅", hints: 1 },
     ];
     const synced = await server.post(
