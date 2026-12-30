@@ -105,7 +105,7 @@ export function InviteView({
             <p role="alert">Vänlänken kan inte visas just nu.</p>
             <div className="account-actions">
               {button("Försök igen", () => void tryAgain())}
-              {putAway("Inte nu", true)}
+              {account && putAway("Inte nu", true)}
             </div>
           </>
         );
@@ -132,10 +132,12 @@ export function InviteView({
                 ? "Som vänner ser ni varandra under Vänner på topplistorna."
                 : "Logga in eller skapa ett konto här nedanför, så kan du svara."}
             </p>
-            <div className="account-actions">
-              {account && button("Bli vänner", () => void accept(), "account-primary")}
-              {putAway("Inte nu", true)}
-            </div>
+            {account && (
+              <div className="account-actions">
+                {button("Bli vänner", () => void accept(), "account-primary")}
+                {putAway("Inte nu", true)}
+              </div>
+            )}
           </>
         );
     }
