@@ -30,15 +30,9 @@ export const WRONG_ACCOUNT = refusedValue(
   "Den adressen hör inte till kontot. Skriv adressen du loggar in med, så skickar vi en ny kod.",
 );
 
-/** A 429's waiting time, in words: _ungefär 5 minuter_. */
-function waitingTime(seconds: number | undefined): string {
-  if (seconds === undefined) return "en stund";
-  const minutes = Math.ceil(seconds / 60);
-  if (minutes <= 1) return "en minut";
-  if (minutes < 60) return `ungefär ${minutes} minuter`;
-  const hours = Math.ceil(minutes / 60);
-  return hours === 1 ? "ungefär en timme" : `ungefär ${hours} timmar`;
-}
+/** When to try again after a 429: only the cap for a whole day makes anyone wait over an hour. */
+const whenToTryAgain = (seconds = 0): string =>
+  seconds > 60 * 60 ? "Försök igen i morgon." : "Vänta en stund och försök igen.";
 
 /** Why no code was sent. */
 export function codeRequestError(reply: Failure): FieldError {
@@ -48,8 +42,8 @@ export function codeRequestError(reply: Failure): FieldError {
   }
   if (reply.kind === "network-error") return failed(UNREACHABLE);
   if (reply.kind === "retry-later" && reply.status === 429) {
-    const wait = waitingTime(reply.retryAfterSeconds);
-    return failed(`Du har bett om många koder. Vänta ${wait} och försök igen.`);
+    const when = whenToTryAgain(reply.retryAfterSeconds);
+    return failed(`Du har bett om många koder. ${when}`);
   }
   return failed(
     "Vi kan inte skicka koder just nu. Försök igen senare. Spelet fungerar som vanligt.",
@@ -66,8 +60,8 @@ export function codeCheckError(reply: Failure, resent: boolean): FieldError {
   if (reply.kind === "refused" && reply.status === 410) return CODE_GONE;
   if (reply.kind === "network-error") return failed(UNREACHABLE);
   if (reply.kind === "retry-later" && reply.status === 429) {
-    const wait = waitingTime(reply.retryAfterSeconds);
-    return failed(`Du har försökt många gånger. Vänta ${wait} och försök igen.`);
+    const when = whenToTryAgain(reply.retryAfterSeconds);
+    return failed(`Du har försökt många gånger. ${when}`);
   }
   return failed("Det går inte att logga in just nu. Försök igen senare.");
 }
@@ -114,8 +108,8 @@ export function passkeyLoginError(attempt: PasskeyFailure): string | undefined {
   }
   if (attempt.kind === "network-error") return UNREACHABLE;
   if (attempt.kind === "retry-later" && attempt.status === 429) {
-    const wait = waitingTime(attempt.retryAfterSeconds);
-    return `Du har försökt många gånger. Vänta ${wait} och försök igen.`;
+    const when = whenToTryAgain(attempt.retryAfterSeconds);
+    return `Du har försökt många gånger. ${when}`;
   }
   return "Det går inte att logga in med passkey just nu. Använd en kod i stället.";
 }
