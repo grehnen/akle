@@ -198,14 +198,14 @@ Accounts ship closed: `LOGIN_EMAIL_SENDER` in [`src/accounts/loginEmailSender.ts
 
 1. **Approve the texts** a player agrees to: the privacy notice at `/integritet` and the sign-up at `/konto`. Each account stores the notice's date (`LAST_CHANGED` in [`src/ui/privacyNoticeDate.ts`](../src/ui/privacyNoticeDate.ts)), so it must be the day the wording last changed.
 2. **Check that the Cloudflare account has Workers Paid.** On the free plan, mail goes only to addresses verified in the account. Paid includes 3,000 emails a month, then $0.35 per 1,000.
-3. **Onboard a sending subdomain.** Cloudflare dashboard → Compute → Email Service → Email Sending → Onboard Domain, for example `mejl.akle.grehn.net`. **Never `grehn.net` itself:** Cloudflare adds a DMARC record with `p=reject` to a domain that has none, which could get the domain's other mail rejected. DNS can take up to a day, but usually takes minutes.
+3. **Onboard a sending subdomain.** Cloudflare dashboard → Compute → Email Service → Email Sending → Onboard Domain: `akle.grehn.net`. The records Cloudflare lists for sending all go on names below it, such as `cf-bounce.akle.grehn.net`, so none should touch the site's own; check the list before adding them. **Never `grehn.net` itself:** other mail is sent from it, and spam reports about login codes could then count against that mail too. DNS can take up to a day, but usually takes minutes.
 4. **Turn off email preview** for that domain: its Settings → _Enable email preview_. It's on for new domains, and keeps every message, with its address and login code, readable in the dashboard for about a week. The privacy notice says messages aren't kept.
 5. **Mind the daily sending quota.** Åkle's own cap is 1,000 codes a day, but Cloudflare gives new senders a lower quota that it doesn't publish and raises over time. If the Activity log shows sends refused for it, [ask for a higher one](https://developers.cloudflare.com/email-service/platform/limits/). Players who meet either limit are told to try again later.
 6. **Set the sender** in a PR of its own, and merge it:
 
    ```ts
    export const LOGIN_EMAIL_SENDER: LoginEmailSender | null = {
-     address: "inloggning@mejl.akle.grehn.net",
+     address: "inloggning@akle.grehn.net",
      name: "Åkle",
    };
    ```

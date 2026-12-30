@@ -4,7 +4,7 @@ import { emailBindingSender, LOGIN_EMAIL_SENDER } from "./loginEmailSender";
 const SENDER = { address: "inloggning@mejl.example.net", name: "Åkle" };
 
 test("the sender is unset, or on a subdomain of grehn.net and never the domain itself", () => {
-  // Onboarding the apex could add a DMARC rule that rejects the domain's other mail.
+  // Spam reports about login codes could count against the other mail sent from the apex.
   expect(LOGIN_EMAIL_SENDER?.address ?? "a@sub.grehn.net").toMatch(
     /^[a-z0-9.-]+@([a-z0-9-]+\.)+grehn\.net$/,
   );
