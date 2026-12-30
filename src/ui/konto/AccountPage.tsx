@@ -10,7 +10,7 @@ import {
   keepPendingLogin,
   readPendingLogin,
 } from "../../accounts/pendingLogin";
-import { readSignedInAccount } from "../../accounts/signedInAccount";
+import { readSignedInAccount, storedSignIn } from "../../accounts/signedInAccount";
 import {
   type AccountDevice,
   cancelSignIn,
@@ -114,10 +114,14 @@ function OpenAccountPage({
   const openedTrip = useRef<number>(undefined);
   /** Whether an emailed code logged the player in here, until the account is shown. */
   const loggedInByEmail = useRef(false);
+  /** Which sign-in the device had when the step was shown, to tell when another tab changes it. */
+  const signInShown = useRef<string | null>(null);
   const questionFor = (account: AccountName) => mergeQuestion(storage, account, openedTrip.current);
 
   const moveOn = (next: Step, news = "") => {
+    signInShown.current = storedSignIn(storage);
     setMoves((count) => count + 1);
+    setCancelFailed(false);
     setNotice(news);
     setStep(next);
   };
@@ -133,6 +137,7 @@ function OpenAccountPage({
     openedTrip.current = trip;
     if (thisCheck !== checks.current) return;
     checking.current = false;
+    signInShown.current = storedSignIn(storage);
     switch (found.kind) {
       case "signed-in":
         forgetPendingLogin(session);
@@ -226,7 +231,7 @@ function OpenAccountPage({
       step.kind === "signed-in" || step.kind === "offer-passkey"
         ? onDevice?.id !== step.account.id || accountSync.signedOut()
         : step.kind === "log-in"
-          ? onDevice !== undefined && !accountSync.signedOut()
+          ? onDevice !== undefined && storedSignIn(storage) !== signInShown.current
           : step.kind === "merge" && !isSameQuestion(questionFor(step.account), step.question);
     if (outOfDate && !checking.current) void checkAgain();
   });
