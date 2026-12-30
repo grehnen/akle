@@ -172,6 +172,11 @@ export interface SyncedTrip {
   emojiLine: string;
   /** How many hints were taken, 0–3. */
   hints: number;
+  /**
+   * Kommun codes, in the order they were guessed; absent when the device doesn't have them any more.
+   * Ones that don't fit the trip and the line are left out, and the rest of the entry kept.
+   */
+  guesses?: string[];
 }
 
 /** A finished daily trip as the account has it. */

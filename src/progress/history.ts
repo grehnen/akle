@@ -1,7 +1,8 @@
 import type { DailyTrip } from "../daily/dailyTrip";
-import { type Game, type GuessCard, reviewGame } from "../engine/game";
+import { type Game, type GuessCard, newGame, reviewGame } from "../engine/game";
 import type { SendState } from "../globalStats/sentMarker";
 import type { GraphVersion } from "../graph/graphVersion";
+import { loadSavedGame, restoreGame } from "./savedGame";
 import { type KeyValueStorage, readJson, writeJson } from "./storage";
 
 const HISTORY_KEY = "akle:history";
@@ -15,6 +16,8 @@ export type HistoryEntry = {
   hintsUsed: number;
   /** One ✅/🟩/🟧/🟥 per counted guess, in guess order. */
   emojiLine: string;
+  /** Kommun codes in guess order, for a trip an account has them of. */
+  guesses?: string[];
   /**
    * Set while signed in, once the account's history has the trip, by this game or an earlier one;
    * `refused` when the server wouldn't take it, so that it is only here. Unset is yet to be synced.
@@ -56,15 +59,50 @@ export function withFinishedGame(
   return { ...history, [game.trip.number]: entry };
 }
 
-/** Writes a finished game's entry, as `withFinishedGame` adds it. */
+/**
+ * Writes a finished game's entry, as `withFinishedGame` adds it. `withGuesses` keeps the guesses in
+ * it, for an account's other devices: the game slot has them only until the next trip.
+ */
 export function recordFinishedGame(
   storage: KeyValueStorage,
   graph: GraphVersion,
   game: Game<DailyTrip>,
+  { withGuesses = false } = {},
 ): void {
   const history = readHistory(storage);
   const updated = withFinishedGame(history, graph, game);
-  if (updated !== history) writeHistory(storage, updated);
+  if (updated === history) return;
+  const { number } = game.trip;
+  const guesses = withGuesses && { guesses: [...game.guesses] };
+  writeHistory(storage, { ...updated, [number]: { ...updated[number]!, ...guesses } });
+}
+
+/**
+ * The daily trip's game to show: the one saved here, unless that isn't finished and the history has
+ * one that is, with its guesses, as from another of the account's devices.
+ */
+export function loadDailyGame(
+  storage: KeyValueStorage,
+  graph: GraphVersion,
+  trip: DailyTrip,
+): Game<DailyTrip> {
+  const saved = loadSavedGame(storage, graph, trip);
+  if (reviewGame(graph, saved).status !== "playing") return saved;
+  const entry = readHistory(storage)[trip.number];
+  return (entry && gameOfEntry(entry, graph, trip)) ?? saved;
+}
+
+/** The game an entry was recorded from; undefined when its guesses are missing or give another. */
+function gameOfEntry(
+  { guesses, hintsUsed, emojiLine: line }: HistoryEntry,
+  graph: GraphVersion,
+  trip: DailyTrip,
+): Game<DailyTrip> | undefined {
+  if (!guesses) return undefined;
+  const hints = hintsUsed > 0 ? { taken: hintsUsed } : undefined;
+  const game = restoreGame(graph, newGame(trip), { guesses, hints });
+  const review = reviewGame(graph, game);
+  return review.status !== "playing" && emojiLine(review.cards) === line ? game : undefined;
 }
 
 /** Replaces the whole history; false when the browser wouldn't store it, and the old one stays. */

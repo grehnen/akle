@@ -202,6 +202,48 @@ describe("a sync", () => {
   });
 });
 
+describe("the guesses of a synced trip", () => {
+  const PATH = ["B", "C", "D", "E"];
+
+  test("reach another device in the order they were made", async () => {
+    const server = api();
+    const phone = await server.signIn();
+    const sent = { ...finished(50, "✅✅🟧✅✅"), guesses: ["B", "C", "X1", "D", "E"] };
+    await sync(server, phone, [sent, finished(49)]);
+
+    const { entries } = await sync(server, await server.signIn(), []);
+
+    expect(entries?.map(({ guesses }) => guesses)).toEqual([undefined, sent.guesses]);
+  });
+
+  test("come with a result that reaches the account before the sync does", async () => {
+    const server = api();
+    const phone = await server.signIn();
+    const item = { format: 1, kind: "daily", trip: 50, guesses: PATH, hints: 0 };
+    await server.post("/api/results", JSON.stringify({ items: [item] }), phone.gameHeaders);
+
+    const { entries } = await sync(server, phone, [finished(50)]);
+
+    expect(entries).toMatchObject([{ trip: 50, guesses: PATH }]);
+  });
+
+  test.each([
+    ["fewer than the marks", ["B", "C", "D"]],
+    ["an unknown kommun", ["B", "C", "D", "nope"]],
+    ["one of the trip's ends", ["A", "B", "C", "D"]],
+    ["the same kommun twice", ["B", "B", "C", "D"]],
+    ["something else than text", ["B", "C", "D", 4]],
+    ["no list", "BCDE"],
+  ])("are left out, and the trip kept, for %s", async (_, guesses) => {
+    const server = api();
+
+    const answer = await sync(server, await server.signIn(), [{ ...finished(50), guesses }]);
+
+    expect(answer.rejected).toEqual([]);
+    expect(answer.entries).toEqual([{ ...finished(50), won: true, extra: 0, perfect: true }]);
+  });
+});
+
 describe("a sent entry that can't count", () => {
   test.each([
     ["a trip not yet opened in any time zone", finished(58)],

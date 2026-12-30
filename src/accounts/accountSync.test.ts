@@ -80,6 +80,19 @@ describe("syncing the history", () => {
     }
   });
 
+  test("a trip finished offline takes its guesses along, also once its day is over", async () => {
+    const server = api();
+    const guesses = ["B", "C", "D", "E"];
+    const phone = deviceOf(server, await server.signIn(), { 55: { ...PERFEKT, guesses } });
+    keep(phone.storage, "akle:game", { tripNumber: 56, guesses: ["X1"] });
+    const laptop = deviceOf(server, await server.signIn());
+
+    await phone.accountSync.sync("load");
+    await laptop.accountSync.sync("load");
+
+    expect(laptop.history()).toEqual({ 55: { ...PERFEKT, guesses, ...FROM_SERVER } });
+  });
+
   test("once everything is synced, only what's new goes out, from the revision last got", async () => {
     const server = api();
     const device = deviceOf(server, await server.signIn(), { 54: PERFEKT });

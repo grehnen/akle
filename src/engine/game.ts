@@ -50,8 +50,11 @@ export type Game<T extends Trip = Trip> = {
 export type TakenHints = {
   /** 1 to 3. */
   taken: number;
-  /** Hint 1's kommun, fixed when it was taken. */
-  nextKommun: KommunCode;
+  /**
+   * Hint 1's kommun, fixed when it was taken. Absent in a game finished on another device, which
+   * syncs only how many hints it took.
+   */
+  nextKommun?: KommunCode;
 };
 
 export type Feedback = "✅" | "🟩" | "🟧" | "🟥";

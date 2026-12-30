@@ -89,6 +89,7 @@ describe("syncing", () => {
     await comeBackOnline();
     expect(read(storage, "akle:history")[56]).toEqual({
       ...PERFEKT,
+      guesses: PERFECT,
       sent: { answer: "accepted" },
       synced: true,
     });
@@ -162,7 +163,95 @@ describe("today's trip, already finished on another device", () => {
     return copied;
   }
 
-  test("stays playable here, and what's shared is the game on screen", async () => {
+  /** Two signed-in browsers of one account, as phone and laptop. */
+  async function twoDevices() {
+    const server = api();
+    const phone = await server.signIn();
+    const laptop = await server.signIn();
+    const deviceOf = (account: SignedInDevice) => ({
+      storage: signedInTo(account),
+      recorder: recordingFetch(server, { cookie: account.cookie }),
+    });
+    return { server, phone: deviceOf(phone), laptop: deviceOf(laptop) };
+  }
+  const isPlayable = (tab: HTMLElement) =>
+    tab.querySelector<HTMLInputElement>('input[role="combobox"]')?.disabled === false;
+
+  test("opens finished here, with the guesses, the result and Global statistik", async () => {
+    const { phone, laptop } = await twoDevices();
+    await play(await openTab(phone.storage, phone.recorder.fetch), ["X1", ...PERFECT]);
+
+    const tab = await openTab(laptop.storage, laptop.recorder.fetch);
+
+    expect(isPlayable(tab)).toBe(false);
+    expect(read(laptop.storage, "akle:game").guesses).toEqual(["X1", ...PERFECT]);
+    expect(await shared(tab)).toContain("🟧✅✅✅✅");
+    await click(buttonNamed(tab, "Global statistik"));
+    const own = tab.querySelector("#result-panel-global li[aria-current]");
+    expect(own?.textContent).toContain("Du");
+    expect(laptop.recorder.calls()).not.toContain("POST /api/results");
+  });
+
+  test("takes the place of a game half played here", async () => {
+    const { phone, laptop } = await twoDevices();
+    const tab = await openTab(laptop.storage, laptop.recorder.fetch);
+    await play(tab, ["X2", "X3"]);
+    await play(await openTab(phone.storage, phone.recorder.fetch), PERFECT);
+
+    await comeBackOnline();
+
+    expect(isPlayable(tab)).toBe(false);
+    expect(read(laptop.storage, "akle:game").guesses).toEqual(PERFECT);
+    expect(await shared(tab)).toContain("✅✅✅✅");
+  });
+
+  test("leaves a game already finished here on screen", async () => {
+    const { phone, laptop } = await twoDevices();
+    laptop.recorder.intercept = () => {
+      throw new TypeError("Failed to fetch");
+    };
+    const tab = await openTab(laptop.storage, laptop.recorder.fetch);
+    await play(tab, PERFECT);
+    await play(await openTab(phone.storage, phone.recorder.fetch), ["X1", ...PERFECT]);
+
+    laptop.recorder.intercept = undefined;
+    await comeBackOnline();
+
+    expect(read(laptop.storage, "akle:history")[56].emojiLine).toBe("🟧✅✅✅✅");
+    expect(read(laptop.storage, "akle:game").guesses).toEqual(PERFECT);
+  });
+
+  test("keeps the hints it took, so it isn't Perfekt here", async () => {
+    const { phone, laptop } = await twoDevices();
+    phone.storage.setItem(
+      "akle:game",
+      JSON.stringify({ tripNumber: 56, guesses: [], hints: { taken: 1, nextKommun: "B" } }),
+    );
+    await play(await openTab(phone.storage, phone.recorder.fetch), PERFECT);
+
+    await openTab(laptop.storage, laptop.recorder.fetch);
+    const reopened = await openTab(laptop.storage, laptop.recorder.fetch);
+
+    expect(isPlayable(reopened)).toBe(false);
+    expect(read(laptop.storage, "akle:game").hints).toEqual({ taken: 1 });
+    expect(await shared(reopened)).not.toContain("Perfekt");
+  });
+
+  test("is shown when it was finished before the player had an account", async () => {
+    const { phone, laptop } = await twoDevices();
+    const signedIn = phone.storage.getItem("akle:account")!;
+    phone.storage.removeItem("akle:account");
+    await play(await openTab(phone.storage, phone.recorder.fetch), PERFECT);
+    phone.storage.setItem("akle:account", signedIn);
+    await openTab(phone.storage, phone.recorder.fetch);
+
+    const tab = await openTab(laptop.storage, laptop.recorder.fetch);
+
+    expect(isPlayable(tab)).toBe(false);
+    expect(read(laptop.storage, "akle:game").guesses).toEqual(PERFECT);
+  });
+
+  test("without its guesses stays playable here, and what's shared is the game on screen", async () => {
     const server = api();
     const ada = await server.signIn();
     const storage = signedInTo(ada);
@@ -173,6 +262,17 @@ describe("today's trip, already finished on another device", () => {
 
     expect(await shared(tab)).toContain("🟧🟧🟧✅✅✅✅");
     expect(read(storage, "akle:history")[56].emojiLine).toBe("🟥🟥✅✅✅✅");
+  });
+
+  test("stays playable here when the guesses give another line than the one that counts", async () => {
+    const server = api();
+    const ada = await server.signIn();
+    const storage = signedInTo(ada);
+    storage.setItem("akle:history", JSON.stringify({ 56: { ...PLUS_TWO, guesses: PERFECT } }));
+
+    const tab = await openTab(storage, recordingFetch(server, { cookie: ada.cookie }).fetch);
+
+    expect(isPlayable(tab)).toBe(true);
   });
 
   test("a better finish here doesn't count, as the first one does", async () => {
@@ -217,13 +317,11 @@ describe("who the device is, changing under open tabs", () => {
     expect(sent.map(({ headers }) => headers["akle-account"])).toEqual(sent.map(() => ada.id));
     expect(recorder.requests.some(({ headers }) => "akle-player-id" in headers)).toBe(false);
     expect(storage.getItem("akle:player")).toBeNull();
-    for (const trip of [55, 56]) {
-      expect(read(storage, "akle:history")[trip]).toEqual({
-        ...PERFEKT,
-        sent: { answer: "accepted" },
-        synced: true,
-      });
-    }
+    const answered = { ...PERFEKT, sent: { answer: "accepted" }, synced: true };
+    expect(read(storage, "akle:history")).toEqual({
+      55: answered,
+      56: { ...answered, guesses: PERFECT },
+    });
   });
 
   test("an open board follows another tab signing in, and out", async () => {
@@ -296,7 +394,7 @@ describe("a session that has ended", () => {
     const alert = tab.querySelector('#result-panel-global [role="alert"]');
     expect(alert?.textContent).toBe("Du är utloggad. Logga in igen.");
     expect(alert?.querySelector("a")?.getAttribute("href")).toBe("/konto");
-    expect(read(storage, "akle:history")).toEqual({ 56: PERFEKT });
+    expect(read(storage, "akle:history")).toEqual({ 56: { ...PERFEKT, guesses: PERFECT } });
   });
 
   test.each(["Fördelning", "Topplista"])("%s loads once another tab signs in", async (view) => {

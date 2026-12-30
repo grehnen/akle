@@ -37,7 +37,8 @@ export function hintReveals(graph: GraphVersion, game: Game): HintReveals {
   const { taken, nextKommun } = game.hints;
   const everyOther =
     taken >= 2 ? [...graph.kommuner.keys()].filter((code) => code !== nextKommun) : [];
-  return { outlines: [nextKommun, ...everyOther], initials: taken >= 3 };
+  const next = nextKommun === undefined ? [] : [nextKommun];
+  return { outlines: [...next, ...everyOther], initials: taken >= 3 };
 }
 
 /** The initial of each word of a kommun name, split at spaces and hyphens: `U… B…`. */

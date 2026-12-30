@@ -5,9 +5,15 @@ import { type Game, reviewGame } from "../engine/game";
 import { dailyResultKey } from "../globalStats/dailyResults";
 import type { GlobalStats } from "../globalStats/globalStats";
 import type { GraphVersion } from "../graph/graphVersion";
-import { emojiLine, readHistory, recordFinishedGame, withFinishedGame } from "../progress/history";
+import {
+  emojiLine,
+  loadDailyGame,
+  readHistory,
+  recordFinishedGame,
+  withFinishedGame,
+} from "../progress/history";
 import { gameOutcome } from "../progress/outcome";
-import { loadSavedGame, saveGame } from "../progress/savedGame";
+import { saveGame } from "../progress/savedGame";
 import { shareText } from "../progress/shareText";
 import { deriveStats, type TripDistances } from "../progress/stats";
 import { type KeyValueStorage, readJson, removeKey, writeJson } from "../progress/storage";
@@ -32,8 +38,9 @@ type DailyPlayScreenProps = {
    */
   globalStats?: GlobalStats;
   /**
-   * Signing in or out, here or in another tab, has put another game in the device's daily slot than
-   * the one on the board: mount the screen anew, before a guess saves this one as someone else's.
+   * The board shows another game than it should: signing in or out, here or in another tab, has
+   * put another in the device's daily slot, or the unfinished one here was finished on another
+   * device. Mount the screen anew, before a guess saves this one in the other's place.
    */
   onGameReplaced?: () => void;
 };
@@ -53,7 +60,7 @@ export function DailyPlayScreen({
   globalStats,
   onGameReplaced,
 }: DailyPlayScreenProps) {
-  const [game, setGame] = useState<Game<DailyTrip>>(() => loadSavedGame(storage, graph, trip));
+  const [game, setGame] = useState<Game<DailyTrip>>(() => loadDailyGame(storage, graph, trip));
   const [finishedOnOpen] = useState(() => reviewGame(graph, game).status !== "playing");
   const [resultClosed] = useState(
     () => readJson(sessionStorage, CLOSED_RESULT_KEY) === trip.number,
@@ -71,9 +78,12 @@ export function DailyPlayScreen({
     onAnswer: () => {
       setStoredHistory(readHistory(storage));
       const accountNow = readSignedInAccount(storage)?.id;
-      if (accountNow === accountId) return;
+      if (accountNow === accountId && finished) return;
       setAccountId(accountNow);
-      const { guesses, hints } = loadSavedGame(storage, graph, trip);
+      const stored = loadDailyGame(storage, graph, trip);
+      const finishedElsewhere = !finished && reviewGame(graph, stored).status !== "playing";
+      if (accountNow === accountId && !finishedElsewhere) return;
+      const { guesses, hints } = stored;
       const onBoard = JSON.stringify([game.guesses, game.hints]);
       if (JSON.stringify([guesses, hints]) !== onBoard) onGameReplaced?.();
     },
@@ -93,7 +103,9 @@ export function DailyPlayScreen({
 
   useEffect(() => {
     saveGame(storage, game);
-    recordFinishedGame(storage, graph, game);
+    recordFinishedGame(storage, graph, game, {
+      withGuesses: readSignedInAccount(storage) !== undefined,
+    });
   }, [storage, graph, game]);
 
   /** Sends the result on screen once; true if it went out. */
