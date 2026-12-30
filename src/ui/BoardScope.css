@@ -1,13 +1,29 @@
 .board-scope {
   width: 100%;
   max-width: 30rem;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.35rem;
 }
 
-/* Quieter than the Fördelning / Topplista switch it sits under. */
+.board-scope-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.board-scope-row .leaderboard-players {
+  margin: 0;
+}
+
+/* Quieter than the Fördelning / Topplista switch above it: a choice of what the list holds. */
 .board-scope .stats-view-switch {
-  max-width: 14rem;
-  font-size: 0.9rem;
+  margin-inline-start: auto;
+  padding: 2px;
+  font-size: 0.85rem;
+}
+
+.board-scope .stats-view-switch button {
+  min-height: 2.25rem;
+  padding: 0.2rem 0.8rem;
 }
 
 .board-scope [role="status"] {
@@ -16,5 +32,5 @@
 }
 
 .board-scope [role="status"]:not(:empty) {
-  margin-top: 0.75rem;
+  margin-block: 0.5rem;
 }

@@ -15,6 +15,7 @@ import {
   BoardScopeSwitch,
   keepBoardScope,
   type NoFriendsShown,
+  PlayerCount,
   readBoardScope,
 } from "./BoardScope";
 import { boardName } from "./boardName";
@@ -126,11 +127,13 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
         <BoardScopeSwitch
           scope={scope}
           onChoose={chooseScope}
+          players={state.kind === "loaded" ? state.loaded.board.players : undefined}
           noFriendsShown={state.kind === "loaded" ? state.loaded.noFriendsShown : undefined}
         />
       )}
       <LeaderboardTab
         state={state}
+        countedAbove={accountId !== undefined}
         ownResult={status === "counted" ? undefined : status}
         firstResultCounted={own !== null && !isDeviceResult(own)}
         unrankedNote={status === "counted" && own === null ? unrankedNote : undefined}
@@ -161,6 +164,8 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
 
 type LeaderboardTabProps<Row extends LeaderboardRowBase> = {
   state: JoinedTabState<ShownBoard<Row>>;
+  /** Whether how many players it ranks is said above it already, beside Alla / Vänner. */
+  countedAbove?: boolean;
   /** Set when the player's own result isn't counted (yet): the board shows without _Du_. */
   ownResult?: OwnResultNote;
   /** Set when the counted result isn't the one on the device: a note says the first counts. */
@@ -183,6 +188,7 @@ type LeaderboardTabProps<Row extends LeaderboardRowBase> = {
  */
 export function LeaderboardTab<Row extends LeaderboardRowBase>({
   state,
+  countedAbove = false,
   ownResult,
   firstResultCounted,
   unrankedNote,
@@ -214,7 +220,7 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
         <div className="leaderboard">
           {noFriendsShown !== "no-friends" && (
             <>
-              <p className="leaderboard-players">{board.players.toLocaleString("sv-SE")} spelare</p>
+              {!countedAbove && <PlayerCount players={board.players} />}
               <LeaderboardRows
                 board={board}
                 hideYou={ownResult !== undefined}

@@ -24,19 +24,35 @@ const SCOPES = [
   { view: "friends", name: "Vänner" },
 ] as const;
 
-/** Above an account's Topplista: Alla / Vänner, and why Vänner has nobody to show, if so. */
+/** How many players a board ranks. */
+export const PlayerCount = ({ players }: { players: number }) => (
+  <p className="leaderboard-players">{players.toLocaleString("sv-SE")} spelare</p>
+);
+
+/**
+ * Above an account's Topplista: how many it ranks beside Alla / Vänner, and why Vänner has nobody
+ * to show, if so.
+ */
 export function BoardScopeSwitch({
   scope,
   onChoose,
+  players,
   noFriendsShown,
 }: {
   scope: BoardScope;
   onChoose: (scope: BoardScope) => void;
+  /** None until the board has loaded. */
+  players?: number;
   noFriendsShown?: NoFriendsShown;
 }) {
   return (
     <div className="board-scope">
-      <ViewSwitch label="Visa topplista för" views={SCOPES} chosen={scope} onChoose={onChoose} />
+      <div className="board-scope-row">
+        {players !== undefined && noFriendsShown !== "no-friends" && (
+          <PlayerCount players={players} />
+        )}
+        <ViewSwitch label="Visa topplista för" views={SCOPES} chosen={scope} onChoose={onChoose} />
+      </div>
       {/* Always there, as screen readers announce only what changes inside a status. */}
       <p role="status" className="leaderboard-note">
         {noFriendsShown === "no-friends" && (
