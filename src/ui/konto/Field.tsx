@@ -17,10 +17,12 @@ export function useFieldError(initial?: FieldError) {
 
 /**
  * A labelled text field that takes the focus back whenever an `error` turns up, so its message is
- * read out with it. `beside` stands next to the field, such as a button that fills it in.
+ * read out with it. `beside` stands next to the field, such as a button that fills it in,
+ * and `labelNote` at the end of the label's line.
  */
 export function Field({
   label,
+  labelNote,
   hint,
   error,
   beside,
@@ -28,6 +30,7 @@ export function Field({
   ...input
 }: {
   label: string;
+  labelNote?: string;
   hint?: ReactNode;
   error: FieldError | undefined;
   beside?: ReactNode;
@@ -40,10 +43,19 @@ export function Field({
   useEffect(() => {
     if (error) field.current?.focus();
   }, [error, field]);
-  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
+  const describedBy = [labelNote && `${id}-note`, hint && `${id}-hint`, error && `${id}-error`]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div className="account-field">
-      <label htmlFor={id}>{label}</label>
+      <div className="account-field-label">
+        <label htmlFor={id}>{label}</label>
+        {labelNote && (
+          <span id={`${id}-note`} className="account-note">
+            {labelNote}
+          </span>
+        )}
+      </div>
       <div className="account-field-entry">
         <input
           ref={field}

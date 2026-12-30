@@ -55,6 +55,7 @@ export function SignUpForm({
       <div className="account-ways-on">
         <form className="account-form" noValidate aria-busy={busy} onSubmit={submit}>
           <UsernameField
+            labelNote="Kan ändras senare"
             value={draft}
             error={error}
             busy={busy}
@@ -65,9 +66,10 @@ export function SignUpForm({
           />
           {/* What the button consents to, so it stands before it and in full. */}
           <p className="account-note">
-            Du går med i global statistik och topplistor. Dina resultat skickas till Åkles server,
-            även de som redan finns på enheten. Du kan radera kontot när du vill. Du behöver vara
-            minst 13 år. <AppLink href={PRIVACY_PATH}>Så hanteras din data</AppLink>
+            Du går med i global statistik och topplistor, där alla ser ditt användarnamn. Dina
+            resultat skickas till Åkles server, även de som redan finns på enheten. Du kan radera
+            kontot när du vill. Du behöver vara minst 13 år.{" "}
+            <AppLink href={PRIVACY_PATH}>Så hanteras din data</AppLink>
           </p>
           <button type="submit" className="account-primary" aria-disabled={busy}>
             Skapa konto och gå med
