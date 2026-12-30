@@ -386,7 +386,7 @@ function OpenAccountPage({
         return (
           <>
             <StepHeading>
-              {step.question.statistics ? "Slå ihop statistiken?" : "Slå ihop?"}
+              {step.question.statistics ? "Slå ihop statistiken?" : "Spela vidare på resan?"}
             </StepHeading>
             <MergeQuestion
               username={step.account.username}

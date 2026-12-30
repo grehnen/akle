@@ -108,13 +108,19 @@
   cursor: default;
 }
 
+/* A way on in a box of its own, with what it means below. */
 .account-choice {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 0.4rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--rule);
+  gap: 0.5rem;
+  padding: 0.9rem;
+  border-radius: 8px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.account-choice strong {
+  color: var(--text);
 }
 
 .account-section {
