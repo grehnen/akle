@@ -770,12 +770,12 @@ describe("the account", () => {
     closeTabs();
     const again = await openAccountPage(recorder, storage);
     expect(tab.isConnected).toBe(false);
-    expect(again.textContent).toContain("Inloggad på 1 till");
+    expect(again.textContent).toContain("Inloggad på 2 enheter");
 
     await openSettings(again);
-    await click(buttonNamed(again, "Logga ut alla andra enheter"));
+    await click(buttonNamed(again, "Logga ut de andra enheterna"));
 
-    expect(again.textContent).toContain("Inte inloggad på någon");
+    expect(again.textContent).toContain("Inloggad bara på den här enheten");
     expect(notice(again)).toBe("Alla andra enheter är utloggade.");
   });
 

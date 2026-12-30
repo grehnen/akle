@@ -318,7 +318,7 @@ describe("Fördelning in a free-play trip's result", () => {
 
     const panel = boardPanel(container)!;
     expect(spokenColumns(panel)[0]).toBe("Perfekt: 1 spelare, 100 %, Du");
-    expect(panel.textContent).toContain("Fördelningen räknar ditt första resultat");
+    expect(panel.textContent).toContain("Statistiken räknar ditt första resultat");
   });
 });
 

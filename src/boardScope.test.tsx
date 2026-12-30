@@ -136,7 +136,7 @@ describe("Topplista for an account", () => {
     expect(panel.textContent).toContain("Topplistan räknar ditt första resultat");
 
     await click(buttonNamed(panel, "Fördelning"));
-    expect(panel.textContent).toContain("Fördelningen räknar ditt första resultat");
+    expect(panel.textContent).toContain("Statistiken räknar ditt första resultat");
   });
 });
 
