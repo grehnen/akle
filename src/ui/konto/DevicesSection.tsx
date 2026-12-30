@@ -3,7 +3,7 @@ import { endOtherSessions } from "../../accounts/accountClient";
 import type { AccountDevice } from "../../accounts/signIn";
 import { Setting } from "./Setting";
 
-/** Where else the account is signed in, and signing out there. */
+/** How many devices the account is signed in on, and signing out all but this one. */
 export function DevicesSection({
   device,
   accountId,
@@ -34,18 +34,22 @@ export function DevicesSection({
   return (
     <Setting
       id="account-devices"
-      name="Andra enheter"
-      note={otherSessions === 0 ? "Inte inloggad på någon" : `Inloggad på ${otherSessions} till`}
+      name="Enheter"
+      note={
+        otherSessions === 0
+          ? "Inloggad bara på den här enheten"
+          : `Inloggad på ${otherSessions + 1} enheter`
+      }
       button={
         otherSessions > 0 && (
           <button
             type="button"
             className="account-secondary"
-            aria-label="Logga ut alla andra enheter"
+            aria-label="Logga ut de andra enheterna"
             aria-disabled={busy}
             onClick={() => void signOutOthers()}
           >
-            Logga ut
+            Logga ut de andra
           </button>
         )
       }

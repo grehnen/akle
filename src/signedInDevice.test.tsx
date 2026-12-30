@@ -191,7 +191,7 @@ describe("today's trip, already finished on another device", () => {
     expect(read(storage, "akle:history")[56]).toEqual(PLUS_TWO);
     await click(buttonNamed(tab, "Global statistik"));
     expect(tab.querySelector("#result-panel-global")?.textContent).toContain(
-      "Fördelningen räknar ditt första resultat",
+      "Statistiken räknar ditt första resultat",
     );
     await click(buttonNamed(tab, "Topplista"));
     expect(tab.querySelector("#result-panel-global")?.textContent).toContain(

@@ -74,7 +74,7 @@ export function LinkDistributionPanel<Own, Pool extends { own: Own | null }>({
           </div>
           {ownResult && <p className="global-stats-note">{OWN_RESULT_NOTES[ownResult]}</p>}
           {own !== undefined && own !== deviceResult && (
-            <p className="global-stats-note">Fördelningen räknar ditt första resultat</p>
+            <p className="global-stats-note">Statistiken räknar ditt första resultat</p>
           )}
         </>
       );
