@@ -122,7 +122,7 @@ function DeleteDialog({
             försvinner från topplistorna. Det går inte att ångra.
           </p>
           <p>
-            Dina dagliga resultat räknas kvar i fördelningen som anonyma siffror.{" "}
+            Dina dagliga resultat räknas kvar i den globala statistiken som anonyma siffror.{" "}
             {setAside
               ? "Enheten visar sin egen statistik igen, och en daglig resa som du har börjat på försvinner."
               : "Statistiken på den här enheten finns kvar."}
