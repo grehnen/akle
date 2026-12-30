@@ -316,8 +316,8 @@ function AccountSection() {
       <ul>
         <li>
           Kontot sparas så länge du använder det. Varje gång en inloggad enhet når Åkles server
-          räknas som användning. Har du inte använt det på 12 månader raderas det automatiskt, med
-          allt som hör till det.
+          räknas som användning. Har du inte använt det på två år raderas det automatiskt, med allt
+          som hör till det.
         </li>
         <li>
           Raderar du kontot raderas samma uppgifter direkt, och du försvinner från topplistorna och

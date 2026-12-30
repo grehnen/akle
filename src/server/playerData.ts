@@ -2,7 +2,7 @@ import type { PlayerExport } from "../api/contract";
 import type { D1Database, D1PreparedStatement } from "./d1";
 import { ITINERARY_BOARD } from "./itineraryResult";
 import { type BoardTable, storedFields } from "./leaderboard";
-import type { Player } from "./player";
+import type { ExpiryCutoffs, Player } from "./player";
 import { TRIP_BOARD } from "./tripResult";
 
 type Row = Record<string, unknown>;
@@ -67,20 +67,24 @@ export const playerDeletion = (db: D1Database, player: Player): D1PreparedStatem
   deletePlayersWhere(db, "id_hash = ?1", player.idHash);
 
 /**
- * Expires every player last seen before `day` (YYYY-MM-DD), erasing them as `deletePlayer`
- * does: their result rows and `players` rows go, their daily counts stay.
+ * Expires every player last seen before their cutoff, erasing them as `deletePlayer` does: their
+ * result rows and `players` rows go, their daily counts stay.
  */
-export async function deletePlayersLastSeenBefore(db: D1Database, day: string): Promise<void> {
-  await db.batch(deletePlayersWhere(db, "last_seen < ?1", day));
+export async function deleteExpiredPlayers(db: D1Database, cutoffs: ExpiryCutoffs): Promise<void> {
+  // The first comparison finds the rows by index; the rest only narrows them down.
+  const expired = `last_seen < ?1 AND (
+    last_seen < ?2 OR NOT EXISTS (SELECT 1 FROM accounts WHERE player_hash = players.id_hash)
+  )`;
+  await db.batch(deletePlayersWhere(db, expired, cutoffs.withoutAccount, cutoffs.withAccount));
 }
 
-/** Deletes the `players` rows matching `condition` (bound to `value`) and all their results. */
-function deletePlayersWhere(db: D1Database, condition: string, value: string) {
+/** Deletes the `players` rows matching `condition` (bound to `values`) and all their results. */
+function deletePlayersWhere(db: D1Database, condition: string, ...values: string[]) {
   const players = `SELECT id_hash FROM players WHERE ${condition}`;
   return [
     `DELETE FROM daily_results WHERE player_hash IN (${players})`,
     `DELETE FROM trip_results WHERE player_hash IN (${players})`,
     `DELETE FROM itinerary_results WHERE player_hash IN (${players})`,
     `DELETE FROM players WHERE ${condition}`,
-  ].map((query) => db.prepare(query).bind(value));
+  ].map((query) => db.prepare(query).bind(...values));
 }
