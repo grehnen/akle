@@ -34,7 +34,7 @@ import { InviteView } from "./InviteView";
 import { LogIn } from "./LogIn";
 import { MergeQuestion } from "./MergeQuestion";
 import { OfferPasskey } from "./OfferPasskey";
-import { SignedIn } from "./SignedIn";
+import { type AccountTab, SignedIn } from "./SignedIn";
 import { SignUpForm } from "./SignUpForm";
 import { MovedOnContext, StepHeading } from "./StepHeading";
 import { WithoutAccount } from "./WithoutAccount";
@@ -56,6 +56,8 @@ type Step =
 type AccountPageProps = {
   /** Whether accounts are open; closed, the page only says so. */
   open: boolean;
+  /** Which of the account's tabs the address is for, once signed in. */
+  tab: AccountTab;
   device: AccountDevice;
   /** Where a login under way is kept, so that it survives a reload. */
   session: KeyValueStorage;
@@ -86,6 +88,7 @@ export function AccountPage({ open, ...props }: AccountPageProps) {
 }
 
 function OpenAccountPage({
+  tab,
   device,
   session,
   clock,
@@ -459,6 +462,7 @@ function OpenAccountPage({
       case "signed-in":
         return (
           <SignedIn
+            tab={tab}
             device={device}
             account={step.account}
             clock={clock}

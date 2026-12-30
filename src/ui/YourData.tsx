@@ -9,7 +9,7 @@ import type { KeyValueStorage } from "../progress/storage";
 import { AppLink } from "./AppLink";
 import { Modal } from "./Modal";
 import type { SaveFile } from "./saveFile";
-import { ACCOUNT_PATH } from "./paths";
+import { SETTINGS_PATH } from "./paths";
 import { useCopyToast } from "./useCopyToast";
 import "./YourData.css";
 
@@ -48,7 +48,7 @@ export function YourData({ device }: { device?: YourDataDevice }) {
       {account && (
         <p>
           Du har kontot <strong>{account.username}</strong>. Exportera eller radera det på{" "}
-          <AppLink href={ACCOUNT_PATH}>kontosidan</AppLink>.
+          <AppLink href={SETTINGS_PATH}>kontosidan</AppLink>.
         </p>
       )}
       {!account && device && playerId && (
@@ -62,7 +62,7 @@ export function YourData({ device }: { device?: YourDataDevice }) {
       {!account && lastAccount && (
         <p>
           Du har varit inloggad på kontot <strong>{lastAccount.username}</strong>. Logga in på{" "}
-          <AppLink href={ACCOUNT_PATH}>kontosidan</AppLink> om du vill exportera eller radera det.
+          <AppLink href={SETTINGS_PATH}>kontosidan</AppLink> om du vill exportera eller radera det.
         </p>
       )}
       {!account && !lastAccount && !playerId && (

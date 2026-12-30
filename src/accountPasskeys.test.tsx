@@ -25,7 +25,8 @@ const hasButton = (within: HTMLElement, name: string) =>
   [...within.querySelectorAll("button")].some((button) => button.textContent === name);
 
 /** Opens the tab the account's passkeys are in. */
-const openSettings = (tab: HTMLElement) => click(buttonNamed(tab, "Inställningar"));
+const openSettings = (tab: HTMLElement) =>
+  click(tab.querySelector<HTMLElement>('.account-tabs a[href="/konto/installningar"]')!);
 
 async function submit(within: HTMLElement, value: string) {
   const setValue = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value");

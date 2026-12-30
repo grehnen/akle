@@ -1,6 +1,6 @@
 import { type KeyValueStorage, readJson, writeJson } from "../progress/storage";
 import { AppLink } from "./AppLink";
-import { ACCOUNT_PATH } from "./paths";
+import { FRIENDS_PATH } from "./paths";
 import { ViewSwitch } from "./ViewSwitch";
 import "./BoardScope.css";
 
@@ -41,7 +41,7 @@ export function BoardScopeSwitch({
       <p role="status" className="leaderboard-note">
         {noFriendsShown === "no-friends" && (
           <>
-            Du har inga vänner här än. <AppLink href={ACCOUNT_PATH}>Lägg till vänner</AppLink>
+            Du har inga vänner här än. <AppLink href={FRIENDS_PATH}>Lägg till vänner</AppLink>
           </>
         )}
         {noFriendsShown === "none-played" && "Ingen av dina vänner har spelat den här än."}

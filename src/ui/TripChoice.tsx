@@ -1,9 +1,8 @@
-import { useState } from "react";
+import { type KeyboardEvent, useRef, useState } from "react";
 import type { Trip } from "../engine/game";
 import { endpointSuggestions, pickedTrip, resolveEndpoint } from "../freePlay/endpoints";
 import type { GraphVersion, KommunCode } from "../graph/graphVersion";
 import { EndpointField } from "./EndpointField";
-import { TabRow, tabId, tabPanelId } from "./TabRow";
 import "./FreePlayScreen.css";
 
 /** The two ways to choose a trip: draw one (Slumpa) or pick its ends (Välj själv). */
@@ -14,16 +13,66 @@ const TABS = [
 
 export type TripChoiceTab = (typeof TABS)[number]["id"];
 
-export const tripChoiceTabId = (idPrefix: string, tab: TripChoiceTab) => tabId(idPrefix, tab);
+/** A tab's id; `idPrefix` keeps the ids unique on the page. */
+export const tripChoiceTabId = (idPrefix: string, tab: TripChoiceTab) => `${idPrefix}-tab-${tab}`;
+/** A tab's panel's id. */
 export const tripChoicePanelId = (idPrefix: string, tab: TripChoiceTab) =>
-  tabPanelId(idPrefix, tab);
+  `${idPrefix}-panel-${tab}`;
 
-/** The Slumpa / Välj själv tab row. The panels are the caller's, by `tripChoicePanelId`. */
-export const TripChoiceTabs = (props: {
+/**
+ * The Slumpa / Välj själv tab row, following the WAI-ARIA tabs pattern: arrow keys, Home and End
+ * move between tabs. The panels are the caller's, with the ids `tripChoicePanelId` gives.
+ */
+export function TripChoiceTabs({
+  idPrefix,
+  selected,
+  onSelect,
+}: {
   idPrefix: string;
   selected: TripChoiceTab;
   onSelect: (tab: TripChoiceTab) => void;
-}) => <TabRow label="Välj resa" tabs={TABS} {...props} />;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  const onKeyDown = (event: KeyboardEvent) => {
+    const current = TABS.findIndex(({ id }) => id === selected);
+    const next = {
+      ArrowRight: current + 1,
+      ArrowLeft: current - 1,
+      Home: 0,
+      End: TABS.length - 1,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const target = TABS[(next + TABS.length) % TABS.length];
+    onSelect(target.id);
+    list.current?.querySelector<HTMLElement>(`#${tripChoiceTabId(idPrefix, target.id)}`)?.focus();
+  };
+
+  return (
+    <div
+      ref={list}
+      role="tablist"
+      aria-label="Välj resa"
+      className="free-play-tabs"
+      onKeyDown={onKeyDown}
+    >
+      {TABS.map(({ id, name }) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          id={tripChoiceTabId(idPrefix, id)}
+          aria-selected={id === selected}
+          aria-controls={tripChoicePanelId(idPrefix, id)}
+          tabIndex={id === selected ? 0 : -1}
+          onClick={() => onSelect(id)}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /**
  * The Välj själv panel: Start and Mål, each tagging the other end `samma` and its neighbors

@@ -126,6 +126,27 @@
   border-top: 1px solid var(--rule);
 }
 
+/* As the tabs on /fri, but links. */
+.account-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--rule);
+}
+
+.account-tabs a {
+  flex: 1;
+  min-height: 2.75rem;
+  display: grid;
+  place-content: center;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.account-tabs a[aria-current] {
+  color: var(--text);
+  font-weight: 700;
+  background: linear-gradient(var(--text), var(--text)) bottom / 100% 3px no-repeat;
+}
+
 /* The row of tabs above draws the line. */
 .account-panel > .account-section:first-child {
   padding-top: 0;
@@ -232,6 +253,7 @@
 
 .account-list li > p {
   flex: 1 1 8rem;
+  overflow-wrap: anywhere;
   min-width: 0;
 }
 
@@ -298,9 +320,20 @@
   border-top: 1px solid var(--rule);
 }
 
-.account-section h4 {
-  margin: 0.4rem 0 0;
-  font-size: 1rem;
+/* The groups on the friends tab, headed as the sections on the settings tab are. */
+.account-section h4,
+.account-friend-request {
+  margin: 0.9rem 0 0;
+}
+
+/* First on the tab, with no message above it. */
+.account-section > h3 + .account-notice:empty + h4 {
+  margin-top: 0;
+}
+
+.account-section h4,
+.account-friend-request label {
+  font-size: 1.1rem;
 }
 
 .account-section > .account-form {

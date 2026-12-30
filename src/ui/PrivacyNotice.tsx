@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AppLink } from "./AppLink";
-import { ACCOUNT_PATH } from "./paths";
+import { SETTINGS_PATH } from "./paths";
 import { LAST_CHANGED } from "./privacyNoticeDate";
 import { YourData, type YourDataDevice } from "./YourData";
 import "./PrivacyNotice.css";
@@ -348,7 +348,7 @@ function AccountSection() {
 
       <h4>Exportera, ändra och radera</h4>
       <p>
-        På <AppLink href={ACCOUNT_PATH}>kontosidan</AppLink> kan du byta användarnamn, exportera
+        På <AppLink href={SETTINGS_PATH}>kontosidan</AppLink> kan du byta användarnamn, exportera
         dina uppgifter som en JSON-fil och radera kontot. Det går inte att lämna global statistik
         och ha kvar kontot: vill du ta tillbaka ditt samtycke raderar du det.
       </p>
