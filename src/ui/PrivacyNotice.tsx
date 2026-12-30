@@ -355,13 +355,13 @@ function AccountSection() {
       <p>
         Exporten har med allt som servern har sparat om kontot, även vänförfrågningar du har sagt
         nej till, utom det här: hashen av kakans innehåll, uppgifterna om mejlade koder, påbörjade
-        försök att lägga till en passkey och vänförfrågningar du har tagit tillbaka. När koderna
+        försök att lägga till en passkey och vänförfrågningar du har tagit bort. När koderna
         skickades och användes får du veta om du mejlar.
       </p>
       <p>
-        Har någon annan sagt nej till din förfrågan står den som väntande i exporten. Tar du
-        tillbaka en förfrågan som den andra har sagt nej till finns den kvar på servern, men den
-        syns varken för dig eller i exporten.
+        Har någon annan sagt nej till din förfrågan står den som väntande i exporten. Tar du bort en
+        förfrågan som den andra har sagt nej till finns den kvar på servern, men den syns varken för
+        dig eller i exporten.
       </p>
       <p>
         Kan du inte logga in, eller går det inte att radera kontot på kontosidan, mejlar du till
