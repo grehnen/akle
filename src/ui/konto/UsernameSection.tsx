@@ -81,6 +81,7 @@ export function UsernameSection({
         >
           <UsernameField
             label="Nytt användarnamn"
+            hint="Syns för alla på topplistorna."
             value={draft}
             error={error}
             busy={busy}
