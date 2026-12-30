@@ -1,5 +1,5 @@
-import { type ReactNode, useId } from "react";
 import type { MergeAnswer, MergeQuestion as Question } from "../../accounts/signIn";
+import { Choice } from "./Choice";
 
 export type MergeChoice = MergeAnswer["how"] | "cancel";
 
@@ -77,37 +77,5 @@ export function MergeQuestion({
         </button>
       </div>
     </>
-  );
-}
-
-function Choice({
-  name,
-  primary = false,
-  busy,
-  onChoose,
-  children,
-}: {
-  name: string;
-  primary?: boolean;
-  busy: boolean;
-  onChoose: () => void;
-  children: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <div className="account-choice">
-      <button
-        type="button"
-        className={primary ? "account-primary" : "account-secondary"}
-        aria-describedby={id}
-        aria-disabled={busy}
-        onClick={onChoose}
-      >
-        {name}
-      </button>
-      <p id={id} className="account-note">
-        {children}
-      </p>
-    </div>
   );
 }
