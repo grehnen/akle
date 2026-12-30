@@ -421,7 +421,7 @@ function RequestForm({
   return (
     <form className="account-form" noValidate aria-busy={busy} onSubmit={submit}>
       <Field
-        label="Vännens exakta användarnamn"
+        label="Användarnamn"
         name="friend"
         autoComplete="off"
         autoCapitalize="none"
