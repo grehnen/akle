@@ -9,6 +9,7 @@ import { ConfirmLogin } from "./ConfirmLogin";
 import { Field } from "./Field";
 import { LogIn } from "./LogIn";
 import { MergeQuestion } from "./MergeQuestion";
+import { OfferPasskey } from "./OfferPasskey";
 import { SignedIn } from "./SignedIn";
 import { SignUpForm } from "./SignUpForm";
 import { StepHeading } from "./StepHeading";
@@ -79,6 +80,17 @@ const states: Record<string, ReactNode> = {
       onCreated={nothing}
       onTooLate={nothing}
       onCancel={nothing}
+    />,
+  ),
+  "the offer of a passkey": step(
+    "Logga in snabbare nästa gång",
+    <OfferPasskey
+      fetch={fetch}
+      account={account}
+      onAdded={nothing}
+      onSkipped={nothing}
+      onTooLate={nothing}
+      onSessionOver={nothing}
     />,
   ),
   "the merge question": step(

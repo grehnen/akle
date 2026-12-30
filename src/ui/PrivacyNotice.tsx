@@ -190,6 +190,10 @@ function AccountSection() {
         topplistor. Det som står ovan om dina resultat gäller då också, men de hör till kontot i
         stället för till ett spelar-ID på enheten. Det här tillkommer.
       </p>
+      <p>
+        När du loggar in läggs det du har spelat klart på enheten till i kontot. Har kontot redan
+        ett resultat för samma resa gäller det. Har enheten haft ett annat konto frågar appen först.
+      </p>
 
       <h4>Det här sparar servern</h4>
       <ul>

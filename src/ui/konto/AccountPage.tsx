@@ -23,6 +23,7 @@ import {
   type MergeQuestion as Question,
   mergeQuestion,
 } from "../../accounts/signIn";
+import { passkeysSupported } from "../../accounts/passkeys";
 import type { AccountName, AccountResponse } from "../../api/accountContract";
 import type { Clock } from "../../engine/clock";
 import { readPlayerId } from "../../globalStats/playerId";
@@ -32,6 +33,7 @@ import { type AwaitedCode, CodeForm } from "./CodeForm";
 import { InviteView } from "./InviteView";
 import { LogIn } from "./LogIn";
 import { MergeQuestion } from "./MergeQuestion";
+import { OfferPasskey } from "./OfferPasskey";
 import { SignedIn } from "./SignedIn";
 import { SignUpForm } from "./SignUpForm";
 import { MovedOnContext, StepHeading } from "./StepHeading";
@@ -48,6 +50,7 @@ type Step =
   | { kind: "merge"; account: AccountName; question: Question; unreachable?: true }
   | { kind: "signing-in" }
   | { kind: "no-room"; account: AccountName; answer: MergeAnswer }
+  | { kind: "offer-passkey"; account: AccountResponse }
   | { kind: "signed-in"; account: AccountResponse };
 
 type AccountPageProps = {
@@ -106,6 +109,8 @@ function OpenAccountPage({
   const checking = useRef(false);
   /** Known once the first check is done, so before any question. */
   const openedTrip = useRef<number>(undefined);
+  /** Whether an emailed code logged the player in here, until the account is shown. */
+  const loggedInByEmail = useRef(false);
   const questionFor = (account: AccountName) => mergeQuestion(storage, account, openedTrip.current);
 
   const moveOn = (next: Step, news = "") => {
@@ -128,7 +133,7 @@ function OpenAccountPage({
     switch (found.kind) {
       case "signed-in":
         forgetPendingLogin(session);
-        show({ kind: "signed-in", account: found.account });
+        show(signedInStep(found.account));
         return;
       case "unfinished":
         forgetPendingLogin(session);
@@ -148,6 +153,14 @@ function OpenAccountPage({
     const pending = readPendingLogin(session, clock());
     if (pending?.step === "code") return { kind: "code", code: pending };
     return pending ? { ...pending, kind: "sign-up" } : { kind: "log-in" };
+  }
+
+  /** The account, or first the offer of a passkey after a login by email. */
+  function signedInStep(account: AccountResponse): Step {
+    const offersPasskey =
+      loggedInByEmail.current && passkeysSupported() && account.passkeys.length === 0;
+    loggedInByEmail.current = false;
+    return { kind: offersPasskey ? "offer-passkey" : "signed-in", account };
   }
 
   const checkAgain = (news?: string) => check((next) => moveOn(next, news), news);
@@ -207,7 +220,7 @@ function OpenAccountPage({
   const deviceChanged = useEffectEvent(() => {
     const onDevice = readSignedInAccount(storage);
     const outOfDate =
-      step.kind === "signed-in"
+      step.kind === "signed-in" || step.kind === "offer-passkey"
         ? onDevice?.id !== step.account.id || accountSync.signedOut()
         : step.kind === "log-in"
           ? onDevice !== undefined && !accountSync.signedOut()
@@ -299,6 +312,7 @@ function OpenAccountPage({
             onSent={({ loginId, email }) => moveOn(awaitCode({ loginId, email, since: clock() }))}
             onLoggedIn={(account) => {
               forgetPendingLogin(session);
+              loggedInByEmail.current = false;
               void enter(account);
             }}
             invite={inviteFor(undefined, step)}
@@ -319,6 +333,7 @@ function OpenAccountPage({
               onVerified={(answer) => {
                 if (answer.kind === "signed-in") {
                   forgetPendingLogin(session);
+                  loggedInByEmail.current = true;
                   void enter(answer.account);
                   return;
                 }
@@ -348,6 +363,7 @@ function OpenAccountPage({
               suggestedUsername={step.suggestedUsername}
               onCreated={(account) => {
                 forgetPendingLogin(session);
+                loggedInByEmail.current = true;
                 void enter(account);
               }}
               onTooLate={() =>
@@ -413,6 +429,27 @@ function OpenAccountPage({
             )}
           </>
         );
+      case "offer-passkey": {
+        const { account } = step;
+        const showAccount = (news?: string) => moveOn({ kind: "signed-in", account }, news);
+        return (
+          <>
+            <StepHeading>Logga in snabbare nästa gång</StepHeading>
+            <OfferPasskey
+              fetch={fetch}
+              account={account}
+              onAdded={() => void checkAgain("Passkeyn är tillagd.")}
+              onSkipped={() => showAccount()}
+              onTooLate={() =>
+                showAccount(
+                  "Det har gått en stund sedan du loggade in. Du kan lägga till en passkey här på kontosidan i stället.",
+                )
+              }
+              onSessionOver={() => void checkAgain()}
+            />
+          </>
+        );
+      }
       case "signed-in":
         return (
           <SignedIn
