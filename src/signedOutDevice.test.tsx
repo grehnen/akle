@@ -5,7 +5,7 @@ import { buttonNamed, recordingFetch, setUpAppPage } from "./testSupport/appPage
 
 // A device without an account must send and store exactly what it did before accounts came.
 
-const { openTab, click, play, comeBackOnline } = await setUpAppPage();
+const { openTab, click, play, comeBackOnline, tellOtherTabs } = await setUpAppPage();
 
 const PERFECT = ["B", "C", "D", "E"];
 const earlier = { won: true, extra: 0, perfect: true, hintsUsed: 0, emojiLine: "✅✅✅✅" };
@@ -39,6 +39,17 @@ describe("a device that never joined", () => {
       "akle:game": { tripNumber: 56, guesses: PERFECT },
     });
   });
+});
+
+test("without an account, a finish in one tab leaves the game in another as it was", async () => {
+  const { storage } = recordingStorage();
+  const recorder = recordingFetch(api());
+  const other = await openTab(storage, recorder.fetch);
+  await play(await openTab(storage, recorder.fetch), PERFECT);
+
+  await tellOtherTabs("akle:history");
+
+  expect(other.querySelector<HTMLInputElement>("#guess-input")?.disabled).toBe(false);
 });
 
 describe("Gå med", () => {

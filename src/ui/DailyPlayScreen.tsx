@@ -13,7 +13,7 @@ import {
   withFinishedGame,
 } from "../progress/history";
 import { gameOutcome } from "../progress/outcome";
-import { saveGame } from "../progress/savedGame";
+import { readGameSlot, saveGame } from "../progress/savedGame";
 import { shareText } from "../progress/shareText";
 import { deriveStats, type TripDistances } from "../progress/stats";
 import { type KeyValueStorage, readJson, removeKey, writeJson } from "../progress/storage";
@@ -40,7 +40,7 @@ type DailyPlayScreenProps = {
   /**
    * The board shows another game than it should: signing in or out, here or in another tab, has
    * put another in the device's daily slot, or the unfinished one here was finished on another
-   * device. Mount the screen anew, before a guess saves this one in the other's place.
+   * of the account's devices. Mount the screen anew, before a guess saves this one in the other's place.
    */
   onGameReplaced?: () => void;
 };
@@ -78,11 +78,15 @@ export function DailyPlayScreen({
     onAnswer: () => {
       setStoredHistory(readHistory(storage));
       const accountNow = readSignedInAccount(storage)?.id;
-      if (accountNow === accountId && finished) return;
-      setAccountId(accountNow);
       const stored = loadDailyGame(storage, graph, trip);
-      const finishedElsewhere = !finished && reviewGame(graph, stored).status !== "playing";
-      if (accountNow === accountId && !finishedElsewhere) return;
+      if (accountNow === accountId) {
+        const finishedElsewhere = !finished && reviewGame(graph, stored).status !== "playing";
+        // A page left open since an earlier day must not save its trip over the new day's.
+        const laterTripBegun = (readGameSlot(storage)?.tripNumber ?? 0) > trip.number;
+        if (accountNow !== undefined && finishedElsewhere && !laterTripBegun) onGameReplaced?.();
+        return;
+      }
+      setAccountId(accountNow);
       const { guesses, hints } = stored;
       const onBoard = JSON.stringify([game.guesses, game.hints]);
       if (JSON.stringify([guesses, hints]) !== onBoard) onGameReplaced?.();

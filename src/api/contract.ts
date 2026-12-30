@@ -99,8 +99,8 @@ export interface DailyTripItem {
 }
 
 /**
- * An older daily trip, sent in backfill: the history keeps no guesses for it, only its emoji
- * line, so the server derives the outcome from the line and the trip's distance. It counts in
+ * An older daily trip, sent in backfill with its emoji line, as only an account's history may have
+ * its guesses. The server derives the outcome from the line and the trip's distance. It counts in
  * the pool and is ranked like any other.
  */
 export interface BackfilledDailyItem {

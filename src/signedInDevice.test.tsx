@@ -205,6 +205,21 @@ describe("today's trip, already finished on another device", () => {
     expect(await shared(tab)).toContain("✅✅✅✅");
   });
 
+  test("in a tab still open the day after, leaves the new day's game alone", async () => {
+    const { laptop } = await twoDevices();
+    const { storage } = laptop;
+    await openTab(storage, laptop.recorder.fetch);
+    const nextGame = { tripNumber: 57, guesses: ["X2"] };
+
+    // What another tab does the next day: it syncs trip 56, and plays on 57.
+    const entry = { ...PERFEKT, guesses: PERFECT, sent: { answer: "duplicate" }, synced: true };
+    storage.setItem("akle:history", JSON.stringify({ 56: entry }));
+    storage.setItem("akle:game", JSON.stringify(nextGame));
+    await tellOtherTabs("akle:game");
+
+    expect(read(storage, "akle:game")).toEqual(nextGame);
+  });
+
   test("leaves a game already finished here on screen", async () => {
     const { phone, laptop } = await twoDevices();
     laptop.recorder.intercept = () => {
