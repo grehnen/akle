@@ -72,10 +72,14 @@ export function cloudflareEmailDelivery(
 /** The login email: no images, links or tracking. */
 function loginEmail(code: string) {
   const shown = spacedCode(code);
-  const instructions = `Skriv in koden på sidan där du bad om den. Den gäller i ${LOGIN_CODE_MINUTES} minuter. Var det inte du? Då kan du strunta i det här mejlet.`;
+  const paragraphs = [
+    `Skriv in koden på sidan där du bad om den. Den gäller i ${LOGIN_CODE_MINUTES} minuter.`,
+    "Var det inte du? Då kan du strunta i det här mejlet.",
+    "Det går inte att svara på mejlet.",
+  ];
   return {
     subject: `Din kod till Åkle: ${shown}`,
-    text: `Din kod till Åkle: ${shown}\n\n${instructions}\n`,
-    html: `<!doctype html><html lang="sv"><body><p>Din kod till Åkle:</p><p style="font-size:2em"><strong>${shown}</strong></p><p>${instructions}</p></body></html>`,
+    text: `Din kod till Åkle: ${shown}\n\n${paragraphs.join("\n\n")}\n`,
+    html: `<!doctype html><html lang="sv"><body><p>Din kod till Åkle:</p><p style="font-size:2em"><strong>${shown}</strong></p>${paragraphs.map((paragraph) => `<p>${paragraph}</p>`).join("")}</body></html>`,
   };
 }
