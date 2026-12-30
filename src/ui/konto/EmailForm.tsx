@@ -13,6 +13,7 @@ export function EmailForm({
   onSent,
   submitLabel = "Skicka kod",
   secondary = false,
+  initialEmail = "",
   initialError,
   focusOnOpen,
 }: {
@@ -21,11 +22,13 @@ export function EmailForm({
   submitLabel?: string;
   /** Beside another, preferred way on. */
   secondary?: boolean;
+  /** The address to change, when coming back to it from the code. */
+  initialEmail?: string;
   initialError?: FieldError;
   /** Within a dialog, where there is no heading of its own to take the focus. */
   focusOnOpen?: boolean;
 }) {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [busy, setBusy] = useState(false);
   const { error, setError, clearError } = useFieldError(initialError);
 

@@ -31,6 +31,7 @@ export function ConfirmLogin({
 }) {
   const [code, setCode] = useState<AwaitedCode>();
   const [wrongAccount, setWrongAccount] = useState(false);
+  const [addressToChange, setAddressToChange] = useState<string>();
   const offersPasskey = hasPasskey && passkeysSupported();
   if (!code) {
     return (
@@ -55,6 +56,7 @@ export function ConfirmLogin({
         <EmailForm
           fetch={fetch}
           focusOnOpen={!offersPasskey}
+          initialEmail={addressToChange}
           initialError={wrongAccount ? WRONG_ACCOUNT : undefined}
           onSent={({ loginId, email }) => setCode({ loginId, email, since: clock() })}
         />
@@ -72,11 +74,13 @@ export function ConfirmLogin({
       onVerified={onConfirmed}
       onWrongAccount={() => {
         setWrongAccount(true);
+        setAddressToChange(undefined);
         setCode(undefined);
       }}
       onResent={setCode}
       onChangeAddress={() => {
         setWrongAccount(false);
+        setAddressToChange(code.email);
         setCode(undefined);
       }}
     />

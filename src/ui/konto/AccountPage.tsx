@@ -44,7 +44,7 @@ import "./AccountPage.css";
 type Step =
   | { kind: "loading" }
   | { kind: "unavailable" }
-  | { kind: "log-in" }
+  | { kind: "log-in"; email?: string }
   | { kind: "code"; code: AwaitedCode }
   | { kind: "sign-up"; loginId: string; suggestedUsername: string | null }
   | { kind: "merge"; account: AccountName; question: Question; unreachable?: true }
@@ -309,6 +309,7 @@ function OpenAccountPage({
           <LogIn
             fetch={fetch}
             endedAccount={endedAccount}
+            initialEmail={step.email}
             onSent={({ loginId, email }) => moveOn(awaitCode({ loginId, email, since: clock() }))}
             onLoggedIn={(account) => {
               forgetPendingLogin(session);
@@ -350,7 +351,10 @@ function OpenAccountPage({
                 }}
                 // The same step, with a new code: nothing to move on to.
                 onResent={(code) => setStep(awaitCode(code))}
-                onChangeAddress={() => startOver()}
+                onChangeAddress={() => {
+                  forgetPendingLogin(session);
+                  moveOn({ kind: "log-in", email: step.code.email });
+                }}
               />
             </div>
           </>
