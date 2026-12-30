@@ -75,7 +75,7 @@ function loginEmail(code: string) {
   const paragraphs = [
     `Skriv in koden på sidan där du bad om den. Den gäller i ${LOGIN_CODE_MINUTES} minuter.`,
     "Var det inte du? Då kan du strunta i det här mejlet.",
-    "Det går inte att svara på mejlet.",
+    "Det här mejlet går inte att svara på.",
   ];
   return {
     subject: `Din kod till Åkle: ${shown}`,
