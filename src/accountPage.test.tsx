@@ -317,8 +317,10 @@ describe("giving the code", () => {
 
     await click(buttonNamed(tab, "Skicka en ny kod"));
     expect(server.mailbox.sent.map(({ to }) => to)).toEqual(["ada@example.com", "ada@example.com"]);
-    expect(tab.textContent).toContain("En ny kod är på väg.");
+    expect(tab.textContent).toContain("Ny kod skickad. Du kan skicka en till om 30\u00a0s.");
     expect(document.activeElement).toBe(field(tab));
+    await submit(tab, wrong === lastCode(server) ? "00000002" : wrong);
+    expect(alert(tab)).toBe("Koden stämmer inte. Använd den senaste koden.");
     await submit(tab, lastCode(server));
     expect(tab.textContent).toContain("Du syns som ada på topplistorna.");
   });
@@ -339,6 +341,20 @@ describe("giving the code", () => {
     await click(buttonNamed(tab, "Byt adress"));
     expect(heading(tab)).toBe("Logga in eller skapa konto");
     expect(document.activeElement?.textContent).toBe("Logga in eller skapa konto");
+    expect(field(tab).value).toBe("ada@example.com");
+  });
+
+  test("changed after a reload, the address has to be typed again, as it isn't kept", async () => {
+    const recorder = recordingFetch(api());
+    const sessionStorage = memoryStorage();
+    const first = await openAccountPage(recorder, memoryStorage(), { sessionStorage });
+    await submit(first, "ada@example.com");
+    closeTabs();
+    const second = await openAccountPage(recorder, memoryStorage(), { sessionStorage });
+
+    await click(buttonNamed(second, "Byt adress"));
+
+    expect(field(second).value).toBe("");
   });
 
   test("each step's heading takes the focus, but not the page's as it opens", async () => {
@@ -824,6 +840,10 @@ describe("the account", () => {
       "Den adressen hör inte till kontot. Skriv adressen du loggar in med, så skickar vi en ny kod.",
     );
     expect(document.activeElement).toBe(field(dialog(tab)));
+    expect(field(dialog(tab)).value).toBe("");
+    await submit(dialog(tab), "adda@example.com");
+    await click(buttonNamed(dialog(tab), "Byt adress"));
+    expect(field(dialog(tab)).value).toBe("adda@example.com");
     await logIn(dialog(tab), server, "ada@example.com");
 
     expect(notice(tab)).toBe("Kontot är raderat. Statistiken på enheten finns kvar.");

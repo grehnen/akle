@@ -13,6 +13,7 @@ import { StepHeading } from "./StepHeading";
 export function LogIn({
   fetch,
   endedAccount,
+  initialEmail,
   onSent,
   onLoggedIn,
   invite,
@@ -20,6 +21,8 @@ export function LogIn({
 }: {
   fetch: ApiFetch;
   endedAccount: string | undefined;
+  /** The address to change, when coming back to it from the code. */
+  initialEmail?: string;
   onSent: (sent: SentCode) => void;
   /** A passkey logged the browser in, with no code needed. */
   onLoggedIn: (account: AccountName) => void;
@@ -56,6 +59,7 @@ export function LogIn({
           fetch={fetch}
           submitLabel="Fortsätt med mejl"
           secondary={offersPasskey}
+          initialEmail={initialEmail}
           onSent={onSent}
         />
       </div>

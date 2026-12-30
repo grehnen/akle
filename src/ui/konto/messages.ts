@@ -56,10 +56,12 @@ export function codeRequestError(reply: Failure): FieldError {
   );
 }
 
-/** Why a code didn't log anyone in. */
-export function codeCheckError(reply: Failure): FieldError {
+/** Why a code didn't log anyone in; `resent`: an older one is about as well, which no longer works. */
+export function codeCheckError(reply: Failure, resent: boolean): FieldError {
   if (reply.kind === "refused" && reply.status === 422) {
-    return refusedValue("Koden stämmer inte. Försök igen.");
+    return refusedValue(
+      resent ? "Koden stämmer inte. Använd den senaste koden." : "Koden stämmer inte. Försök igen.",
+    );
   }
   if (reply.kind === "refused" && reply.status === 410) return CODE_GONE;
   if (reply.kind === "network-error") return failed(UNREACHABLE);

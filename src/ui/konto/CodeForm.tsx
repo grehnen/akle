@@ -54,7 +54,9 @@ export function CodeForm({
   const { error, setError, clearError } = useFieldError();
   const [gone, setGone] = useState(false);
   const field = useRef<HTMLInputElement>(null);
-  const waitMs = since + RESEND_AFTER_MS - useNow(clock, !gone);
+  const now = useNow(clock, !gone);
+  // The running clock can be a moment behind a code just sent.
+  const waitMs = Math.min(since + RESEND_AFTER_MS - now, RESEND_AFTER_MS);
   const canResend = gone || waitMs <= 0;
 
   const submit = async (event: FormEvent) => {
@@ -74,7 +76,7 @@ export function CodeForm({
     } else if (reply.kind === "refused" && reply.status === 409 && onWrongAccount) {
       onWrongAccount();
     } else {
-      const failure = codeCheckError(reply);
+      const failure = codeCheckError(reply, resent);
       if (failure === CODE_GONE) setGone(true);
       setError({ ...failure });
     }
@@ -105,9 +107,13 @@ export function CodeForm({
 
   return (
     <form className="account-form" noValidate aria-busy={busy} onSubmit={submit}>
-      <p className="account-lead">
+      <p>
         Om {email === undefined ? "adressen" : <strong>{email}</strong>} stämmer kommer koden inom
         någon minut. Titta i skräpposten också. Koden gäller i {LOGIN_CODE_MINUTES} minuter.
+      </p>
+      {/* Seen in the countdown, which would be read out every second. */}
+      <p role="status" className="visually-hidden">
+        {resent && "En ny kod är på väg. Använd den, inte den gamla."}
       </p>
       <Field
         inputRef={field}
@@ -140,7 +146,8 @@ export function CodeForm({
           </button>
         ) : (
           <p className="account-note account-resend-wait">
-            Ingen kod? Du kan skicka en ny om {Math.ceil(waitMs / 1000)}&nbsp;s.
+            {resent ? "Ny kod skickad. Du kan skicka en till" : "Ingen kod? Du kan skicka en ny"} om{" "}
+            {Math.ceil(waitMs / 1000)}&nbsp;s.
           </p>
         )}
         <button
@@ -152,9 +159,6 @@ export function CodeForm({
           Byt adress
         </button>
       </div>
-      <p role="status" className="account-note">
-        {resent && "En ny kod är på väg. Använd den, inte den gamla."}
-      </p>
     </form>
   );
 }
