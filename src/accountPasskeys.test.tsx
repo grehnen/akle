@@ -307,6 +307,127 @@ describe("logging in with a passkey", () => {
   });
 });
 
+describe("the login screen", () => {
+  const ways = (tab: HTMLElement) =>
+    [...tab.querySelectorAll<HTMLElement>(".account-ways-on button")].map((button) => [
+      button.textContent,
+      button.classList.contains("account-primary"),
+    ]);
+
+  test("puts the passkey first, and email after it", async () => {
+    const { tab } = await signedOut(api());
+
+    expect(ways(tab)).toEqual([
+      ["Logga in med passkey", true],
+      ["Fortsätt med mejl", false],
+    ]);
+  });
+
+  test("has email as the main way on in a browser without passkeys", async () => {
+    Reflect.deleteProperty(globalThis, "PublicKeyCredential");
+    const { tab } = await signedOut(api());
+
+    expect(ways(tab)).toEqual([["Fortsätt med mejl", true]]);
+    expect(tab.querySelector(".account-or")).toBeNull();
+  });
+});
+
+describe("the offer of a passkey after a login by email", () => {
+  const OFFER = "Logga in snabbare nästa gång";
+
+  async function newAccount(server = api()) {
+    const { tab, recorder } = await signedOut(server);
+    await submit(tab, "ada@example.com");
+    await submit(tab, server.mailbox.sent.at(-1)!.code);
+    await submit(tab, "Ada");
+    return { tab, recorder, server };
+  }
+
+  async function logInByCode(server: ReturnType<typeof api>) {
+    const { tab } = await signedOut(server);
+    await submit(tab, "ada@example.com");
+    await submit(tab, server.mailbox.sent.at(-1)!.code);
+    return tab;
+  }
+
+  test("a new account can add one at once, and isn't offered another", async () => {
+    const { tab, server } = await newAccount();
+    expect(heading(tab)).toBe(OFFER);
+    expect(document.activeElement?.textContent).toBe(OFFER);
+
+    await press(buttonNamed(tab, "Lägg till passkey"));
+
+    expect(heading(tab)).toBe("Konto");
+    expect(tab.querySelector(".account-notice")?.textContent).toBe("Passkeyn är tillagd.");
+    expect(section(tab)?.querySelectorAll("li")).toHaveLength(1);
+    closeTabs();
+    expect(heading(await logInByCode(server))).toBe("Konto");
+  });
+
+  test("Inte nu goes on to the account, and the next login by email offers it again", async () => {
+    const { tab, server } = await newAccount();
+
+    await click(buttonNamed(tab, "Inte nu"));
+
+    expect(heading(tab)).toBe("Konto");
+    expect(tab.textContent).toContain("Du syns som Ada på topplistorna.");
+    expect(browser.dialogs).toBe(0);
+    closeTabs();
+    expect(heading(await logInByCode(server))).toBe(OFFER);
+  });
+
+  test("closing the browser's dialog leaves the offer standing", async () => {
+    const { tab } = await newAccount();
+    browser.failure = "NotAllowedError";
+
+    await press(buttonNamed(tab, "Lägg till passkey"));
+
+    expect(heading(tab)).toBe(OFFER);
+    expect(alert(tab)).toBeUndefined();
+  });
+
+  test("a failure says so, and can be tried again", async () => {
+    const { tab, recorder } = await newAccount();
+    recorder.intercept = ({ path }) =>
+      path === "/api/account/passkeys" ? new Response(null, { status: 500 }) : undefined;
+    await press(buttonNamed(tab, "Lägg till passkey"));
+    expect(alert(tab)).toBe("Det går inte att lägga till en passkey just nu. Försök igen senare.");
+
+    recorder.intercept = undefined;
+    await press(buttonNamed(tab, "Lägg till passkey"));
+
+    expect(heading(tab)).toBe("Konto");
+  });
+
+  test("answered long after the login, it points to the account page", async () => {
+    const { tab, server } = await newAccount();
+    server.passTime(11 * MINUTE);
+
+    await press(buttonNamed(tab, "Lägg till passkey"));
+
+    expect(heading(tab)).toBe("Konto");
+    expect(tab.querySelector(".account-notice")?.textContent).toContain(
+      "Du kan lägga till en passkey här på kontosidan i stället.",
+    );
+    expect(hasButton(section(tab)!, "Lägg till passkey")).toBe(true);
+  });
+
+  test("a session that ended meanwhile shows as signed out", async () => {
+    const { tab, server } = await newAccount();
+    server.sqlite.run("DELETE FROM sessions");
+
+    await press(buttonNamed(tab, "Lägg till passkey"));
+
+    expect(heading(tab)).toBe("Du är utloggad");
+  });
+
+  test("isn't made in a browser without passkeys", async () => {
+    Reflect.deleteProperty(globalThis, "PublicKeyCredential");
+
+    expect(heading((await newAccount()).tab)).toBe("Konto");
+  });
+});
+
 test("deleting the account can be confirmed with its passkey, not with another account's", async () => {
   const { tab: bos, server } = await signedInAs("Bo");
   await press(buttonNamed(bos, "Lägg till passkey"));
