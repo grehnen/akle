@@ -223,12 +223,7 @@ export function FriendsSection({
         {outgoing.length > 0 && (
           <PlayerList heading="Skickade vänförfrågningar" players={outgoing}>
             {(player) =>
-              ask(
-                "take-back",
-                player,
-                "Ta tillbaka",
-                `Ta tillbaka förfrågan till ${player.username}`,
-              )
+              ask("take-back", player, "Ta bort", `Ta bort förfrågan till ${player.username}`)
             }
           </PlayerList>
         )}
@@ -330,17 +325,17 @@ export function FriendsSection({
 const QUESTIONS: Record<Question["kind"], (username: string) => string> = {
   remove: (username) => `Ta bort ${username} som vän?`,
   decline: (username) => `Neka förfrågan från ${username}?`,
-  "take-back": (username) => `Ta tillbaka förfrågan till ${username}?`,
+  "take-back": (username) => `Ta bort förfrågan till ${username}?`,
 };
 const CONFIRM: Record<Question["kind"], string> = {
   remove: "Ta bort vän",
   decline: "Neka",
-  "take-back": "Ta tillbaka",
+  "take-back": "Ta bort",
 };
 const DONE: Record<Question["kind"], (username: string) => string> = {
   remove: (username) => `${username} är inte längre din vän.`,
   decline: (username) => `Förfrågan från ${username} är nekad.`,
-  "take-back": (username) => `Förfrågan till ${username} är tillbakatagen.`,
+  "take-back": (username) => `Förfrågan till ${username} är borttagen.`,
 };
 
 function Consequences({ question, linkIsOpen }: { question: Question; linkIsOpen: boolean }) {

@@ -92,11 +92,11 @@ describe("asking by username", () => {
     expect(section(tab).querySelector<HTMLInputElement>(".account-field input")?.value).toBe("");
     expect(friendships(server)).toBe(0);
 
-    await press(buttonNamed(section(tab), "Ta tillbaka"));
+    await press(buttonNamed(section(tab), "Ta bort förfrågan till Bo"));
     expect(names(tab, "Skickade vänförfrågningar")).toEqual(["Bo"]);
-    await press(buttonNamed(dialog(tab), "Ta tillbaka"));
+    await press(buttonNamed(dialog(tab), "Ta bort"));
     expect(names(tab, "Skickade vänförfrågningar")).toEqual([]);
-    expect(news(tab)).toBe("Förfrågan till Bo är tillbakatagen.");
+    expect(news(tab)).toBe("Förfrågan till Bo är borttagen.");
     expect(document.activeElement?.textContent).toBe("Vänner");
   });
 

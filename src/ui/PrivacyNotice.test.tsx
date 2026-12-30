@@ -121,7 +121,7 @@ describe("the privacy notice", () => {
       ["expiry", "Har du inte använt det på 12 månader raderas det automatiskt"],
       [
         "what the export leaves out",
-        "utom det här: hashen av kakans innehåll, uppgifterna om mejlade koder, påbörjade försök att lägga till en passkey och vänförfrågningar du har tagit tillbaka.",
+        "utom det här: hashen av kakans innehåll, uppgifterna om mejlade koder, påbörjade försök att lägga till en passkey och vänförfrågningar du har tagit bort.",
       ],
       ["that a declined request reads as waiting", "står den som väntande i exporten"],
       ["how an emailed request is confirmed", "skriver först till kontots adress och väntar"],
