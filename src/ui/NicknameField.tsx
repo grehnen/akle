@@ -230,7 +230,6 @@ export function NicknameForm({
 
 /** Why the server refused the name itself, by status. */
 const NAME_FAULTS: Partial<Record<number, string>> = {
-  409: "Namnet är upptaget. Välj ett annat.",
   422: "Det smeknamnet går inte att använda. Välj ett annat.",
 };
 

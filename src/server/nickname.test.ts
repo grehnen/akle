@@ -210,38 +210,26 @@ describe("PUT /api/player/nickname", () => {
 });
 
 describe("a Smeknamn that is an account's username", () => {
-  test.each(["Snabb Älg", "snabbälg", "SNABB-ÄLG"])("is refused as taken: %p", async (typed) => {
-    const { signIn, send, sqlite } = api();
-    await signIn("SnabbÄlg");
-    const before = storedPlayers(sqlite);
+  test("can be chosen, and the boards tell which row is the account's", async () => {
+    const { signIn, submit, post, send, get } = api();
+    const account = await signIn("SnabbÄlg");
+    await post("/api/results", JSON.stringify({ items: ON_TWO_BOARDS }), account.gameHeaders);
+    await submit(ON_TWO_BOARDS);
 
-    expect((await putNickname(send, typed)).status).toBe(409);
+    expect((await putNickname(send, "SnabbÄlg")).status).toBe(200);
 
-    expect(storedPlayers(sqlite)).toEqual(before);
-  });
-
-  test.each(["Ada 😀\u200D", "Ada 😀\u{E0061}"])(
-    "is refused with an invisible character added: %j",
-    async (lookalike) => {
-      const { signIn, send } = api();
-      await signIn("Ada 😀");
-
-      expect((await putNickname(send, lookalike)).status).toBe(409);
-    },
-  );
-
-  test("stays with a player who had it first, until they save another", async () => {
-    const { signIn, send, get } = api();
-    await putNickname(send, "SnabbÄlg");
-    await signIn("SnabbÄlg");
-
-    expect((await putNickname(send, "SnabbÄlg")).status).toBe(409);
-    expect((await namesOnBoards(get)).map((board) => board.nickname)).toEqual([
-      "SnabbÄlg",
-      "SnabbÄlg",
-    ]);
-
-    expect((await putNickname(send, "Ada")).status).toBe(200);
+    for (const path of [`trip/${TRIP_LINK}`, `itinerary/${ITINERARY_LINK}`]) {
+      const asPlayer = await (
+        await get(`/api/boards/${path}`, { [PLAYER_ID_HEADER]: PLAYER_ID })
+      ).json();
+      expect(asPlayer.rows).toMatchObject([
+        { name: "SnabbÄlg", account: true, you: false },
+        { name: "SnabbÄlg", account: false, you: true },
+      ]);
+      expect(asPlayer.own.account).toBe(false);
+      const asAccount = await (await get(`/api/boards/${path}`, account.gameHeaders)).json();
+      expect(asAccount.own).toMatchObject({ name: "SnabbÄlg", account: true });
+    }
   });
 });
 

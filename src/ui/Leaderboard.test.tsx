@@ -9,6 +9,7 @@ const row = (overrides: Partial<TripLeaderboardRow>): TripLeaderboardRow => ({
   rank: 1,
   name: null,
   you: false,
+  account: false,
   won: true,
   perfect: false,
   extra: 2,
@@ -45,6 +46,25 @@ describe("a leaderboard row", () => {
     const rules = await css.text();
     expect(rules).toMatch(/\.leaderboard-row \{[^}]*white-space: nowrap;/);
     expect(rules).toMatch(/\.leaderboard-name-text \{[^}]*text-overflow: ellipsis;/);
+  });
+
+  test("underlines an account's name, and no Smeknamn that is the same", () => {
+    const rows = [row({ name: "Ada", account: true }), row({ rank: 2, name: "Ada" })];
+    const [account, player] = render({ players: 2, rows, own: null, nickname: null })
+      .split("<li")
+      .slice(1);
+
+    expect(account).toMatch(/class="leaderboard-account">.*<button[^>]*>Ada<\/button>/);
+    expect(player).not.toContain("leaderboard-account");
+    expect(player).toContain('<span class="leaderboard-name-text" title="Ada">Ada</span>');
+  });
+
+  test("underlines the player's own name below the top rows too", () => {
+    const own = row({ rank: 22, you: true, name: "Ada", account: true });
+
+    expect(render({ players: 22, rows: [row({})], own, nickname: "Ada" })).toContain(
+      'class="leaderboard-account"',
+    );
   });
 
   test.each([

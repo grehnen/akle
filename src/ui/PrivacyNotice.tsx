@@ -287,7 +287,8 @@ function AccountSection() {
       <ul>
         <li>
           Ditt användarnamn står vid dina resultat på topplistorna. Med ett konto kan du inte vara{" "}
-          <em>Anonym</em>.
+          <em>Anonym</em>. Namnet är understruket där, så att andra ser att det hör till ett konto.
+          Ett smeknamn får vara likadant som ditt användarnamn, men stryks inte under.
         </li>
         <li>
           Den som kan ditt användarnamn kan skicka en vänförfrågan till dig, och ser då att namnet

@@ -3,7 +3,7 @@ import type { D1Database, D1PreparedStatement, D1Value } from "./d1";
 import type { Player } from "./player";
 import { SCORING_VERSION } from "./scoringVersion";
 
-/** What a board row holds of its result, without its rank, name and whether it's the caller's. */
+/** What a board row holds of its result, without its rank and what tells whose it is. */
 export type RowFields<Row extends LeaderboardRowBase> = Omit<Row, keyof LeaderboardRowBase>;
 
 /** A result's field as its table stores it: its column, a boolean as a 0/1 `flag`. */
@@ -82,8 +82,8 @@ const CALLER_AND_FRIENDS = `
  * A pool's board: its player count, its top rows (every row with `all`) and the caller's own
  * row, each with its rank, and the caller's saved Smeknamn. Results that tie share a rank and
  * keep the order they were received in. A row's name is its player's Smeknamn, null for a player
- * without one. With `friendsOnly` the board is the caller's account and its friends, as if nobody
- * else had played.
+ * without one, or an account's username, which `account` tells apart. With `friendsOnly` the board
+ * is the caller's account and its friends, as if nobody else had played.
  */
 export async function readLeaderboard<Fields>(
   db: D1Database,
@@ -108,6 +108,8 @@ export async function readLeaderboard<Fields>(
       friendsOnly ? ` AND ${alias}.player_hash IN (${CALLER_AND_FRIENDS})` : ""
     }`;
   const pool = inPool("results");
+  const whose = `players.nickname AS name,
+    EXISTS (SELECT 1 FROM accounts WHERE accounts.player_hash = results.player_hash) AS account`;
 
   const [counted, listed, owned, caller] = await db.batch([
     db
@@ -115,14 +117,14 @@ export async function readLeaderboard<Fields>(
       .bind(poolKey, SCORING_VERSION, ...(friendsOnly ? [ownHash] : [])),
     db
       .prepare(
-        `SELECT ${selected}, players.nickname AS name, results.player_hash = ?3 AS you
+        `SELECT ${selected}, ${whose}, results.player_hash = ?3 AS you
          FROM ${table} AS results JOIN players ON players.id_hash = results.player_hash
          WHERE ${pool} ORDER BY ${order} LIMIT ?4`,
       )
       .bind(poolKey, SCORING_VERSION, ownHash, all ? -1 : LEADERBOARD_TOP),
     db
       .prepare(
-        `SELECT ${selected}, players.nickname AS name, 1 AS you,
+        `SELECT ${selected}, ${whose}, 1 AS you,
            (SELECT COUNT(*) FROM ${table} AS better
             WHERE ${inPool("better")}
               AND (${betterThanOwn(ranking)})) + 1 AS rank
@@ -137,6 +139,7 @@ export async function readLeaderboard<Fields>(
     rank,
     name: typeof record.name === "string" ? record.name : null,
     you: record.you === 1,
+    account: record.account === 1,
     ...storedFields(board, record),
   });
   let rank = 0;

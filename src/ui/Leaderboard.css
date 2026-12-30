@@ -59,6 +59,26 @@
   text-overflow: ellipsis;
 }
 
+/* An account's name, underlined as a link in full; the bubble of its tooltip isn't cut with it. */
+.leaderboard-account,
+.leaderboard-account .tooltip {
+  min-width: 0;
+  display: flex;
+}
+
+.leaderboard-account .tooltip-trigger {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.leaderboard-account .tooltip-bubble {
+  padding: 0.25rem 0.5rem;
+}
+
 .leaderboard-you {
   flex: none;
   padding: 0 0.35rem;

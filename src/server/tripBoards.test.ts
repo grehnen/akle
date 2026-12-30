@@ -54,6 +54,7 @@ describe("POST /api/results with a free-play trip", () => {
         rank: 1,
         name: null,
         you: true,
+        account: false,
         won: true,
         perfect: false,
         extra: 1,
