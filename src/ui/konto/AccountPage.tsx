@@ -444,7 +444,7 @@ function OpenAccountPage({
               onSkipped={() => showAccount()}
               onTooLate={() =>
                 showAccount(
-                  "Det har gått en stund sedan du loggade in. Du kan lägga till en passkey här på kontosidan i stället.",
+                  "Det har gått en stund sedan du loggade in. Du kan lägga till en passkey under Inställningar i stället.",
                 )
               }
               onSessionOver={() => void checkAgain()}

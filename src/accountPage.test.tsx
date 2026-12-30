@@ -37,6 +37,12 @@ async function openAccountPage(
   return openTab(storage, recorder.fetch, { path: "/konto", accountsOpen: true, ...props });
 }
 
+/** Opens the tab with everything on the account but its friends, and gives its panel. */
+async function openSettings(tab: HTMLElement) {
+  await click(buttonNamed(tab, "Inställningar"));
+  return tab.querySelector<HTMLElement>('.account-page [role="tabpanel"]:not([hidden])')!;
+}
+
 /** Fills in the form's one field, and submits it. */
 async function submit(tab: HTMLElement, value: string) {
   const setValue = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value");
@@ -519,7 +525,7 @@ describe("signing in to another account than the device last had", () => {
     await click(buttonNamed(tab, "Håll isär"));
     expect(read(storage, "akle:history")).toEqual({});
     expect(tab.textContent).toContain(
-      "Enhetens egen statistik är undansparad och kommer tillbaka när du loggar ut.",
+      "Enhetens egen statistik är undansparad och kommer tillbaka när du loggar ut. En daglig resa som du har börjat på försvinner då.",
     );
 
     await click(buttonNamed(tab, "Logga ut"));
@@ -533,6 +539,7 @@ describe("signing in to another account than the device last had", () => {
     await click(buttonNamed(tab, "Håll isär"));
     keep(storage, "akle:game", { tripNumber: 56, guesses: ["0180"] });
 
+    await openSettings(tab);
     await click(buttonNamed(tab, "Radera kontot"));
     const dialog = tab.querySelector("dialog")!;
     expect(dialog.textContent).toContain(
@@ -655,16 +662,33 @@ describe("the account", () => {
     return { server, ada, storage, recorder, tab };
   }
 
+  test("friends come first, and the settings have a tab of their own", async () => {
+    const { tab } = await asAda();
+    const tabs = [...tab.querySelectorAll<HTMLElement>('.account-page [role="tab"]')];
+    const shown = () =>
+      [...tab.querySelectorAll<HTMLElement>('.account-page [role="tabpanel"]')]
+        .filter((panel) => !panel.hidden)
+        .map((panel) => panel.getAttribute("aria-labelledby"));
+    expect(tabs.map((each) => each.textContent)).toEqual(["Vänner", "Inställningar"]);
+    expect(shown()).toEqual([tabs[0]!.id]);
+
+    await click(tabs[1]!);
+
+    expect(shown()).toEqual([tabs[1]!.id]);
+    expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
+  });
+
   test("the username can be changed, with the rules as at sign-up", async () => {
     const { server, storage, tab } = await asAda();
     await accountOf(server, "Bo");
 
-    await click(buttonNamed(tab, "Ändra användarnamn"));
-    expect(document.activeElement).toBe(field(tab));
-    expect(field(tab).value).toBe("Ada");
-    await submit(tab, "Bo");
-    expect(alert(tab)).toBe("Namnet är upptaget. Välj ett annat.");
-    await submit(tab, "Ada Åkare");
+    const settings = await openSettings(tab);
+    await click(buttonNamed(settings, "Ändra användarnamn"));
+    expect(document.activeElement).toBe(field(settings));
+    expect(field(settings).value).toBe("Ada");
+    await submit(settings, "Bo");
+    expect(alert(settings)).toBe("Namnet är upptaget. Välj ett annat.");
+    await submit(settings, "Ada Åkare");
 
     expect(tab.textContent).toContain("Du syns som Ada Åkare på topplistorna.");
     expect(notice(tab)).toBe("Användarnamnet är sparat.");
@@ -680,6 +704,7 @@ describe("the account", () => {
     expect(tab.isConnected).toBe(false);
     expect(again.textContent).toContain("Du är inloggad här och på en annan enhet.");
 
+    await openSettings(again);
     await click(buttonNamed(again, "Logga ut alla andra enheter"));
 
     expect(again.textContent).toContain("Du är inloggad bara på den här enheten.");
@@ -688,9 +713,6 @@ describe("the account", () => {
 
   test("signing out keeps the statistics, and the icon while accounts are open", async () => {
     const { storage, tab, recorder } = await asAda();
-    expect(tab.textContent).toContain(
-      "Statistiken på enheten finns kvar när du loggar ut, och en daglig resa som du har börjat på också.",
-    );
     keep(storage, "akle:history", { 55: PERFEKT });
 
     await click(buttonNamed(tab, "Logga ut"));
@@ -738,9 +760,7 @@ describe("the account", () => {
     const saved: { name: string; contents: string }[] = [];
     const { tab } = await asAda({ saveFile: (name, contents) => saved.push({ name, contents }) });
 
-    expect(tab.textContent).toContain(
-      "Det här är inte med i exporten: hashen av kakan som håller dig inloggad, uppgifterna om mejlade koder, påbörjade försök att lägga till en passkey och vänförfrågningar du har tagit tillbaka.",
-    );
+    await openSettings(tab);
     await click(buttonNamed(tab, "Exportera"));
 
     expect(saved.map(({ name }) => name)).toEqual(["akle-konto.json"]);
@@ -752,6 +772,7 @@ describe("the account", () => {
   test("deleting it soon after logging in takes one confirmation", async () => {
     const { storage, tab, server } = await asAda();
 
+    await openSettings(tab);
     await click(buttonNamed(tab, "Radera kontot"));
     expect(dialog(tab).textContent).toContain("Det går inte att ångra.");
     expect(dialog(tab).textContent).not.toContain("börjat på försvinner");
@@ -771,6 +792,7 @@ describe("the account", () => {
       setItem(key, value);
     };
 
+    await openSettings(tab);
     await click(buttonNamed(tab, "Radera kontot"));
     await click(buttonNamed(dialog(tab), "Radera kontot"));
 
@@ -791,6 +813,7 @@ describe("the account", () => {
     await accountOf(server, "Bo");
     server.passTime(11 * MINUTE);
 
+    await openSettings(tab);
     await click(buttonNamed(tab, "Radera kontot"));
     await click(buttonNamed(dialog(tab), "Radera kontot"));
     expect(dialog(tab).textContent).toContain("Bekräfta att det är du");
@@ -816,6 +839,7 @@ test("closing the dialog while the code is checked deletes nothing", async () =>
   const recorder = recordingFetch(server, { cookie: ada.cookie });
   const tab = await openAccountPage(recorder, signedInTo(ada));
   server.passTime(11 * MINUTE);
+  await openSettings(tab);
   await click(buttonNamed(tab, "Radera kontot"));
   const dialog = tab.querySelector("dialog")!;
   await click(buttonNamed(dialog, "Radera kontot"));
@@ -931,6 +955,7 @@ describe("once the session is over", () => {
     const tab = await openAccountPage(recorder, storage);
 
     server.sqlite.run("DELETE FROM sessions");
+    await openSettings(tab);
     await click(buttonNamed(tab, "Exportera"));
     expect(heading(tab)).toBe("Du är utloggad");
 

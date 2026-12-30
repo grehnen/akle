@@ -203,7 +203,7 @@ export function FriendsSection({
             {(player) => ask("remove", player, "Ta bort", `Ta bort ${player.username}`)}
           </PlayerList>
         ) : (
-          <p>Du har inga vänner här än. Skicka en förfrågan eller en vänlänk.</p>
+          <p>Du har inga vänner här än.</p>
         )}
         <RequestForm
           busy={busy}
@@ -252,7 +252,7 @@ export function FriendsSection({
           <>
             <p>
               Den som öppnar länken och tackar ja blir din vän direkt. Den gäller i {INVITE_DAYS}{" "}
-              dagar, och du kan stänga den när du vill.
+              dagar.
             </p>
             <button
               type="button"
@@ -272,7 +272,8 @@ export function FriendsSection({
 
   return (
     <section className="account-section" aria-labelledby="account-friends">
-      <h3 id="account-friends" ref={heading} tabIndex={-1}>
+      {/* The tab shows it; it is still where the focus goes. */}
+      <h3 id="account-friends" className="visually-hidden" ref={heading} tabIndex={-1}>
         Vänner
       </h3>
       {said("top")}
@@ -416,7 +417,7 @@ function RequestForm({
     <form className="account-form" noValidate aria-busy={busy} onSubmit={submit}>
       <Field
         label="Lägg till en vän"
-        hint="Skriv exakt det användarnamn som din vän har på sitt konto."
+        hint="Skriv vännens exakta användarnamn."
         name="friend"
         autoComplete="off"
         autoCapitalize="none"
