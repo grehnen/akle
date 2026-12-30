@@ -15,12 +15,12 @@ import { DAILY_BOARD } from "./dailyResult";
 import type { Env } from "./env";
 import type { GameData } from "./gameData";
 import { emptyAnswer, json } from "./http";
-import { expiryCutoff, type Player } from "./player";
+import { expiryCutoffs, type Player } from "./player";
 import { ITINERARY_BOARD, readItineraryLink } from "./itineraryResult";
 import { type BoardTable, readLeaderboard } from "./leaderboard";
 import { readItineraryPool, readTripPool } from "./linkPools";
 import { clearNickname, saveNickname } from "./nickname";
-import { deletePlayer, deletePlayersLastSeenBefore, exportPlayer } from "./playerData";
+import { deleteExpiredPlayers, deletePlayer, exportPlayer } from "./playerData";
 import { type GameContext, identify, identifyPlayer } from "./requestContext";
 import { submitResults } from "./results";
 import type { Route } from "./route";
@@ -235,11 +235,11 @@ export function createWorker({ clock, gameData, deployment, routes = ROUTES }: W
       }
     },
     /**
-     * The daily Cron Trigger: expires every player last seen more than 12 months ago, with the
-     * account that owns them, and deletes what has run out of the accounts' logins and links.
+     * The daily Cron Trigger: expires every player last seen more than 12 months ago, or two
+     * years for one with an account, which goes too, and deletes what has run out of the accounts' logins and links.
      */
     async scheduled(controller: { scheduledTime: number }, env: Env): Promise<void> {
-      await deletePlayersLastSeenBefore(env.DB, expiryCutoff(controller.scheduledTime));
+      await deleteExpiredPlayers(env.DB, expiryCutoffs(controller.scheduledTime));
       await deleteExpiredAccountRows(env.DB, controller.scheduledTime);
     },
   };

@@ -459,11 +459,24 @@ describe("the daily cron", () => {
     expect(all("SELECT COUNT(*) FROM accounts")).toEqual([2]);
   });
 
-  test("expires an unused account with everything it has", async () => {
+  test("keeps an unused account for two years, though its login runs out after one", async () => {
     const { signIn, sqlite, worker, d1 } = api();
     await signIn();
 
-    await worker.scheduled({ scheduledTime: DEC_20 + 367 * DAY }, testEnv(d1));
+    await worker.scheduled({ scheduledTime: Date.UTC(2028, 11, 20) }, testEnv(d1));
+
+    expect(sqlite.query("SELECT username_key FROM accounts").all()).toHaveLength(1);
+    expect(sqlite.query("SELECT last_seen FROM players").all()).toEqual([
+      { last_seen: "2026-12-20" },
+    ]);
+    expect(sqlite.query("SELECT * FROM sessions").all()).toEqual([]);
+  });
+
+  test("then expires it with everything it has", async () => {
+    const { signIn, sqlite, worker, d1 } = api();
+    await signIn();
+
+    await worker.scheduled({ scheduledTime: Date.UTC(2028, 11, 21) }, testEnv(d1));
 
     for (const table of ["players", "accounts", "sessions"]) {
       expect(sqlite.query(`SELECT * FROM ${table}`).all()).toEqual([]);

@@ -312,12 +312,21 @@ async function run(seed: number, { removals }: { removals: boolean }) {
         0.5,
         async () => {
           // The cron, a year after a day that some players have been seen since and some haven't.
+          // Accounts are kept a year longer, so they are aged by that year to expire here too.
+          const ageAccounts = (by: string) =>
+            sqlite.run(
+              `UPDATE players SET last_seen = date(last_seen, ?)
+               WHERE id_hash IN (SELECT player_hash FROM accounts)`,
+              [by],
+            );
           const day = new Date(now - below(3) * DAY).toISOString().slice(0, 10);
           const expired = sqlite
             .query<{ id_hash: string }, [string]>("SELECT id_hash FROM players WHERE last_seen < ?")
             .all(day);
           const scheduledTime = Date.parse(`${Number(day.slice(0, 4)) + 1}${day.slice(4)}`);
+          ageAccounts("-1 year");
           await server.worker.scheduled({ scheduledTime }, testEnv(server.d1));
+          ageAccounts("+1 year");
           for (const { id_hash } of expired) model.remove(id_hash);
           seen.removed += expired.length;
         },

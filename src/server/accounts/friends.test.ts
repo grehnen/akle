@@ -634,7 +634,7 @@ describe("an account that is gone", () => {
 
   test("by expiry does too", async () => {
     const { server, ada, others, token } = await connected();
-    server.sqlite.run("UPDATE players SET last_seen = '2025-12-19' WHERE id_hash = ?", [
+    server.sqlite.run("UPDATE players SET last_seen = '2024-12-19' WHERE id_hash = ?", [
       ada.playerHash,
     ]);
 

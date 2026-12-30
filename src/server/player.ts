@@ -28,10 +28,21 @@ export async function playerFromHeader(request: Request): Promise<PlayerFromHead
 /** A UTC calendar date, YYYY-MM-DD, as `players.first_seen` and `last_seen` store it. */
 export const calendarDay = (timestamp: number) => new Date(timestamp).toISOString().slice(0, 10);
 
-/** The day 12 months before `timestamp`'s UTC day: players last seen before it expire. */
-export function expiryCutoff(timestamp: number): string {
+/** The UTC days that players expire if they were last seen before. */
+export interface ExpiryCutoffs {
+  withoutAccount: string;
+  withAccount: string;
+}
+
+/** 12 months before `timestamp`'s UTC day, and two years for a player an account owns. */
+export const expiryCutoffs = (timestamp: number): ExpiryCutoffs => ({
+  withoutAccount: dayYearsBefore(timestamp, 1),
+  withAccount: dayYearsBefore(timestamp, 2),
+});
+
+function dayYearsBefore(timestamp: number, years: number): string {
   const date = new Date(timestamp);
-  date.setUTCFullYear(date.getUTCFullYear() - 1);
+  date.setUTCFullYear(date.getUTCFullYear() - years);
   return calendarDay(date.getTime());
 }
 

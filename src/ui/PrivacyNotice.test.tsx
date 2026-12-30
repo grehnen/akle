@@ -118,7 +118,7 @@ describe("the privacy notice", () => {
       ["what stays at sign-out", "När du loggar ut finns statistiken kvar på enheten"],
       ["the invite link", `Länken gäller i ${INVITE_DAYS} dagar`],
       ["the codes' cleanup", "Uppgifterna om en kod raderas inom tre dagar."],
-      ["expiry", "Har du inte använt det på 12 månader raderas det automatiskt"],
+      ["expiry", "Har du inte använt det på två år raderas det automatiskt"],
       [
         "what the export leaves out",
         "utom det här: hashen av kakans innehåll, uppgifterna om mejlade koder, påbörjade försök att lägga till en passkey och vänförfrågningar du har tagit bort.",

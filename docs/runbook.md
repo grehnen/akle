@@ -102,7 +102,7 @@ Both leave out:
 - An attempt to add a passkey that is under way, which is a hash and a time and lasts five minutes.
 - **That another player declined a request.** It reads as if it still waited, and one the player then took back isn't listed, though its row is kept. Leave it so: that they declined is theirs to tell.
 
-Send `akle-export.json` with the reply, then delete it. Times such as `received_at` and `created_at` are milliseconds since 1970 (UTC), `pool_key` is the free-play or itinerary link's payload, and `1`/`0` are yes/no. If every list is empty, nothing is stored under that hash: it was never sent, has been erased, was merged into an account, or expired after 12 months unseen.
+Send `akle-export.json` with the reply, then delete it. Times such as `received_at` and `created_at` are milliseconds since 1970 (UTC), `pool_key` is the free-play or itinerary link's payload, and `1`/`0` are yes/no. If every list is empty, nothing is stored under that hash: it was never sent, has been erased, was merged into an account, or expired: after 12 months unseen, or two years for an account.
 
 ## Delete
 
@@ -222,7 +222,7 @@ Set `LOGIN_EMAIL_SENDER` back to `null` in a PR and merge it, or revert the PR t
 
 - The icon is gone and `/konto` says accounts aren't open, except on devices that are signed in.
 - Nobody can ask for or use a login code, or create an account.
-- **Signed-in devices keep working:** they sync, count and show friends as before. Nothing is deleted, but the 12-month expiry goes on.
+- **Signed-in devices keep working:** they sync, count and show friends as before. Nothing is deleted, but unused accounts still expire after two years.
 - **A signed-out player can't get back in,** as nothing leads them to the login.
 - **Deleting an account or adding a passkey needs a login from the last 10 minutes,** which without codes takes a passkey the player already has. Everyone else must email, so watch the mailbox and [handle requests by hand](#handling-a-request-by-email). If accounts are to stay closed, tell players how before you close them.
 
