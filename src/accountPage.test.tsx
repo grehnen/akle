@@ -276,12 +276,12 @@ describe("asking for a code", () => {
     [
       "ada@example.com",
       new Response(null, { status: 429, headers: { "Retry-After": "1500" } }),
-      "Du har bett om många koder. Vänta ungefär 25 minuter och försök igen.",
+      "Du har bett om många koder. Vänta en stund och försök igen.",
     ],
     [
       "ada@example.com",
       new Response(null, { status: 429, headers: { "Retry-After": "80000" } }),
-      "Du har bett om många koder. Vänta ungefär 23 timmar och försök igen.",
+      "Du har bett om många koder. Försök igen i morgon.",
     ],
   ])("%p answered with %p", async (address, answer, message) => {
     const recorder = recordingFetch(api());
