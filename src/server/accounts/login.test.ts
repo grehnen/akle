@@ -296,6 +296,7 @@ describe("POST /api/account", () => {
       createdAt: DEC_20,
       passkeys: [],
       otherSessions: 0,
+      profile: null,
     });
     const board = await server.get("/api/boards/daily/50", {
       Cookie: cookie,
@@ -423,6 +424,55 @@ describe("POST /api/account", () => {
       expect(response.status).toBe(400);
     },
   );
+
+  describe("about the profile", () => {
+    const signUpTold = (server: Server, loginId: string, toldAboutProfile?: unknown) =>
+      post(server, "/api/account", {
+        loginId,
+        username: "Ada",
+        noticeDate: "2026-12-20",
+        toldAboutProfile,
+      });
+
+    test("shows it to friends when the form said so", async () => {
+      const server = api();
+
+      const response = await signUpTold(server, await verified(server), true);
+
+      expect(response.status).toBe(201);
+      const own = await server.get("/api/account", { Cookie: cookieOf(response) });
+      expect(await own.json()).toMatchObject({
+        profile: { streak: "friends", statistics: "friends", recentTrips: "friends" },
+      });
+      expect(rows(server, "profile_visibility")).toMatchObject([{ answered_at: DEC_20 }]);
+    });
+
+    test("leaves the question for later when an older form didn't", async () => {
+      const server = api();
+
+      expect((await signUpTold(server, await verified(server))).status).toBe(201);
+
+      expect(rows(server, "profile_visibility")).toEqual([]);
+    });
+
+    test("stores nothing without a usable code", async () => {
+      const server = api();
+      const { loginId } = await askForCode(server);
+
+      expect((await signUpTold(server, loginId, true)).status).toBe(410);
+
+      for (const table of ["players", "accounts", "profile_visibility"]) {
+        expect(rows(server, table)).toEqual([]);
+      }
+    });
+
+    test.each([false, null, "true", 1])("refuses %p for having been told", async (told) => {
+      const server = api();
+
+      expect((await signUpTold(server, await verified(server), told)).status).toBe(400);
+      expect(rows(server, "accounts")).toEqual([]);
+    });
+  });
 
   test("ends the session the browser already has", async () => {
     const server = api();

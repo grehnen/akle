@@ -91,7 +91,8 @@ SELECT player_hash FROM claimed_players WHERE account_id = (SELECT id FROM accou
 SELECT created_at, (SELECT nickname FROM accounts JOIN players ON id_hash = player_hash WHERE accounts.id = friend_id) AS username FROM friendships WHERE account_id = (SELECT id FROM accounts WHERE player_hash = '$hash') ORDER BY created_at;
 SELECT created_at, declined_at, (SELECT nickname FROM accounts JOIN players ON id_hash = player_hash WHERE accounts.id = from_id) AS username FROM friend_requests WHERE to_id = (SELECT id FROM accounts WHERE player_hash = '$hash') ORDER BY created_at;
 SELECT created_at, (SELECT nickname FROM accounts JOIN players ON id_hash = player_hash WHERE accounts.id = to_id) AS username FROM friend_requests WHERE from_id = (SELECT id FROM accounts WHERE player_hash = '$hash') AND created_at > 0 ORDER BY created_at;
-SELECT token, expires_at FROM friend_invites WHERE account_id = (SELECT id FROM accounts WHERE player_hash = '$hash');" > akle-export.json
+SELECT token, expires_at FROM friend_invites WHERE account_id = (SELECT id FROM accounts WHERE player_hash = '$hash');
+SELECT * FROM profile_visibility WHERE account_id = (SELECT id FROM accounts WHERE player_hash = '$hash');" > akle-export.json
 ```
 
 For an account this has the same data as its own export at `/konto`, plus the times and attempts of its login codes, which the notice says can be had by email. Both have the requests the player declined (`created_at` is `0` here, and `sentAt` is `null` there, once the sender has taken one back), and an invite link that has run out, until the daily cleanup.
@@ -106,7 +107,7 @@ Send `akle-export.json` with the reply, then delete it. Times such as `received_
 
 ## Delete
 
-The same erasure as _Lämna global statistik_, or as _Radera kontot_ for an account: the `players` row with its name and every result row, in one transaction. Deleting an account's row takes the account with it: its sessions, passkeys, history, friends, requests and invite link. Its login codes are emptied rather than deleted, so that they still count towards the caps on sent codes; the daily cleanup removes them. The daily trips' counts in `daily_histogram` stay, as anonymous numbers ([ADR 0009](adr/0009-results-api-on-the-worker-with-d1.md)).
+The same erasure as _Lämna global statistik_, or as _Radera kontot_ for an account: the `players` row with its name and every result row, in one transaction. Deleting an account's row takes the account with it: its sessions, passkeys, history, friends, requests, invite link and choices of who sees its profile. Its login codes are emptied rather than deleted, so that they still count towards the caps on sent codes; the daily cleanup removes them. The daily trips' counts in `daily_histogram` stay, as anonymous numbers ([ADR 0009](adr/0009-results-api-on-the-worker-with-d1.md)).
 
 ```sh
 bunx cf d1 query "$database" --sql "UPDATE login_codes SET email_hash = '', used_at = coalesce(used_at, unixepoch() * 1000)
@@ -153,7 +154,7 @@ bunx cf d1 query "$database" --sql "UPDATE accounts SET username_key = '$usernam
 UPDATE players SET nickname = '$username' WHERE id_hash = '$hash' AND EXISTS (SELECT 1 FROM accounts WHERE player_hash = '$hash');"
 ```
 
-It fails with nothing changed if another account has the name. The leaderboards show the new name at once, and the player's devices after their next sync. The player can change it again, so [remove the account](#removing-an-abusive-player) if they go back to the old one.
+It fails with nothing changed if another account has the name. The leaderboards show the new name at once, and the player's devices after their next sync. Links to the profile under the old name stop working. The player can change it again, so [remove the account](#removing-an-abusive-player) if they go back to the old one.
 
 ## Removing an abusive player
 

@@ -110,6 +110,7 @@ const accountRows = (sqlite: Database) =>
       "friendships",
       "friend_requests",
       "friend_invites",
+      "profile_visibility",
     ].map((table) => [
       table,
       sqlite.query<{ rows: number }, []>(`SELECT COUNT(*) AS rows FROM ${table}`).get()!.rows,
@@ -201,9 +202,9 @@ describe("the maintainer runbook", () => {
 
     const lists = runAsBatch(sqlite, sqlIn("Export", { hash: ada.playerHash })[0]!);
     const [players, daily, trips, itineraries, accounts, history, passkeys, sessions] = lists;
-    const [codes, claimed, friends, received, sent, invites] = lists.slice(8);
+    const [codes, claimed, friends, received, sent, invites, choices] = lists.slice(8);
 
-    expect(lists).toHaveLength(14);
+    expect(lists).toHaveLength(15);
     expect([daily, trips, itineraries].map((rows) => rows!.length)).toEqual([2, 1, 1]);
     expect(players).toMatchObject([{ id_hash: ada.playerHash, nickname: "Ada" }]);
     expect(accounts).toMatchObject([{ id: ada.id, notice_date: "2026-12-20" }]);
@@ -219,6 +220,15 @@ describe("the maintainer runbook", () => {
     ]);
     expect(sent).toEqual([{ created_at: DEC_20, username: "Ed" }]);
     expect(invites).toHaveLength(1);
+    expect(choices).toEqual([
+      {
+        account_id: ada.id,
+        streak: "friends",
+        statistics: "friends",
+        recent_trips: "friends",
+        answered_at: DEC_20,
+      },
+    ]);
 
     const own = await (await get("/api/account/export", ada.accountHeaders)).json();
     expect(own).toMatchObject({
@@ -254,6 +264,7 @@ describe("the maintainer runbook", () => {
         friendships: 0,
         friend_requests: 0,
         friend_invites: 0,
+        profile_visibility: 4,
       });
       expect((await get("/api/account", ada.accountHeaders)).status).toBe(401);
       for (const table of ["daily_results", "trip_results", "itinerary_results"]) {

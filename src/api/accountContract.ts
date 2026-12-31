@@ -138,6 +138,8 @@ export interface AccountResponse extends AccountName {
   passkeys: PasskeySummary[];
   /** How many other devices are signed in. */
   otherSessions: number;
+  /** Who may see each profile item; null when the account hasn't been asked yet. */
+  profile: ProfileVisibility | null;
 }
 
 export interface PasskeySummary {
@@ -197,6 +199,8 @@ export interface SyncResponse {
   username: string;
   /** How many friend requests wait for this player's answer. */
   friendRequests: number;
+  /** Whether the account still has to answer who may see its profile. */
+  askAboutProfile: boolean;
   /** The trips sent that can't have been played like that; sending them again won't help. */
   rejected: number[];
   /** The account's whole history; left out when the device already has all of it. */
@@ -250,6 +254,8 @@ export interface AccountExport extends PlayerExport {
   };
   /** The invite link, also one that has expired but isn't cleaned up yet. */
   invite: { token: string; expiresAt: string } | null;
+  /** Who may see each profile item, and when the player answered that or signed up; null: not asked. */
+  profile: (ProfileVisibility & { answeredAt: string }) | null;
 }
 
 /*

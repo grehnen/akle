@@ -56,6 +56,7 @@ describe("GET /api/account", () => {
         { id: "key-2", createdAt: 3, lastUsedAt: null },
       ],
       otherSessions: 1,
+      profile: { streak: "friends", statistics: "friends", recentTrips: "friends" },
     });
     expect(await status(server, old)).toBe(401);
   });
@@ -69,6 +70,8 @@ describe("every account route", () => {
     for (const [method, path] of [
       ["GET", "/api/account"],
       ["PUT", "/api/account/username"],
+      ["POST", "/api/account/profile"],
+      ["PUT", "/api/account/profile/streak"],
       ["GET", "/api/account/export"],
       ["DELETE", "/api/account"],
       ["DELETE", "/api/account/sessions"],
@@ -325,6 +328,12 @@ describe("GET /api/account/export", () => {
         declined: [],
       },
       invite: { token: "invite-token", expiresAt: new Date(DEC_20 + DAY).toISOString() },
+      profile: {
+        streak: "friends",
+        statistics: "friends",
+        recentTrips: "friends",
+        answeredAt: RECEIVED,
+      },
       player: {
         idHash: ada.playerHash,
         firstSeen: "2026-12-20",
@@ -335,6 +344,14 @@ describe("GET /api/account/export", () => {
       tripResults: [],
       itineraryResults: [],
     });
+  });
+
+  test("tells that the account hasn't been asked about its profile", async () => {
+    const server = api();
+    const ada = await server.signIn("Ada");
+    server.sqlite.run("DELETE FROM profile_visibility");
+
+    expect(await exported(server, ada)).toMatchObject({ profile: null });
   });
 
   test("has every field stored of the trips a device synced, away included", async () => {

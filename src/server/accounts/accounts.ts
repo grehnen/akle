@@ -12,6 +12,7 @@ import { isBlockedNickname } from "../nicknameBlocklist";
 import { calendarDay, type Player } from "../player";
 import { exportPlayer, playerDeletion } from "../playerData";
 import { storedGuesses } from "./historyEntries";
+import { profileChoices, showToFriendsFromStart, visibilityFrom } from "./profileVisibility";
 import { type Session, startSession } from "./sessions";
 
 /** A name that may be a username, if nobody has it. */
@@ -71,14 +72,15 @@ export type SignUpResult =
 /**
  * Creates the account that a right login code allows, with a player of its own, and signs the
  * browser in. One transaction: without a usable code there is no account, so the session fails its
- * foreign key and nothing at all is stored; the same goes for a name or address just taken.
+ * foreign key and nothing at all is stored; the same goes for a name or address just taken. A
+ * player who wasn't told about profiles is asked later.
  */
 export async function signUp(
   request: Request,
   db: D1Database,
   loginId: string,
   { username, key }: Username,
-  noticeDate: string,
+  { noticeDate, toldAboutProfile }: { noticeDate: string; toldAboutProfile: boolean },
   now: number,
 ): Promise<SignUpResult> {
   const id = crypto.randomUUID();
@@ -100,6 +102,7 @@ export async function signUp(
            SELECT ?3, ?4, email_hash, ?5, ?6, ?7 FROM login_codes WHERE ${usable}`,
         )
         .bind(loginHash, verifiedAfter, id, playerHash, key, noticeDate, now),
+      ...(toldAboutProfile ? [showToFriendsFromStart(db, id, now)] : []),
       db
         .prepare(`UPDATE login_codes SET used_at = ?3 WHERE ${usable}`)
         .bind(loginHash, verifiedAfter, now),
@@ -126,7 +129,7 @@ export async function readAccount(
   session: Session,
   now: number,
 ): Promise<AccountResponse> {
-  const [accounts, passkeys, sessions] = await db.batch<Record<string, unknown>>([
+  const [accounts, passkeys, sessions, choices] = await db.batch<Record<string, unknown>>([
     db.prepare("SELECT created_at FROM accounts WHERE id = ?1").bind(session.accountId),
     db
       .prepare(
@@ -140,7 +143,9 @@ export async function readAccount(
          WHERE account_id = ?1 AND token_hash <> ?2 AND expires_at > ?3`,
       )
       .bind(session.accountId, session.tokenHash, now),
+    profileChoices(db, session.accountId),
   ]);
+  const chosen = choices!.results[0];
   return {
     id: session.accountId,
     username: session.username,
@@ -151,6 +156,7 @@ export async function readAccount(
       lastUsedAt: row.last_used_at as number | null,
     })),
     otherSessions: Number(sessions!.results[0]!.others),
+    profile: chosen ? visibilityFrom(chosen) : null,
   };
 }
 
@@ -207,6 +213,7 @@ export async function exportAccount(
         `SELECT created_at, declined_at, ${usernameOf("from_id")} FROM friend_requests
          WHERE to_id = ?1 AND declined_at IS NOT NULL ORDER BY declined_at, from_id`,
         "SELECT token, expires_at FROM friend_invites WHERE account_id = ?1",
+        "SELECT * FROM profile_visibility WHERE account_id = ?1",
       ].map((query) => db.prepare(query).bind(session.accountId)),
     ),
     exportPlayer(db, player),
@@ -222,9 +229,11 @@ export async function exportAccount(
     received,
     declined,
     invites,
+    choices,
   ] = stored.map((each) => each.results);
   const account = accounts![0]!;
   const invite = invites![0];
+  const chosen = choices![0];
   const requests = (rows: Record<string, unknown>[]) =>
     rows.map((row) => ({ username: String(row.username), sentAt: isoTime(row.created_at) }));
   return {
@@ -276,6 +285,7 @@ export async function exportAccount(
       })),
     },
     invite: invite ? { token: String(invite.token), expiresAt: isoTime(invite.expires_at) } : null,
+    profile: chosen ? { ...visibilityFrom(chosen), answeredAt: isoTime(chosen.answered_at) } : null,
     ...results,
   };
 }

@@ -88,15 +88,23 @@ async function createAccount({ request, db, receivedAt, loginDelivery }: OpenCon
   if (!loginDelivery) return emptyAnswer(503);
   const read = await readJsonObject(request, MAX_ACCOUNT_BODY_BYTES);
   if ("refusal" in read) return read.refusal;
-  const { loginId, username, noticeDate } = read.body;
+  const { loginId, username, noticeDate, toldAboutProfile } = read.body;
   if (!matches(LOGIN_ID, loginId) || typeof username !== "string" || !isCalendarDate(noticeDate)) {
     return emptyAnswer(400);
   }
+  if (toldAboutProfile !== undefined && toldAboutProfile !== true) return emptyAnswer(400);
   const name = readUsername(username);
   if (name === "invalid") return emptyAnswer(400);
   if (name === "blocked") return emptyAnswer(422);
 
-  const result = await signUp(request, db, loginId, name, noticeDate, receivedAt);
+  const result = await signUp(
+    request,
+    db,
+    loginId,
+    name,
+    { noticeDate, toldAboutProfile: toldAboutProfile === true },
+    receivedAt,
+  );
   if (result.kind === "code-gone") return emptyAnswer(410);
   if (result.kind === "username-taken") return emptyAnswer(409);
   return json(result.account satisfies AccountName, 201, { "Set-Cookie": result.cookie });
