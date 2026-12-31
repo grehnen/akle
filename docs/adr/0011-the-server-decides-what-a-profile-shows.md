@@ -24,5 +24,9 @@ Players want to see how their friends are doing, and some want to show anyone. S
 ## Consequences
 
 - A profile covers only synced trips, so it can trail a device that hasn't been online.
-- Statistics change from day to day, so whoever watches them can work out single results, even with recent trips hidden. We accept that, as daily results are on the public leaderboards anyway.
+- The items overlap, and we accept what one gives away about another:
+  - Whoever sees the recent trips can count the latest wins in a row, and so often work out a hidden streak. The visibility settings and the privacy notice say so.
+  - The longest streak, in the statistics, can be the current one.
+  - The streak and the statistics include today's trip once it has synced, so whoever watches them can work out today's result, and any other day's, even with recent trips hidden. The privacy notice says so. Daily results are on the public leaderboards anyway.
+  - Today is the Swedish date, so for a holder in another time zone the recent trips can include one that is still today's for them.
 - Becoming someone's friend now shows them more than a leaderboard does, so the invite link's page says so.

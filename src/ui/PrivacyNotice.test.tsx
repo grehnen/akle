@@ -151,6 +151,14 @@ describe("the privacy notice", () => {
         "syns allt detta för dina vänner men inte för andra, tills du ändrar det.",
       ],
       [
+        "that recent trips can give away a hidden streak",
+        "Den som ser dina senaste dagliga resor kan ofta räkna ut din svit, även om du döljer den.",
+      ],
+      [
+        "that the streak and statistics can give away today's result",
+        "Sviten och statistiken räknar med dagens resa så snart den har synkats. Den som följer dem kan därför räkna ut hur det gick för dig i dag.",
+      ],
+      [
         "that anyone includes people without an account",
         "Alla betyder alla som öppnar sidan, även utan konto",
       ],

@@ -197,6 +197,14 @@ describe("who sees what", () => {
     expect(link?.getAttribute("href")).toBe("/profil?namn=Ada");
   });
 
+  test("says that recent trips can give away a hidden streak", async () => {
+    const { tab } = await openSettings();
+
+    expect(tab.textContent).toContain(
+      "Den som ser dina senaste dagliga resor kan ofta räkna ut din svit, även om du döljer den.",
+    );
+  });
+
   test("a press changes one item at once, and leaves what another device set", async () => {
     const { tab, server } = await openSettings();
     server.sqlite.run("UPDATE profile_visibility SET recent_trips = 'nobody'");
