@@ -200,6 +200,31 @@ describe("passkeys on the account", () => {
     expect(server.sqlite.query("SELECT COUNT(*) AS n FROM passkeys").get()).toEqual({ n: 0 });
   });
 
+  test("one removed while another's removal is on its way stays gone", async () => {
+    const { tab, recorder } = await asAda();
+    await press(buttonNamed(tab, "Lägg till passkey"));
+    await press(buttonNamed(tab, "Lägg till passkey"));
+    const removeButtons = () =>
+      [...section(tab)!.querySelectorAll<HTMLElement>("li button")].filter(
+        ({ textContent }) => textContent === "Ta bort",
+      );
+    const sent = Promise.withResolvers<undefined>();
+    recorder.intercept = ({ method }) => (method === "DELETE" ? sent.promise : undefined);
+
+    await press(removeButtons()[0]!);
+    await press(buttonNamed(dialog(tab), "Ta bort passkey"));
+    // As Escape does, also while it is being removed.
+    await act(async () => (dialog(tab) as HTMLDialogElement).close());
+    recorder.intercept = undefined;
+    await press(removeButtons()[1]!);
+    await press(buttonNamed(dialog(tab), "Ta bort passkey"));
+    expect(section(tab)?.querySelectorAll("li")).toHaveLength(1);
+    sent.resolve(undefined);
+    await settle();
+
+    expect(section(tab)?.querySelectorAll("li")).toHaveLength(0);
+  });
+
   test("a removal that didn't reach the server says so and keeps it", async () => {
     const { tab, recorder } = await asAda();
     await press(buttonNamed(tab, "Lägg till passkey"));

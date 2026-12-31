@@ -29,7 +29,8 @@ export function PasskeySection({
   account: AccountName;
   passkeys: PasskeySummary[];
   clock: Clock;
-  onChanged: (passkeys: PasskeySummary[]) => void;
+  /** `change` gets the passkeys as they are by then. */
+  onChanged: (change: (now: PasskeySummary[]) => PasskeySummary[]) => void;
   onSessionOver: () => void;
 }) {
   const { fetch } = device;
@@ -62,7 +63,7 @@ export function PasskeySection({
       setError(passkeyAddError(attempt));
     } else {
       setDialog(undefined);
-      if (reloaded?.kind === "ok") onChanged(reloaded.value.passkeys);
+      if (reloaded?.kind === "ok") onChanged(() => reloaded.value.passkeys);
       setNews(
         reloaded?.kind === "ok"
           ? "Passkeyn är tillagd."
@@ -80,7 +81,7 @@ export function PasskeySection({
     if (reply.kind !== "ok") return "Det gick inte att ta bort passkeyn just nu. Försök igen.";
     setRemoving(undefined);
     setError(undefined);
-    onChanged(passkeys.filter((passkey) => passkey.id !== id));
+    onChanged((now) => now.filter((passkey) => passkey.id !== id));
     setNews("Passkeyn är borttagen.");
     focusName();
     return undefined;

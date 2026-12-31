@@ -46,8 +46,11 @@ export function SignedIn({
   saveFile: SaveFile;
   /** The invite link the player came by, if any. */
   invite?: ReactNode;
-  /** Something about the account has changed, as the notice says; empty when a section says it. */
-  onChanged: (account: AccountResponse, notice: string) => void;
+  /**
+   * Something about the account has changed, as the notice says; empty when a section says it.
+   * `change` gets the account as it is by then, as another change may have come in meanwhile.
+   */
+  onChanged: (change: (now: AccountResponse) => AccountResponse, notice: string) => void;
   /** The device is no longer signed in, as the notice says. */
   onLeft: (notice: string) => void;
   /** The server says the session has ended. */
@@ -84,7 +87,7 @@ export function SignedIn({
           device={device}
           accountId={account.id}
           onAnswered={(profile, notice) => {
-            onChanged({ ...account, profile }, notice);
+            onChanged((now) => ({ ...now, profile }), notice);
             focusHeading();
           }}
           onSessionOver={onSessionOver}
@@ -111,7 +114,7 @@ export function SignedIn({
             accountId={account.id}
             username={username}
             onChanged={(changed) =>
-              onChanged({ ...account, username: changed }, "Användarnamnet är sparat.")
+              onChanged((now) => ({ ...now, username: changed }), "Användarnamnet är sparat.")
             }
             onSessionOver={onSessionOver}
           />
@@ -122,7 +125,7 @@ export function SignedIn({
               username={username}
               profile={account.profile}
               onChanged={(profile) => {
-                onChanged({ ...account, profile }, "");
+                onChanged((now) => ({ ...now, profile }), "");
                 // The question takes the settings' place.
                 if (profile === null) focusHeading();
               }}
@@ -136,7 +139,9 @@ export function SignedIn({
             account={name}
             passkeys={account.passkeys}
             clock={clock}
-            onChanged={(passkeys) => onChanged({ ...account, passkeys }, "")}
+            onChanged={(change) =>
+              onChanged((now) => ({ ...now, passkeys: change(now.passkeys) }), "")
+            }
             onSessionOver={onSessionOver}
           />
           <DevicesSection
@@ -144,7 +149,7 @@ export function SignedIn({
             accountId={account.id}
             otherSessions={account.otherSessions}
             onOthersSignedOut={() =>
-              onChanged({ ...account, otherSessions: 0 }, "Alla andra enheter är utloggade.")
+              onChanged((now) => ({ ...now, otherSessions: 0 }), "Alla andra enheter är utloggade.")
             }
             onSessionOver={onSessionOver}
           />

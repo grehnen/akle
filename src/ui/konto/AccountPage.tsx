@@ -118,7 +118,7 @@ function OpenAccountPage({
   const signInShown = useRef<string | null>(null);
   const questionFor = (account: AccountName) => mergeQuestion(storage, account, openedTrip.current);
 
-  const moveOn = (next: Step, news = "") => {
+  const moveOn = (next: Step | ((now: Step) => Step), news = "") => {
     signInShown.current = storedSignIn(storage);
     setMoves((count) => count + 1);
     setCancelFailed(false);
@@ -242,13 +242,13 @@ function OpenAccountPage({
     [accountSync],
   );
 
-  const inviteFor = (account: AccountName | undefined, here: Step) => {
+  const inviteFor = (account?: AccountName) => {
     if (invite === undefined) return undefined;
     const answered = (news: string) => {
       forgetPendingInvite(session);
       setInvite(undefined);
-      // Afresh, so that the friends shown are the new ones too.
-      moveOn(here, news);
+      // The same step afresh, so that the friends shown are the new ones too.
+      moveOn((now) => now, news);
     };
     return (
       <InviteView
@@ -324,7 +324,7 @@ function OpenAccountPage({
               loggedInByEmail.current = false;
               void enter(account);
             }}
-            invite={inviteFor(undefined, step)}
+            invite={inviteFor()}
           >
             {withoutAccount}
           </LogIn>
@@ -472,9 +472,13 @@ function OpenAccountPage({
             account={step.account}
             clock={clock}
             saveFile={saveFile}
-            invite={inviteFor(step.account, step)}
-            onChanged={(account, news) => {
-              setStep({ kind: "signed-in", account });
+            invite={inviteFor(step.account)}
+            onChanged={(change, news) => {
+              setStep((now) =>
+                now.kind === "signed-in" && now.account.id === step.account.id
+                  ? { ...now, account: change(now.account) }
+                  : now,
+              );
               setNotice(news);
             }}
             onLeft={(news) => void checkAgain(news)}
