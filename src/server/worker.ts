@@ -7,6 +7,7 @@ import { deviceRoutes } from "./accounts/routes/device";
 import { friendsRoutes } from "./accounts/routes/friends";
 import { loginRoutes } from "./accounts/routes/login";
 import { passkeysRoutes } from "./accounts/routes/passkeys";
+import { profilesRoutes } from "./accounts/routes/profiles";
 import { syncRoutes } from "./accounts/routes/sync";
 import { useSession } from "./accounts/sessions";
 import type { D1Database } from "./d1";
@@ -101,6 +102,7 @@ export const ROUTES: Route[] = [
   ...deviceRoutes,
   ...syncRoutes,
   ...friendsRoutes,
+  ...profilesRoutes,
 ];
 
 /**
