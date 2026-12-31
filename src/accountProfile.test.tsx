@@ -105,7 +105,7 @@ describe("the question about a profile", () => {
       "Visa inget",
       "nobody",
       "Ingen",
-      "Inget visas på din profil. Du kan ändra det under Inställningar.",
+      "Bara ditt användarnamn visas på din profil. Du kan ändra dig under Inställningar.",
     ],
   ])("%p is saved, said and not asked again", async (button, level, name, news) => {
     const { tab, server, recorder } = await openAsAda({ asked: false });

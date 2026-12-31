@@ -85,5 +85,5 @@ function noticeAfter(show: boolean, profile: ProfileVisibility): string {
   }
   return show
     ? "Dina vänner kan nu se din profil."
-    : "Inget visas på din profil. Du kan ändra det under Inställningar.";
+    : "Bara ditt användarnamn visas på din profil. Du kan ändra dig under Inställningar.";
 }
