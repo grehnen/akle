@@ -273,9 +273,13 @@ describe("a profile that can't be shown", () => {
     expect(text(tab)).toBe("ProfilProfilen kan inte visas just nu.Försök igen");
     expect(alert(tab)).toBe("Profilen kan inte visas just nu.");
 
-    await press(buttonNamed(page(tab), "Försök igen"));
+    const retry = buttonNamed(page(tab), "Försök igen");
+    const saidFirst = page(tab).querySelector('[role="alert"]');
+    await press(retry);
     expect(alert(tab)).toBe("Profilen kan inte visas just nu.");
-    expect(document.activeElement).toBe(page(tab).querySelector("h2"));
+    // An alert is read out when it is added to the page, so the same words need a new one.
+    expect(page(tab).querySelector('[role="alert"]')).not.toBe(saidFirst);
+    expect(document.activeElement).toBe(retry);
 
     recorder.intercept = undefined;
     await press(buttonNamed(page(tab), "Försök igen"));
@@ -373,6 +377,19 @@ describe("becoming friends from the profile", () => {
 
     expect(alert(tab)).toBe(message);
     expect(document.activeElement?.textContent).toBe(label);
+  });
+
+  test("asked, but with the profile then unavailable, the heading takes the focus", async () => {
+    const server = api();
+    await ada(server);
+    const { tab, recorder } = await open(server, await server.signIn("Bo"));
+    recorder.intercept = ({ path }) =>
+      path.includes("/profiles/") ? new Response(null, { status: 503 }) : undefined;
+
+    await press(buttonNamed(page(tab), "Skicka vänförfrågan"));
+
+    expect(buttons(tab)).toEqual(["Försök igen"]);
+    expect(document.activeElement).toBe(page(tab).querySelector("h2"));
   });
 
   test("a name given up meanwhile shows that there is no profile", async () => {

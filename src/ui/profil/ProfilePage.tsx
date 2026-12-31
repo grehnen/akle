@@ -88,19 +88,22 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
   const [error, setError] = useState<string>();
   const heading = useRef<HTMLHeadingElement>(null);
   const focusHeading = useFocusNext(heading);
-  /** Whether the button that had the focus goes away with the next answer. */
+  /** Whether the focus is on a button that the next answer may take away. */
   const losesFocus = useRef(false);
 
   const load = useEffectEvent((as: string | null, attempt: number, isLatest: () => boolean) => {
     const accountId = as === null ? undefined : readSignedInAccount(storage)?.id;
+    const retried = found?.kind === "unavailable";
     void loadProfile(fetch, accountId, username).then((reply) => {
       if (!isLatest()) return;
       if (reply.kind === "signed-out" && as !== null) {
         setOverSignIn(as);
         return;
       }
-      setAnswer({ viewingAs: as, reloads: attempt, found: foundIn(reply) });
-      if (losesFocus.current) focusHeading();
+      const next = foundIn(reply);
+      setAnswer({ viewingAs: as, reloads: attempt, found: next });
+      const retryStays = retried && next.kind === "unavailable";
+      if (losesFocus.current && !retryStays) focusHeading();
       losesFocus.current = false;
     });
   });
@@ -154,7 +157,10 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
       case "unavailable":
         return (
           <>
-            <p role="alert">Profilen kan inte visas just nu.</p>
+            {/* A new one for each failure, or only the first would be read out. */}
+            <p key={answer?.reloads} role="alert">
+              Profilen kan inte visas just nu.
+            </p>
             <button
               type="button"
               className="account-secondary profile-retry"
