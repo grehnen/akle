@@ -274,7 +274,7 @@ export interface AddPasskeyRequest {
 // Profiles
 
 /** What a profile can show besides the username, each with a visibility of its own. */
-export const PROFILE_ITEMS = ["streak", "statistics", "recentTrips"] as const;
+export const PROFILE_ITEMS = ["statistics", "recentTrips"] as const;
 export type ProfileItem = (typeof PROFILE_ITEMS)[number];
 
 /** Whom an item is shown to; the holder always sees it, and `anyone` needs no account. */
@@ -300,7 +300,7 @@ export interface ProfileVisibilityRequest {
   visibility: Visibility;
 }
 
-/** The personal stats without the current streak, which is an item of its own. */
+/** The personal stats, but not which row of the distribution today's trip is in. */
 export interface ProfileStatistics {
   played: number;
   winPercent: number;
@@ -308,6 +308,7 @@ export interface ProfileStatistics {
   hintFreeWinPercent: number;
   hints: number;
   last10: number;
+  currentStreak: number;
   longestStreak: number;
   distribution: { label: DailyOutcome; games: number; withHints: number }[];
 }
@@ -344,8 +345,6 @@ export interface ProfileResponse {
   viewer: ProfileViewer;
   /** Only to the holder; null when the account hasn't been asked yet. */
   visibility?: ProfileVisibility | null;
-  /** The current streak. */
-  streak?: number;
   statistics?: ProfileStatistics;
   /** The latest finished daily trips before today's, newest first, at most 10. */
   recentTrips?: ProfileTrip[];

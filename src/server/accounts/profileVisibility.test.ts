@@ -5,8 +5,8 @@ import { api, DEC_20, type SignedInDevice, testEnv } from "../testApi";
 type Server = ReturnType<typeof api>;
 
 const DAY = 24 * 60 * 60 * 1000;
-const FRIENDS = { streak: "friends", statistics: "friends", recentTrips: "friends" };
-const NOBODY = { streak: "nobody", statistics: "nobody", recentTrips: "nobody" };
+const FRIENDS = { statistics: "friends", recentTrips: "friends" };
+const NOBODY = { statistics: "nobody", recentTrips: "nobody" };
 
 /** Ada, whose account is from before profiles, beside Bo, who has answered. */
 async function notAsked() {
@@ -121,13 +121,12 @@ describe("PUT /api/account/profile/<item>", () => {
     const server = api();
     const phone = await server.signIn("Ada");
     const laptop = await server.signIn("Ada");
-    await choose(server, phone, "streak", { visibility: "nobody" });
+    await choose(server, phone, "statistics", { visibility: "nobody" });
 
     const response = await choose(server, laptop, "recentTrips", { visibility: "anyone" });
 
     expect(await response.json()).toEqual({
-      streak: "nobody",
-      statistics: "friends",
+      statistics: "nobody",
       recentTrips: "anyone",
     });
   });
@@ -135,7 +134,7 @@ describe("PUT /api/account/profile/<item>", () => {
   test("is a 409 before the question is answered, and answers nothing", async () => {
     const { server, ada } = await notAsked();
 
-    expect((await choose(server, ada, "streak", { visibility: "anyone" })).status).toBe(409);
+    expect((await choose(server, ada, "statistics", { visibility: "anyone" })).status).toBe(409);
     expect(await profileOf(server, ada)).toBeNull();
   });
 
@@ -145,12 +144,12 @@ describe("PUT /api/account/profile/<item>", () => {
       const server = api();
       const ada = await server.signIn("Ada");
 
-      expect((await choose(server, ada, "streak", body)).status).toBe(400);
+      expect((await choose(server, ada, "statistics", body)).status).toBe(400);
       expect(await profileOf(server, ada)).toEqual(FRIENDS);
     },
   );
 
-  test.each(["friends", "recent_trips", "Streak", "account_id", ""])(
+  test.each(["friends", "recent_trips", "streak", "Statistics", "account_id", ""])(
     "knows no item %p",
     async (item) => {
       const server = api();
@@ -163,7 +162,7 @@ describe("PUT /api/account/profile/<item>", () => {
 
 test.each([
   ["POST", "/api/account/profile", { show: true }],
-  ["PUT", "/api/account/profile/streak", { visibility: "anyone" }],
+  ["PUT", "/api/account/profile/statistics", { visibility: "anyone" }],
 ] as const)("%s %s is refused from another site and signed out", async (method, path, body) => {
   const { server, ada } = await notAsked();
   const from = (headers: Record<string, string>) =>

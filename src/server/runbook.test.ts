@@ -223,7 +223,6 @@ describe("the maintainer runbook", () => {
     expect(choices).toEqual([
       {
         account_id: ada.id,
-        streak: "friends",
         statistics: "friends",
         recent_trips: "friends",
         answered_at: DEC_20,

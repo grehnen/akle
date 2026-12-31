@@ -197,7 +197,7 @@ The page about one **account**, found by its **username**, that anyone can open.
 _Avoid_: Account page (where the holder manages the account), user page
 
 **Profile item**:
-One of the three things a **profile** can show besides the username: the current **streak**; the **personal stats** without it; and how the 10 latest finished daily trips before today's went, never with their guesses. All three cover only **synced** trips.
+One of the two things a **profile** can show besides the username: the **personal stats**, with the current **streak** among them; and how the 10 latest finished daily trips before today's went, never with their guesses. Both cover only **synced** trips.
 _Avoid_: Section, field
 
 **Visibility** (in the UI: _Ingen_ / _Vänner_ / _Alla_):

@@ -3,9 +3,8 @@ import type { DistributionRow, Stats } from "../progress/stats";
 import { DistributionChart } from "./DistributionChart";
 import "./StatsPanel.css";
 
-/** `Stats` as they are shown: a profile's have no current streak and no row of today's. */
-type ShownStats = Omit<Stats, "currentStreak" | "distribution"> & {
-  currentStreak?: number;
+/** `Stats` as they are shown: a profile's don't say which row is today's. */
+type ShownStats = Omit<Stats, "distribution"> & {
   distribution: (Omit<DistributionRow, "today"> & { today?: boolean })[];
 };
 
@@ -40,9 +39,7 @@ export function StatsFigures({ stats }: { stats: ShownStats }) {
   const figures: Figure[] = [
     ["Spelade", stats.played],
     ["Vinst %", stats.winPercent],
-    ...(stats.currentStreak === undefined
-      ? []
-      : [["Nuvarande svit", stats.currentStreak] satisfies Figure]),
+    ["Nuvarande svit", stats.currentStreak],
     ["Längsta svit", stats.longestStreak],
   ];
   const minorFigures: Figure[] = [

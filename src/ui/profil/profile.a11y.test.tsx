@@ -13,14 +13,13 @@ const { ProfilePage } = await import("./ProfilePage");
 
 const win = { won: true, extra: 2, perfect: false, hintsUsed: 1, emojiLine: "" };
 const items = {
-  streak: 1,
   statistics: deriveStats({ 1: win }, 1, {}),
   recentTrips: [
     { trip: 55, won: true, perfect: true, extra: 0, away: null, hintsUsed: 0 },
     { trip: 54, won: false, perfect: false, extra: null, away: 2, hintsUsed: 1 },
   ],
 } satisfies Partial<ProfileResponse>;
-const visibility = { streak: "friends", statistics: "anyone", recentTrips: "nobody" } as const;
+const visibility = { statistics: "anyone", recentTrips: "nobody" } as const;
 
 const profile = (reply: Omit<ProfileResponse, "username">) => async () =>
   Response.json({ username: "Ada", ...reply });

@@ -300,10 +300,9 @@ function AccountSection() {
         någon:
       </p>
       <ul>
-        <li>din nuvarande svit</li>
         <li>
-          din statistik: samma siffror som under <em>Statistik</em> i spelet, utom den nuvarande
-          sviten
+          din statistik: samma siffror som under <em>Statistik</em> i spelet, även din nuvarande
+          svit
         </li>
         <li>
           hur det gick på dina 10 senaste dagliga resor och hur många ledtrådar du tog, men aldrig
@@ -315,9 +314,9 @@ function AccountSection() {
         vänner men inte för andra, tills du ändrar det.
       </p>
       <p>
-        Den som ser dina senaste dagliga resor kan ofta räkna ut din svit, även om du döljer den.
-        Sviten och statistiken räknar med dagens resa så snart den har synkats. Den som följer dem
-        kan därför räkna ut hur det gick för dig i dag.
+        Den som ser dina senaste dagliga resor kan ofta räkna ut din svit, även om du döljer din
+        statistik. Statistiken räknar med dagens resa så snart den har synkats. Den som följer
+        statistiken kan därför räkna ut hur det gick för dig i dag.
       </p>
       <p>
         Alla betyder alla som öppnar sidan, även utan konto och utan att ha gått med i global

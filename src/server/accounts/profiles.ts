@@ -65,7 +65,6 @@ interface Holder {
 interface HolderRow {
   id: string;
   username: string;
-  streak: Visibility | null;
   statistics: Visibility | null;
   recent_trips: Visibility | null;
   friends: number;
@@ -86,7 +85,7 @@ async function findHolder(
   const row = await db
     .prepare(
       `SELECT accounts.id, players.nickname AS username,
-         visibility.streak, visibility.statistics, visibility.recent_trips,
+         visibility.statistics, visibility.recent_trips,
          EXISTS (SELECT 1 FROM friendships
            WHERE account_id = accounts.id AND friend_id = ?2) AS friends,
          EXISTS (SELECT 1 FROM friend_requests
@@ -100,15 +99,12 @@ async function findHolder(
     .bind(usernameKey(username), viewerId ?? null)
     .first<HolderRow>();
   if (!row) return undefined;
-  const { streak, statistics, recent_trips: recentTrips } = row;
+  const { statistics, recent_trips: recentTrips } = row;
   return {
     accountId: row.id,
     username: row.username,
     viewer: viewerOf(row, viewerId),
-    visibility:
-      streak === null || statistics === null || recentTrips === null
-        ? null
-        : { streak, statistics, recentTrips },
+    visibility: statistics === null || recentTrips === null ? null : { statistics, recentTrips },
   };
 }
 
@@ -134,8 +130,7 @@ async function deriveItems(
   const today = trips.reduce((latest, { trip }) => Math.max(latest, trip), todayInSweden);
   const stats = deriveStats(historyOf(trips), today, await lossDistances(gameData, trips));
   const derived: Required<Pick<ProfileResponse, ProfileItem>> = {
-    streak: stats.currentStreak,
-    statistics: withoutCurrentStreak(stats),
+    statistics: profileStatistics(stats),
     recentTrips: recentTrips(trips, todayInSweden),
   };
   return Object.fromEntries(items.map((item) => [item, derived[item]]));
@@ -185,16 +180,17 @@ async function lossDistances(
 }
 
 /**
- * The stats without the current streak, which has a visibility of its own, and without which row
- * today's trip is in. Each figure is named, so that a new one isn't shown before someone decides it.
+ * The stats, but not which row today's trip is in. Each figure is named, so that a new one isn't
+ * shown before someone decides it.
  */
-const withoutCurrentStreak = (stats: Stats): ProfileStatistics => ({
+const profileStatistics = (stats: Stats): ProfileStatistics => ({
   played: stats.played,
   winPercent: stats.winPercent,
   perfectPercent: stats.perfectPercent,
   hintFreeWinPercent: stats.hintFreeWinPercent,
   hints: stats.hints,
   last10: stats.last10,
+  currentStreak: stats.currentStreak,
   longestStreak: stats.longestStreak,
   distribution: stats.distribution.map(({ label, games, withHints }) => ({
     label,

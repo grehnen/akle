@@ -12,7 +12,6 @@ import type { D1Database, D1PreparedStatement } from "../d1";
  */
 
 const COLUMNS: Record<ProfileItem, string> = {
-  streak: "streak",
   statistics: "statistics",
   recentTrips: "recent_trips",
 };
@@ -26,7 +25,7 @@ export const profileChoices = (db: D1Database, accountId: string): D1PreparedSta
 
 export function visibilityFrom(row: Record<string, unknown>): ProfileVisibility {
   const of = (item: ProfileItem) => row[COLUMNS[item]] as Visibility;
-  return { streak: of("streak"), statistics: of("statistics"), recentTrips: of("recentTrips") };
+  return { statistics: of("statistics"), recentTrips: of("recentTrips") };
 }
 
 /**
@@ -40,8 +39,8 @@ export const showToFriendsFromStart = (
 ): D1PreparedStatement =>
   db
     .prepare(
-      `INSERT INTO profile_visibility (account_id, streak, statistics, recent_trips, answered_at)
-       VALUES (?1, 'friends', 'friends', 'friends', ?2)`,
+      `INSERT INTO profile_visibility (account_id, statistics, recent_trips, answered_at)
+       VALUES (?1, 'friends', 'friends', ?2)`,
     )
     .bind(accountId, now);
 
@@ -59,8 +58,8 @@ export async function answerProfileQuestion(
   const [, stored] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
-        `INSERT INTO profile_visibility (account_id, streak, statistics, recent_trips, answered_at)
-         SELECT id, ?2, ?2, ?2, ?3 FROM accounts WHERE id = ?1
+        `INSERT INTO profile_visibility (account_id, statistics, recent_trips, answered_at)
+         SELECT id, ?2, ?2, ?3 FROM accounts WHERE id = ?1
          ON CONFLICT DO NOTHING`,
       )
       .bind(accountId, show ? "friends" : "nobody", now),

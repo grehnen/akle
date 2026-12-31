@@ -29,7 +29,6 @@ const LOST_3_AWAY = "✅🟥🟥🟥🟥🟥🟥🟥🟥";
 const WINNING_GUESSES = ["B", "C", "D", "E"];
 
 const everyItem = (visibility: Visibility): ProfileVisibility => ({
-  streak: visibility,
   statistics: visibility,
   recentTrips: visibility,
 });
@@ -46,9 +45,8 @@ const itemsIn = (profile: ProfileResponse) => PROFILE_ITEMS.filter((item) => ite
 function choose({ sqlite }: Server, { id }: SignedInDevice, chosen: ProfileVisibility | null) {
   sqlite.run("DELETE FROM profile_visibility WHERE account_id = ?1", [id]);
   if (!chosen) return;
-  sqlite.run("INSERT INTO profile_visibility VALUES (?1, ?2, ?3, ?4, 1)", [
+  sqlite.run("INSERT INTO profile_visibility VALUES (?1, ?2, ?3, 1)", [
     id,
-    chosen.streak,
     chosen.statistics,
     chosen.recentTrips,
   ]);
@@ -195,10 +193,8 @@ const SEES: Record<ProfileViewer, readonly Visibility[]> = {
   holder: ["nobody", "friends", "anyone"],
 };
 
-const EVERY_CHOICE: ProfileVisibility[] = VISIBILITIES.flatMap((streak) =>
-  VISIBILITIES.flatMap((statistics) =>
-    VISIBILITIES.map((recentTrips) => ({ streak, statistics, recentTrips })),
-  ),
+const EVERY_CHOICE: ProfileVisibility[] = VISIBILITIES.flatMap((statistics) =>
+  VISIBILITIES.map((recentTrips) => ({ statistics, recentTrips })),
 );
 
 describe.each(VIEWERS)("the profile, to %s", (_who, viewer, viewing) => {
@@ -304,7 +300,6 @@ describe.each(VIEWERS)("the profile, to %s", (_who, viewer, viewing) => {
       username: "Ada",
       viewer,
       ...(viewer === "holder" && { visibility: everyItem("anyone") }),
-      streak: 2,
       statistics: {
         played: 3,
         winPercent: 67,
@@ -312,6 +307,7 @@ describe.each(VIEWERS)("the profile, to %s", (_who, viewer, viewing) => {
         hintFreeWinPercent: 67,
         hints: 0,
         last10: 67,
+        currentStreak: 2,
         longestStreak: 2,
       },
       recentTrips: [
@@ -492,7 +488,7 @@ async function adaWith(trips: Parameters<typeof finish>[2], startAt?: number) {
 }
 
 describe("the statistics on a profile", () => {
-  test("are the personal stats of the same history, but for the current streak", async () => {
+  test("are the personal stats of the same history, but for which row is today's", async () => {
     const server = await adaWith({
       50: "✅🟥✅✅✅",
       51: { hints: 2 },
@@ -516,14 +512,13 @@ describe("the statistics on a profile", () => {
       55: played(true, WON, 0),
       56: played(true, WON, 0),
     };
-    const { currentStreak, distribution, ...figures } = deriveStats(history, TODAY, {
+    const { distribution, ...figures } = deriveStats(history, TODAY, {
       52: 4,
       53: 4,
     });
 
-    const { statistics, streak } = await profileOf(server);
+    const { statistics } = await profileOf(server);
 
-    expect(streak).toBe(currentStreak);
     expect(statistics).toEqual({
       ...figures,
       distribution: distribution.map(({ label, games, withHints }) => ({
@@ -536,17 +531,9 @@ describe("the statistics on a profile", () => {
     expect(row("1 ifrån")).toMatchObject({ games: 1, withHints: 0 });
     expect(row("3+ ifrån")).toMatchObject({ games: 1, withHints: 1 });
   });
-
-  test("are the same whether a streak of the same length is running or over", async () => {
-    const running = await profileOf(await adaWith({ 54: LOST_1_AWAY, 55: WON, 56: WON }));
-    const over = await profileOf(await adaWith({ 54: WON, 55: WON, 56: LOST_1_AWAY }));
-
-    expect([running.streak, over.streak]).toEqual([2, 0]);
-    expect(running.statistics).toEqual(over.statistics!);
-  });
 });
 
-describe("the streak on a profile", () => {
+describe("the current streak in the statistics on a profile", () => {
   test.each([
     ["counts today's win", { 54: WON, 55: WON, 56: WON }, 3],
     ["stays while today's trip isn't finished", { 54: WON, 55: WON }, 2],
@@ -555,7 +542,7 @@ describe("the streak on a profile", () => {
     ["counts a win east of Sweden, where the next day has come", { 55: WON, 56: WON, 57: WON }, 3],
     ["is 0 without any trips", {}, 0],
   ])("%s", async (_what, trips, streak) => {
-    expect((await profileOf(await adaWith(trips))).streak).toBe(streak);
+    expect((await profileOf(await adaWith(trips))).statistics!.currentStreak).toBe(streak);
   });
 });
 

@@ -442,7 +442,7 @@ describe("POST /api/account", () => {
       expect(response.status).toBe(201);
       const own = await server.get("/api/account", { Cookie: cookieOf(response) });
       expect(await own.json()).toMatchObject({
-        profile: { streak: "friends", statistics: "friends", recentTrips: "friends" },
+        profile: { statistics: "friends", recentTrips: "friends" },
       });
       expect(rows(server, "profile_visibility")).toMatchObject([{ answered_at: DEC_20 }]);
     });
