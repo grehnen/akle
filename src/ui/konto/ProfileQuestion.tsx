@@ -7,8 +7,8 @@ import { PRIVACY_PATH } from "../paths";
 import { NOT_SAVED } from "./messages";
 
 /**
- * Asks an account from before profiles, once, whether its friends may see one. Until it is
- * answered nothing is shown to them, so there is no hurry and no way to put it off.
+ * Asks an account from before profiles, once, whether its friends may see what one shows. Until it
+ * is answered others see only the username, so there is no hurry and no way to put it off.
  */
 export function ProfileQuestion({
   device: { fetch, accountSync },
@@ -44,11 +44,11 @@ export function ProfileQuestion({
       <h3 id={heading}>Vill du visa en profil för dina vänner?</h3>
       <p>
         Den visar din svit, din statistik och hur det gick på dina senaste dagliga resor, men aldrig
-        vilka kommuner du gissade på. Bara dina vänner ser den, om du inte väljer något annat.
+        vilka kommuner du gissade på. Bara dina vänner ser det, om du inte väljer något annat.
       </p>
       <p className="account-note">
-        Inget visas förrän du har svarat, och du kan ändra dig när du vill under Inställningar.{" "}
-        <AppLink href={PRIVACY_PATH}>Så hanteras din data</AppLink>
+        Tills du har svarat visas bara ditt användarnamn, och du kan ändra dig när du vill under
+        Inställningar. <AppLink href={PRIVACY_PATH}>Så hanteras din data</AppLink>
       </p>
       <div className="account-actions">
         <button
