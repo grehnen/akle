@@ -52,20 +52,26 @@ export function ProfileSection({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<ProfileItem>();
 
+  // Also the level shown as chosen is sent: another device, or a save whose reply was lost, may have
+  // changed it on the server.
   const choose = async (item: ProfileItem, visibility: Visibility) => {
-    if (busy || visibility === profile[item]) return;
+    if (busy) return;
     setFailed(undefined);
     setBusy(true);
     const reply = await setProfileVisibility(fetch, accountId, item, visibility);
+    // Without a yes, only the account itself tells what the server has now.
     const reloaded =
-      reply.kind === "refused" && reply.status === 409
-        ? await loadAccount(fetch, accountId)
-        : undefined;
+      reply.kind === "ok" || reply.kind === "signed-out"
+        ? undefined
+        : await loadAccount(fetch, accountId);
     setBusy(false);
     if (reply.kind === "ok") onChanged(reply.value);
     else if (reply.kind === "signed-out" || reloaded?.kind === "signed-out") onSessionOver();
-    else if (reloaded?.kind === "ok") onChanged(reloaded.value.profile);
-    else setFailed(item);
+    else {
+      const saved = reloaded?.kind === "ok" ? reloaded.value.profile : undefined;
+      if (saved !== undefined) onChanged(saved);
+      if (saved !== null && saved?.[item] !== visibility) setFailed(item);
+    }
   };
 
   return (

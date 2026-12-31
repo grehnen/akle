@@ -237,12 +237,64 @@ describe("who sees what", () => {
     expect(recorder.calls().filter((call) => call.startsWith("PUT"))).toHaveLength(1);
   });
 
-  test("the level already chosen isn't sent again", async () => {
-    const { tab, recorder } = await openSettings();
+  test("the level shown as chosen is sent too, as another device may have changed it", async () => {
+    const { tab, server } = await openSettings();
+    server.sqlite.run("UPDATE profile_visibility SET streak = 'anyone', statistics = 'nobody'");
 
     await press(buttonNamed(group(tab, STREAK)!, "Vänner"));
 
-    expect(recorder.calls().filter((call) => call.startsWith("PUT"))).toEqual([]);
+    expect(stored(server)).toEqual([["friends", "nobody", "friends"]]);
+    expect(chosen(tab)).toEqual(["Vänner", "Ingen", "Vänner"]);
+  });
+
+  describe("a save whose reply is lost", () => {
+    /** The server gets the save, but the page never hears back; nor of the account, if `offline`. */
+    async function loseReply({ offline = false } = {}) {
+      const opened = await openSettings();
+      const { fetch } = recordingFetch(opened.server, { cookie: opened.ada.cookie });
+      opened.recorder.intercept = async ({ method, path, headers, body }) => {
+        if (method === "PUT") {
+          await fetch(path, { method, headers, body: JSON.stringify(body) });
+          throw new TypeError("Failed to fetch");
+        }
+        if (offline) throw new TypeError("Failed to fetch");
+        return undefined;
+      };
+      await press(buttonNamed(group(opened.tab, STREAK)!, "Alla"));
+      expect(stored(opened.server)).toEqual([["anyone", "friends", "friends"]]);
+      return opened;
+    }
+
+    test("shows as saved once the account says so", async () => {
+      const { tab } = await loseReply();
+
+      expect(chosen(tab)).toEqual(["Alla", "Vänner", "Vänner"]);
+      expect(alert(setting(tab, STREAK))).toBeUndefined();
+    });
+
+    test("can be taken back even while the page can't tell that it was saved", async () => {
+      const { tab, server, recorder } = await loseReply({ offline: true });
+      expect(chosen(tab)).toEqual(["Vänner", "Vänner", "Vänner"]);
+      expect(alert(setting(tab, STREAK))).toBe(FAILED);
+
+      recorder.intercept = undefined;
+      await press(buttonNamed(group(tab, STREAK)!, "Vänner"));
+
+      expect(stored(server)).toEqual([["friends", "friends", "friends"]]);
+      expect(alert(setting(tab, STREAK))).toBeUndefined();
+    });
+  });
+
+  test("after a failed save the levels are those the server has", async () => {
+    const { tab, server, recorder } = await openSettings();
+    server.sqlite.run("UPDATE profile_visibility SET streak = 'anyone'");
+    recorder.intercept = ({ method }) =>
+      method === "PUT" ? new Response(null, { status: 500 }) : undefined;
+
+    await press(buttonNamed(group(tab, STREAK)!, "Ingen"));
+
+    expect(chosen(tab)).toEqual(["Alla", "Vänner", "Vänner"]);
+    expect(alert(setting(tab, STREAK))).toBe(FAILED);
   });
 
   test("one that couldn't be saved stays as it was, and says so by the item", async () => {
