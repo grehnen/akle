@@ -54,7 +54,7 @@ describe("Vänner's accessibility", () => {
     },
   );
 
-  test("a board for everyone, its accounts underlined with a tooltip", async () => {
+  test("a board for everyone, its accounts linking to their profiles", async () => {
     expect(
       await seriousViolations(
         <LeaderboardTab
@@ -66,8 +66,6 @@ describe("Vänner's accessibility", () => {
         />,
       ),
     ).toEqual([]);
-    expect(dom.window.document.querySelector(".leaderboard-account button")?.textContent).toBe(
-      "Ada",
-    );
+    expect(dom.window.document.querySelector(".leaderboard-account a")?.textContent).toBe("Ada");
   });
 });

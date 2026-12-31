@@ -10,6 +10,7 @@ import {
 } from "../globalStats/apiClient";
 import { accountIdOf, type Caller } from "../globalStats/caller";
 import type { SendStatus } from "../globalStats/sentMarker";
+import { AppLink } from "./AppLink";
 import {
   type BoardScope,
   BoardScopeSwitch,
@@ -28,8 +29,8 @@ import {
 } from "./joinedTab";
 import type { GlobalStatsSession } from "./useGlobalStatsSession";
 import { NicknameField, UsernameLine } from "./NicknameField";
+import { profilePath } from "./paths";
 import { SignedOutNote } from "./SignedOutNote";
-import { Tooltip } from "./Tooltip";
 import "./Leaderboard.css";
 
 /** A board as its Topplista shows it. */
@@ -37,8 +38,6 @@ export type ShownBoard<Row extends LeaderboardRowBase> = {
   board: Board<Row>;
   /** Whether its rows are all of them. */
   all: boolean;
-  /** Whether it is a board among friends, where everyone has an account and none is marked. */
-  friends?: boolean;
   /** Set for a board among friends that has no friend on it. */
   noFriendsShown?: NoFriendsShown;
 };
@@ -99,13 +98,13 @@ export function LeaderboardPanel<Row extends LeaderboardRowBase>({
     if (reply.kind !== "ok") return reply;
     const board = reply.value;
     if (!friends || board.players > (board.own ? 1 : 0)) {
-      return { kind: "ok", value: { board, all, friends } };
+      return { kind: "ok", value: { board, all } };
     }
     // The board can't tell having no friends from none of them having played.
     const known = await loadFriends(fetch, accountId);
     if (known.kind !== "ok") return known;
     const noFriendsShown = known.value.friends.length === 0 ? "no-friends" : "none-played";
-    return { kind: "ok", value: { board, all, friends, noFriendsShown } };
+    return { kind: "ok", value: { board, all, noFriendsShown } };
   }, [loadBoard, fetch, caller, accountId, boardKey, all, friends]);
   // A Smeknamn change refreshes the board in place, so its line keeps focus where it was.
   const state = useJoinedLoad(load, {
@@ -215,7 +214,7 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
         </div>
       );
     case "loaded": {
-      const { board, all, friends, noFriendsShown } = state.loaded;
+      const { board, all, noFriendsShown } = state.loaded;
       return (
         <div className="leaderboard">
           {noFriendsShown !== "no-friends" && (
@@ -224,7 +223,6 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
               <LeaderboardRows
                 board={board}
                 hideYou={ownResult !== undefined}
-                hideAccounts={friends}
                 renderCells={renderCells}
               />
             </>
@@ -248,18 +246,15 @@ export function LeaderboardTab<Row extends LeaderboardRowBase>({
 
 /**
  * A board's rows in rank order, one line each, then the player's own row with its rank when it
- * isn't among them. `hideYou` leaves the player's row unmarked and unrepeated, `hideAccounts`
- * the names of accounts.
+ * isn't among them. `hideYou` leaves the player's row unmarked and unrepeated.
  */
 export function LeaderboardRows<Row extends LeaderboardRowBase>({
   board,
   hideYou = false,
-  hideAccounts = false,
   renderCells,
 }: {
   board: Board<Row>;
   hideYou?: boolean;
-  hideAccounts?: boolean;
   renderCells: (row: Row) => ReactNode;
 }) {
   const ownBelow = !hideYou && board.own && !board.rows.some((row) => row.you) ? board.own : null;
@@ -271,7 +266,6 @@ export function LeaderboardRows<Row extends LeaderboardRowBase>({
           key={index}
           row={row}
           you={row.you && !hideYou}
-          account={row.account && !hideAccounts}
           renderCells={renderCells}
         />
       ))}
@@ -280,12 +274,7 @@ export function LeaderboardRows<Row extends LeaderboardRowBase>({
           <li className="leaderboard-gap" aria-hidden="true">
             ⋮
           </li>
-          <LeaderboardRow
-            row={ownBelow}
-            you
-            account={ownBelow.account && !hideAccounts}
-            renderCells={renderCells}
-          />
+          <LeaderboardRow row={ownBelow} you renderCells={renderCells} />
         </>
       )}
     </ol>
@@ -295,13 +284,10 @@ export function LeaderboardRows<Row extends LeaderboardRowBase>({
 function LeaderboardRow<Row extends LeaderboardRowBase>({
   row,
   you,
-  account,
   renderCells,
 }: {
   row: Row;
   you: boolean;
-  /** Marks the name as an account's, which someone else's Smeknamn may equal. */
-  account: boolean;
   renderCells: (row: Row) => ReactNode;
 }) {
   const name = boardName(row.name);
@@ -309,9 +295,11 @@ function LeaderboardRow<Row extends LeaderboardRowBase>({
     <li className="leaderboard-row" aria-current={you ? "true" : undefined}>
       <span className="leaderboard-rank">{row.rank}</span>
       <span className="leaderboard-name">
-        {account ? (
+        {row.account ? (
           <span className="leaderboard-account">
-            <Tooltip text="Har konto">{name}</Tooltip>
+            <AppLink href={profilePath(name)} title={name}>
+              {name}
+            </AppLink>
           </span>
         ) : (
           <span className="leaderboard-name-text" title={name}>

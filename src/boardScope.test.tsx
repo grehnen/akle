@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { act } from "react";
 import { PLAYER_ID_HEADER, type ResultItem } from "./api/contract";
 import { newGame } from "./engine/game";
 import { encodeLinkPayload, type LinkedTrip } from "./freePlay/linkPayload";
@@ -144,11 +145,11 @@ const scopeGroup = (within: HTMLElement) =>
   within.querySelector<HTMLElement>('[role="group"][aria-label="Visa topplista för"]');
 const pressed = (within: HTMLElement) =>
   scopeGroup(within)?.querySelector('[aria-pressed="true"]')?.textContent;
-/** The board's rows as rank and name, an account's _underlined_ and the player's own marked. */
+/** The board's rows as rank and name, an account's _linked_ and the player's own marked. */
 const rows = (within: HTMLElement) =>
   [...within.querySelectorAll<HTMLElement>(".leaderboard-row")].map((row) => {
     const rank = row.querySelector(".leaderboard-rank")?.textContent;
-    const account = row.querySelector(".leaderboard-account button")?.textContent;
+    const account = row.querySelector(".leaderboard-account a")?.textContent;
     const name = account
       ? `_${account}_`
       : row.querySelector(".leaderboard-name-text")?.textContent;
@@ -207,7 +208,7 @@ describe("Alla / Vänner", () => {
     await click(buttonNamed(panel, "Vänner"));
 
     expect(pressed(panel)).toBe("Vänner");
-    expect(rows(panel)).toEqual(["1 Ada (Du)", "2 Bo"]);
+    expect(rows(panel)).toEqual(["1 _Ada_ (Du)", "2 _Bo_"]);
     expect(panel.querySelector(".leaderboard-players")?.textContent).toBe("2 spelare");
     expect(boardCalls(recorder)).toEqual([`GET ${kind.board}`, `GET ${kind.board}/friends`]);
 
@@ -215,7 +216,7 @@ describe("Alla / Vänner", () => {
     expect(rows(panel)).toEqual(["1 _Cia_", "2 _Ada_ (Du)", "3 _Bo_"]);
   });
 
-  test("a Smeknamn that is an account's username isn't underlined, and a tooltip tells why", async () => {
+  test("a Smeknamn that is an account's username doesn't link to its profile", async () => {
     const { server, recorder, storage } = await adaAndHerFriend(DAILY);
     await server.submit([DAILY.result(3)]);
     await server.send("PUT", "/api/player/nickname", {
@@ -226,8 +227,38 @@ describe("Alla / Vänner", () => {
     const panel = await showBoard(await DAILY.open(storage, recorder.fetch));
 
     expect(rows(panel)).toEqual(["1 _Cia_", "2 _Ada_ (Du)", "3 _Bo_", "4 Cia"]);
-    await click(panel.querySelector<HTMLElement>(".leaderboard-account button")!);
-    expect(panel.querySelector('[role="tooltip"]')?.textContent).toBe("Har konto");
+    expect(
+      [...panel.querySelectorAll(".leaderboard-name a")].map((link) => link.getAttribute("href")),
+    ).toEqual(["/profil?namn=Cia", "/profil?namn=Ada", "/profil?namn=Bo"]);
+    expect(panel.querySelector('.leaderboard-name [role="tooltip"]')).toBeNull();
+  });
+
+  test("a click on a name opens the profile in the app, and one for a new tab is the browser's", async () => {
+    const { recorder, storage } = await adaAndHerFriend(DAILY);
+    const panel = await showBoard(await DAILY.open(storage, recorder.fetch));
+    const link = panel.querySelector<HTMLElement>(".leaderboard-account a")!;
+    const press = async (init: MouseEventInit) => {
+      const event = new window.MouseEvent("click", { bubbles: true, cancelable: true, ...init });
+      // Stands in for the browser, which jsdom can't open a tab in.
+      let leftToBrowser = false;
+      const settle = (seen: Event) => {
+        leftToBrowser = !seen.defaultPrevented;
+        seen.preventDefault();
+      };
+      window.addEventListener("click", settle, { once: true });
+      await act(async () => {
+        link.dispatchEvent(event);
+      });
+      return leftToBrowser;
+    };
+
+    const before = window.location.href;
+    expect(await press({ ctrlKey: true })).toBe(true);
+    expect(await press({ metaKey: true })).toBe(true);
+    expect(window.location.href).toBe(before);
+
+    expect(await press({})).toBe(false);
+    expect(window.location.pathname + window.location.search).toBe("/profil?namn=Cia");
   });
 
   test.each(kinds)("%s: Fördelning has no such choice", async (_, kind) => {
@@ -277,6 +308,7 @@ describe("Alla / Vänner", () => {
       rank,
       name: you ? "Ada" : `Vän ${rank}`,
       you,
+      account: true,
       won: true,
       perfect: false,
       extra: 1,
@@ -292,7 +324,7 @@ describe("Alla / Vänner", () => {
     const panel = await showBoard(await DAILY.open(storage, recorder.fetch));
     await click(buttonNamed(panel, "Vänner"));
     expect(rows(panel)).toHaveLength(21);
-    expect(rows(panel).at(-1)).toBe("22 Ada (Du)");
+    expect(rows(panel).at(-1)).toBe("22 _Ada_ (Du)");
 
     await click(buttonNamed(panel, "Visa alla 22"));
 
@@ -332,7 +364,7 @@ describe("Vänner with nobody to show", () => {
     await click(buttonNamed(panel, "Vänner"));
 
     expect(status(panel)?.textContent).toBe("Ingen av dina vänner har spelat den här än.");
-    expect(rows(panel)).toEqual(["1 Ada (Du)"]);
+    expect(rows(panel)).toEqual(["1 _Ada_ (Du)"]);
   });
 });
 
@@ -381,7 +413,7 @@ describe("Vänner when the answer is late, or never comes", () => {
     recorder.intercept = undefined;
     await click(buttonNamed(panel, "Försök igen"));
 
-    expect(rows(panel)).toEqual(["1 Ada (Du)", "2 Bo"]);
+    expect(rows(panel)).toEqual(["1 _Ada_ (Du)", "2 _Bo_"]);
   });
 
   test("not knowing whether there are friends is no claim that there are none", async () => {
