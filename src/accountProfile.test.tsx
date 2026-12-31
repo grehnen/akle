@@ -88,6 +88,17 @@ describe("the question about a profile", () => {
     },
   );
 
+  test("says who sees what the profile shows, and that the username shows before an answer", async () => {
+    const { tab } = await openAsAda({ asked: false });
+
+    expect(question(tab)?.textContent).toContain(
+      "Bara dina vänner ser det, om du inte väljer något annat.",
+    );
+    expect(question(tab)?.textContent).toContain(
+      "Tills du har svarat visas bara ditt användarnamn, och du kan ändra dig när du vill under Inställningar.",
+    );
+  });
+
   test.each([
     ["Visa för mina vänner", "friends", "Vänner", "Dina vänner kan nu se din profil."],
     [
