@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { usernameKey } from "./usernameKey";
+import { foldedCharacters, usernameKey } from "./usernameKey";
 
 describe("usernameKey", () => {
   test.each([
@@ -42,6 +42,26 @@ describe("usernameKey", () => {
 
   test("keeps names apart that Swedish keeps apart", () => {
     expect(new Set(["Alg", "Älg", "Ålg", "Ölg"].map(usernameKey)).size).toBe(4);
+  });
+
+  test("remembers a limited number of characters, however many it is given", () => {
+    for (let codePoint = 0; codePoint <= 0x10ffff; codePoint++) {
+      usernameKey(String.fromCodePoint(codePoint));
+    }
+
+    expect(foldedCharacters.has("é")).toBe(true);
+    expect(foldedCharacters.size).toBeLessThan(0x250);
+  });
+
+  test("folds a character the same way every time, remembered or not", () => {
+    for (const [name, key] of [
+      ["É", "e"],
+      ["Ế", "e"],
+      ["Й", "и"],
+      ["😀", "😀"],
+    ] as const) {
+      expect([usernameKey(name), usernameKey(name)]).toEqual([key, key]);
+    }
   });
 
   test("is empty for a name of separators only, which can't be a username", () => {
