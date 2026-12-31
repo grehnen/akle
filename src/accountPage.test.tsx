@@ -774,6 +774,24 @@ describe("the account", () => {
     expect(read(storage, "akle:account").username).toBe("Ada Åkare");
   });
 
+  test("a slow change of username keeps what was changed meanwhile", async () => {
+    const { recorder, tab } = await asAda();
+    const settings = await openSettings(tab);
+    const streak = settings.querySelector<HTMLElement>('[aria-label="Vem ser din svit?"]')!;
+    const sent = Promise.withResolvers<undefined>();
+    recorder.intercept = ({ path }) =>
+      path === "/api/account/username" ? sent.promise : undefined;
+
+    await click(buttonNamed(settings, "Ändra användarnamn"));
+    await submit(settings, "Ada Åkare");
+    await click(buttonNamed(streak, "Alla"));
+    sent.resolve(undefined);
+    await settle();
+
+    expect(signedInName(tab)).toBe("Ada Åkare");
+    expect(streak.querySelector('[aria-pressed="true"]')?.textContent).toBe("Alla");
+  });
+
   test("the other devices can be signed out", async () => {
     const { server, tab, recorder, storage } = await asAda();
     await accountOf(server, "Ada");
