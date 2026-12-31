@@ -259,6 +259,7 @@ DROP TABLE IF EXISTS passkey_challenges;
 DROP TABLE IF EXISTS passkeys;
 DROP TABLE IF EXISTS sessions;
 DROP TABLE IF EXISTS login_codes;
+DROP TABLE IF EXISTS profile_visibility;
 DROP TABLE IF EXISTS accounts;
 DROP TABLE IF EXISTS daily_results;
 DROP TABLE IF EXISTS trip_results;

@@ -36,8 +36,8 @@ function beforeAccounts() {
   return sqlite;
 }
 
-const contents = (sqlite: Database) =>
-  OLD_TABLES.map((table) => [
+const contents = (sqlite: Database, tables = OLD_TABLES) =>
+  tables.map((table) => [
     sqlite
       .query<{ sql: string }, [string]>("SELECT sql FROM sqlite_schema WHERE name = ?")
       .get(table),
@@ -76,4 +76,49 @@ test("the Worker live before accounts can still add, rename and delete players",
     { player_hash: "q" },
     { player_hash: "r" },
   ]);
+});
+
+/** A database as production had it before profiles, with two accounts that are friends. */
+function beforeProfiles() {
+  const sqlite = beforeAccounts();
+  apply(
+    sqlite,
+    MIGRATIONS.filter((file) => file >= "0005" && file < "0008"),
+  );
+  sqlite.exec(`
+    INSERT INTO accounts VALUES ('a', 'p', 'mail-a', 'ada', '2026-12-20', 0, 1000);
+    INSERT INTO accounts VALUES ('b', 'q', 'mail-b', 'bo', '2026-12-20', 0, 1000);
+    INSERT INTO friendships VALUES ('a', 'b', 2000), ('b', 'a', 2000);
+    INSERT INTO history_entries (account_id, trip_number, emoji_line, hints_used, won, extra, perfect)
+      VALUES ('a', 12, '✅✅✅✅', 0, 1, 0, 1);
+  `);
+  return sqlite;
+}
+
+const PROFILES = "0008_profile_visibility.sql";
+
+test("the profiles migration leaves what is there as it was, and no account counts as asked", () => {
+  const sqlite = beforeProfiles();
+  const tables = [...OLD_TABLES, "accounts", "friendships", "history_entries"];
+  const before = contents(sqlite, tables);
+
+  apply(sqlite, [PROFILES]);
+
+  expect(contents(sqlite, tables)).toEqual(before);
+  expect(sqlite.query("SELECT * FROM profile_visibility").all()).toEqual([]);
+});
+
+test("a profile choice takes only the three levels, and goes with its account", () => {
+  const sqlite = beforeProfiles();
+  apply(sqlite, [PROFILES]);
+  const choose = (streak: string) =>
+    sqlite.exec(
+      `INSERT INTO profile_visibility VALUES ('a', '${streak}', 'friends', 'nobody', 3000)`,
+    );
+
+  expect(() => choose("everyone")).toThrow("CHECK constraint failed");
+  choose("anyone");
+  sqlite.exec("DELETE FROM players WHERE id_hash = 'p'");
+
+  expect(sqlite.query("SELECT * FROM profile_visibility").all()).toEqual([]);
 });

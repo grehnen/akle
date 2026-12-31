@@ -17,11 +17,17 @@ import type {
   PasskeyLoginResponse,
   PasskeyOptions,
   PasskeyResponse,
+  ProfileAnswerRequest,
+  ProfileItem,
+  ProfileResponse,
+  ProfileVisibility,
+  ProfileVisibilityRequest,
   SignUpRequest,
   SyncRequest,
   SyncResponse,
   UsernameRequest,
   UsernameResponse,
+  Visibility,
 } from "../api/accountContract";
 import { type ApiFetch, type ApiReply, call } from "../globalStats/apiClient";
 import { accountCaller, type Caller, playerCaller } from "../globalStats/caller";
@@ -149,6 +155,37 @@ export const removePasskey = (fetch: ApiFetch, accountId: string, passkeyId: str
     accountCaller(accountId),
     "DELETE",
     `/api/account/passkeys/${encodeURIComponent(passkeyId)}`,
+  );
+
+// Profiles
+
+/** The profile at a username, as the account sees it; without `accountId`, as anyone does. */
+export const loadProfile = (fetch: ApiFetch, accountId: string | undefined, username: string) =>
+  request<ProfileResponse>(
+    fetch,
+    accountId === undefined ? undefined : accountCaller(accountId),
+    "GET",
+    `/api/profiles/${encodeURIComponent(username)}`,
+  );
+
+/** Whether friends may see the profile; an answer already given, on any device, stays. */
+export const answerProfileQuestion = (fetch: ApiFetch, accountId: string, show: boolean) =>
+  request<ProfileVisibility>(fetch, accountCaller(accountId), "POST", "/api/account/profile", {
+    show,
+  } satisfies ProfileAnswerRequest);
+
+export const setProfileVisibility = (
+  fetch: ApiFetch,
+  accountId: string,
+  item: ProfileItem,
+  visibility: Visibility,
+) =>
+  request<ProfileVisibility>(
+    fetch,
+    accountCaller(accountId),
+    "PUT",
+    `/api/account/profile/${item}`,
+    { visibility } satisfies ProfileVisibilityRequest,
   );
 
 // Friends

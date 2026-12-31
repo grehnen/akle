@@ -106,6 +106,26 @@ describe("the account and friends calls go where the contract says", () => {
       (fetch) => client.removePasskey(fetch, "ada", "k-1"),
       ["DELETE /api/account/passkeys/k-1", ADA],
     ],
+    [
+      "a profile, as the account sees it",
+      (fetch) => client.loadProfile(fetch, "ada", "Bo Ek/Å"),
+      ["GET /api/profiles/Bo%20Ek%2F%C3%85", ADA],
+    ],
+    [
+      "a profile, as anyone sees it",
+      (fetch) => client.loadProfile(fetch, undefined, "Bo"),
+      ["GET /api/profiles/Bo"],
+    ],
+    [
+      "the answer to the profile question",
+      (fetch) => client.answerProfileQuestion(fetch, "ada", false),
+      ["POST /api/account/profile", ADA, { show: false }],
+    ],
+    [
+      "who sees a profile item",
+      (fetch) => client.setProfileVisibility(fetch, "ada", "recentTrips", "anyone"),
+      ["PUT /api/account/profile/recentTrips", ADA, { visibility: "anyone" }],
+    ],
     ["the friends", (fetch) => client.loadFriends(fetch, "ada"), ["GET /api/friends", ADA]],
     [
       "a friend request",
