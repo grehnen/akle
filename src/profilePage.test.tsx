@@ -521,3 +521,29 @@ describe("the question about the profile in the header", () => {
     expect(icon(two.tab).getAttribute("aria-label")).toBe("Konto, 2 vänförfrågningar och en fråga");
   });
 });
+
+test("from the question to what a friend, a stranger and anyone see", async () => {
+  const server = api();
+  const holder = await ada(server);
+  forgetAnswer(server, holder);
+  const bo = await server.signIn("Bo");
+  await ask(server, holder, bo);
+  await ask(server, bo, holder);
+  const cy = await server.signIn("Cy");
+  const seenBy = async (viewer: SignedInDevice | undefined) =>
+    items((await open(server, viewer)).tab);
+  expect(await seenBy(bo)).toEqual([]);
+
+  const { tab: account } = await open(server, holder, "", { path: "/konto" });
+  await press(buttonNamed(account, "Visa för mina vänner"));
+  expect(await seenBy(bo)).toEqual(ALL);
+  expect(await seenBy(cy)).toEqual([]);
+  expect(await seenBy(undefined)).toEqual([]);
+
+  const { tab: settings } = await open(server, holder, "", { path: "/konto/installningar" });
+  const streak = settings.querySelector<HTMLElement>('[aria-label="Vem ser din svit?"]')!;
+  await press(buttonNamed(streak, "Alla"));
+  expect(await seenBy(undefined)).toEqual(["Svit"]);
+  expect(await seenBy(cy)).toEqual(["Svit"]);
+  expect(await seenBy(bo)).toEqual(ALL);
+});
