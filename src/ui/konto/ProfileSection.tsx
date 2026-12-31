@@ -14,7 +14,6 @@ import { NOT_SAVED, visibilityNote } from "./messages";
 import { Setting } from "./Setting";
 
 const ITEMS: Record<ProfileItem, { name: string; question: string }> = {
-  streak: { name: "Svit", question: "Vem ser din svit?" },
   statistics: { name: "Statistik", question: "Vem ser din statistik?" },
   recentTrips: {
     name: "Senaste dagliga resor",
@@ -100,7 +99,8 @@ export function ProfileSection({
       <div className="account-setting">
         <p className="account-note">
           Ditt användarnamn och dina resultat på topplistorna syns för alla, vad du än väljer här.
-          Den som ser dina senaste dagliga resor kan ofta räkna ut din svit, även om du döljer den.
+          Den som ser dina senaste dagliga resor kan ofta räkna ut din svit, även om du döljer din
+          statistik.
         </p>
         <AppLink className="account-link" href={profilePath(username)}>
           Visa din profil

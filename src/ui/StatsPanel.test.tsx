@@ -122,17 +122,15 @@ describe("the stats panel", () => {
 });
 
 describe("the figures of a profile", () => {
-  test("are the same without the current streak, and highlight no row", () => {
-    const { currentStreak: _, distribution, ...rest } = deriveStats(history, 4, { 2: 4 });
+  test("are the same, but highlight no row", () => {
+    const { distribution, ...rest } = deriveStats(history, 4, { 2: 4 });
     const profile = renderToStaticMarkup(
       <StatsFigures
         stats={{ ...rest, distribution: distribution.map(({ today: _today, ...row }) => row) }}
       />,
     );
 
-    expect(figureLabels(profile)).toEqual(
-      figureLabels(markup).filter((label) => label !== "Nuvarande svit"),
-    );
+    expect(figureLabels(profile)).toEqual(figureLabels(markup));
     expect(profile).not.toContain("aria-current");
   });
 });

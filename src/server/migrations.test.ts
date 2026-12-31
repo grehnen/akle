@@ -111,10 +111,8 @@ test("the profiles migration leaves what is there as it was, and no account coun
 test("a profile choice takes only the three levels, and goes with its account", () => {
   const sqlite = beforeProfiles();
   apply(sqlite, [PROFILES]);
-  const choose = (streak: string) =>
-    sqlite.exec(
-      `INSERT INTO profile_visibility VALUES ('a', '${streak}', 'friends', 'nobody', 3000)`,
-    );
+  const choose = (statistics: string) =>
+    sqlite.exec(`INSERT INTO profile_visibility VALUES ('a', '${statistics}', 'nobody', 3000)`);
 
   expect(() => choose("everyone")).toThrow("CHECK constraint failed");
   choose("anyone");

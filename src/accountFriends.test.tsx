@@ -323,19 +323,20 @@ describe("someone else's invite link", () => {
     const server = api();
     const token = await inviteFrom(server, "Bo");
     const { tab, recorder } = await openAs(server, "Ada", at(token));
-    const streak = () => tab.querySelector<HTMLElement>('[aria-label="Vem ser din svit?"]')!;
+    const statistics = () =>
+      tab.querySelector<HTMLElement>('[aria-label="Vem ser din statistik?"]')!;
     const sent = Promise.withResolvers<undefined>();
     recorder.intercept = ({ path }) => (path.endsWith("/accept") ? sent.promise : undefined);
 
     await press(buttonNamed(invitation(tab)!, "Bli vänner"));
-    await press(buttonNamed(streak(), "Alla"));
+    await press(buttonNamed(statistics(), "Alla"));
     sent.resolve(undefined);
     await settle();
     await settle();
 
     expect(notice(tab)).toBe("Du och Bo är vänner.");
     expect(names(tab, "Dina vänner")).toEqual(["Bo"]);
-    expect(streak().querySelector('[aria-pressed="true"]')?.textContent).toBe("Alla");
+    expect(statistics().querySelector('[aria-pressed="true"]')?.textContent).toBe("Alla");
   });
 
   test("Inte nu puts it away for good, without an answer", async () => {

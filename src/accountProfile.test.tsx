@@ -13,14 +13,13 @@ const alert = (within: HTMLElement) => within.querySelector('[role="alert"]')?.t
 const group = (tab: HTMLElement, label: string) =>
   tab.querySelector<HTMLElement>(`[role="group"][aria-label="${label}"]`);
 
-const STREAK = "Vem ser din svit?";
 const STATISTICS = "Vem ser din statistik?";
 const RECENT_TRIPS = "Vem ser dina senaste dagliga resor?";
 const FAILED = "Det gick inte att spara just nu. Försök igen.";
 
 /** What each item is set to, as the pressed buttons say. */
 const chosen = (tab: HTMLElement) =>
-  [STREAK, STATISTICS, RECENT_TRIPS].map((label) =>
+  [STATISTICS, RECENT_TRIPS].map((label) =>
     [...(group(tab, label)?.querySelectorAll('[aria-pressed="true"]') ?? [])]
       .map((button) => button.textContent)
       .join(),
@@ -31,9 +30,7 @@ const setting = (tab: HTMLElement, label: string) =>
 
 const stored = (server: Server) =>
   server.sqlite
-    .query<Record<string, string>, []>(
-      "SELECT streak, statistics, recent_trips FROM profile_visibility",
-    )
+    .query<Record<string, string>, []>("SELECT statistics, recent_trips FROM profile_visibility")
     .all()
     .map((row) => Object.values(row));
 
@@ -83,7 +80,7 @@ describe("the question about a profile", () => {
       expect(question(tab)?.querySelector('a[href="/integritet"]')).not.toBeNull();
       const tabs = tab.querySelector(".account-tabs")!;
       expect(question(tab)!.compareDocumentPosition(tabs) & 4).toBe(4);
-      expect(group(tab, STREAK)).toBeNull();
+      expect(group(tab, STATISTICS)).toBeNull();
       expect(stored(server)).toEqual([]);
     },
   );
@@ -114,28 +111,27 @@ describe("the question about a profile", () => {
 
     await press(buttonNamed(tab, button));
 
-    expect(stored(server)).toEqual([[level, level, level]]);
+    expect(stored(server)).toEqual([[level, level]]);
     expect(question(tab)).toBeNull();
     expect(notice(tab)).toBe(news);
     expect(document.activeElement?.textContent).toBe("Konto");
-    expect(chosen(tab)).toEqual([name, name, name]);
+    expect(chosen(tab)).toEqual([name, name]);
     // For the dot on the header's icon.
     expect(syncs()).toBe(before + 1);
   });
 
   test("answered on another device meanwhile, that answer stays and is what shows", async () => {
     const { tab, server, ada } = await openAsAda({ asked: false });
-    server.sqlite.run(
-      "INSERT INTO profile_visibility VALUES (?, 'nobody', 'friends', 'nobody', 0)",
-      [ada.id],
-    );
+    server.sqlite.run("INSERT INTO profile_visibility VALUES (?, 'nobody', 'friends', 0)", [
+      ada.id,
+    ]);
 
     await press(buttonNamed(tab, "Visa för mina vänner"));
 
     expect(notice(tab)).toBe(
       "Du har redan svarat på en annan enhet. Under Inställningar ser du vem som ser vad.",
     );
-    expect(chosen(tab)).toEqual(["Ingen", "Vänner", "Ingen"]);
+    expect(chosen(tab)).toEqual(["Ingen", "Vänner"]);
   });
 
   test("an answer that wasn't saved can be given again", async () => {
@@ -168,7 +164,7 @@ describe("the question about a profile", () => {
     await settle();
 
     expect(recorder.calls().filter((call) => call === "POST /api/account/profile")).toHaveLength(1);
-    expect(chosen(tab)).toEqual(["Ingen", "Ingen", "Ingen"]);
+    expect(chosen(tab)).toEqual(["Ingen", "Ingen"]);
   });
 
   test("with the session over, the page asks for a login", async () => {
@@ -189,19 +185,19 @@ describe("who sees what", () => {
     const { tab } = await openSettings();
 
     expect(question(tab)).toBeNull();
-    expect(chosen(tab)).toEqual(["Vänner", "Vänner", "Vänner"]);
-    expect(setting(tab, STREAK).textContent).toContain("Syns för dina vänner");
+    expect(chosen(tab)).toEqual(["Vänner", "Vänner"]);
+    expect(setting(tab, STATISTICS).textContent).toContain("Syns för dina vänner");
     const link = [...tab.querySelectorAll("a")].find(
       ({ textContent }) => textContent === "Visa din profil",
     );
     expect(link?.getAttribute("href")).toBe("/profil?namn=Ada");
   });
 
-  test("says that recent trips can give away a hidden streak", async () => {
+  test("says that recent trips can give away the streak even with the statistics hidden", async () => {
     const { tab } = await openSettings();
 
     expect(tab.textContent).toContain(
-      "Den som ser dina senaste dagliga resor kan ofta räkna ut din svit, även om du döljer den.",
+      "Den som ser dina senaste dagliga resor kan ofta räkna ut din svit, även om du döljer din statistik.",
     );
   });
 
@@ -209,12 +205,12 @@ describe("who sees what", () => {
     const { tab, server } = await openSettings();
     server.sqlite.run("UPDATE profile_visibility SET recent_trips = 'nobody'");
 
-    const all = buttonNamed(group(tab, STREAK)!, "Alla");
+    const all = buttonNamed(group(tab, STATISTICS)!, "Alla");
     await press(all);
 
-    expect(stored(server)).toEqual([["anyone", "friends", "nobody"]]);
-    expect(chosen(tab)).toEqual(["Alla", "Vänner", "Ingen"]);
-    expect(setting(tab, STREAK).textContent).toContain("Syns för alla, även utan konto");
+    expect(stored(server)).toEqual([["anyone", "nobody"]]);
+    expect(chosen(tab)).toEqual(["Alla", "Ingen"]);
+    expect(setting(tab, STATISTICS).textContent).toContain("Syns för alla, även utan konto");
     expect(setting(tab, RECENT_TRIPS).textContent).toContain("Syns bara för dig");
     expect(document.activeElement).toBe(all);
   });
@@ -227,24 +223,26 @@ describe("who sees what", () => {
       return undefined;
     };
 
-    await press(buttonNamed(group(tab, STREAK)!, "Ingen"));
-    expect(chosen(tab)).toEqual(["Vänner", "Vänner", "Vänner"]);
-    await press(buttonNamed(group(tab, STATISTICS)!, "Alla"));
+    await press(buttonNamed(group(tab, STATISTICS)!, "Ingen"));
+    expect(chosen(tab)).toEqual(["Vänner", "Vänner"]);
+    await press(buttonNamed(group(tab, RECENT_TRIPS)!, "Alla"));
     answer();
     await settle();
 
-    expect(chosen(tab)).toEqual(["Ingen", "Vänner", "Vänner"]);
+    expect(chosen(tab)).toEqual(["Ingen", "Vänner"]);
     expect(recorder.calls().filter((call) => call.startsWith("PUT"))).toHaveLength(1);
   });
 
   test("the level shown as chosen is sent too, as another device may have changed it", async () => {
     const { tab, server } = await openSettings();
-    server.sqlite.run("UPDATE profile_visibility SET streak = 'anyone', statistics = 'nobody'");
+    server.sqlite.run(
+      "UPDATE profile_visibility SET statistics = 'anyone', recent_trips = 'nobody'",
+    );
 
-    await press(buttonNamed(group(tab, STREAK)!, "Vänner"));
+    await press(buttonNamed(group(tab, STATISTICS)!, "Vänner"));
 
-    expect(stored(server)).toEqual([["friends", "nobody", "friends"]]);
-    expect(chosen(tab)).toEqual(["Vänner", "Ingen", "Vänner"]);
+    expect(stored(server)).toEqual([["friends", "nobody"]]);
+    expect(chosen(tab)).toEqual(["Vänner", "Ingen"]);
   });
 
   describe("a save whose reply is lost", () => {
@@ -260,41 +258,41 @@ describe("who sees what", () => {
         if (offline) throw new TypeError("Failed to fetch");
         return undefined;
       };
-      await press(buttonNamed(group(opened.tab, STREAK)!, "Alla"));
-      expect(stored(opened.server)).toEqual([["anyone", "friends", "friends"]]);
+      await press(buttonNamed(group(opened.tab, STATISTICS)!, "Alla"));
+      expect(stored(opened.server)).toEqual([["anyone", "friends"]]);
       return opened;
     }
 
     test("shows as saved once the account says so", async () => {
       const { tab } = await loseReply();
 
-      expect(chosen(tab)).toEqual(["Alla", "Vänner", "Vänner"]);
-      expect(alert(setting(tab, STREAK))).toBeUndefined();
+      expect(chosen(tab)).toEqual(["Alla", "Vänner"]);
+      expect(alert(setting(tab, STATISTICS))).toBeUndefined();
     });
 
     test("can be taken back even while the page can't tell that it was saved", async () => {
       const { tab, server, recorder } = await loseReply({ offline: true });
-      expect(chosen(tab)).toEqual(["Vänner", "Vänner", "Vänner"]);
-      expect(alert(setting(tab, STREAK))).toBe(FAILED);
+      expect(chosen(tab)).toEqual(["Vänner", "Vänner"]);
+      expect(alert(setting(tab, STATISTICS))).toBe(FAILED);
 
       recorder.intercept = undefined;
-      await press(buttonNamed(group(tab, STREAK)!, "Vänner"));
+      await press(buttonNamed(group(tab, STATISTICS)!, "Vänner"));
 
-      expect(stored(server)).toEqual([["friends", "friends", "friends"]]);
-      expect(alert(setting(tab, STREAK))).toBeUndefined();
+      expect(stored(server)).toEqual([["friends", "friends"]]);
+      expect(alert(setting(tab, STATISTICS))).toBeUndefined();
     });
   });
 
   test("after a failed save the levels are those the server has", async () => {
     const { tab, server, recorder } = await openSettings();
-    server.sqlite.run("UPDATE profile_visibility SET streak = 'anyone'");
+    server.sqlite.run("UPDATE profile_visibility SET statistics = 'anyone'");
     recorder.intercept = ({ method }) =>
       method === "PUT" ? new Response(null, { status: 500 }) : undefined;
 
-    await press(buttonNamed(group(tab, STREAK)!, "Ingen"));
+    await press(buttonNamed(group(tab, STATISTICS)!, "Ingen"));
 
-    expect(chosen(tab)).toEqual(["Alla", "Vänner", "Vänner"]);
-    expect(alert(setting(tab, STREAK))).toBe(FAILED);
+    expect(chosen(tab)).toEqual(["Alla", "Vänner"]);
+    expect(alert(setting(tab, STATISTICS))).toBe(FAILED);
   });
 
   test("one that couldn't be saved stays as it was, and says so by the item", async () => {
@@ -302,26 +300,26 @@ describe("who sees what", () => {
     recorder.intercept = ({ method }) =>
       method === "PUT" ? new Response(null, { status: 500 }) : undefined;
 
-    await press(buttonNamed(group(tab, STATISTICS)!, "Ingen"));
+    await press(buttonNamed(group(tab, RECENT_TRIPS)!, "Ingen"));
 
-    expect(chosen(tab)).toEqual(["Vänner", "Vänner", "Vänner"]);
-    expect(alert(setting(tab, STATISTICS))).toBe(FAILED);
-    expect(alert(setting(tab, STREAK))).toBeUndefined();
+    expect(chosen(tab)).toEqual(["Vänner", "Vänner"]);
+    expect(alert(setting(tab, RECENT_TRIPS))).toBe(FAILED);
+    expect(alert(setting(tab, STATISTICS))).toBeUndefined();
 
     recorder.intercept = undefined;
-    await press(buttonNamed(group(tab, STATISTICS)!, "Ingen"));
-    expect(alert(setting(tab, STATISTICS))).toBeUndefined();
-    expect(chosen(tab)).toEqual(["Vänner", "Ingen", "Vänner"]);
+    await press(buttonNamed(group(tab, RECENT_TRIPS)!, "Ingen"));
+    expect(alert(setting(tab, RECENT_TRIPS))).toBeUndefined();
+    expect(chosen(tab)).toEqual(["Vänner", "Ingen"]);
   });
 
   test("an account that turns out not to have been asked is asked", async () => {
     const { tab, server } = await openSettings();
     server.sqlite.run("DELETE FROM profile_visibility");
 
-    await press(buttonNamed(group(tab, STREAK)!, "Alla"));
+    await press(buttonNamed(group(tab, STATISTICS)!, "Alla"));
 
     expect(question(tab)).not.toBeNull();
-    expect(group(tab, STREAK)).toBeNull();
+    expect(group(tab, STATISTICS)).toBeNull();
     expect(document.activeElement?.textContent).toBe("Konto");
     expect(stored(server)).toEqual([]);
   });
@@ -342,6 +340,6 @@ describe("who sees what", () => {
 
     expect(tab.textContent).toContain("Ändra");
     expect(question(tab)).toBeNull();
-    expect(group(tab, STREAK)).toBeNull();
+    expect(group(tab, STATISTICS)).toBeNull();
   });
 });

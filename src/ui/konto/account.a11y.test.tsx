@@ -29,7 +29,7 @@ const account = {
   createdAt: 0,
   passkeys: [],
   otherSessions: 2,
-  profile: { streak: "friends", statistics: "friends", recentTrips: "friends" } as const,
+  profile: { statistics: "friends", recentTrips: "friends" } as const,
 };
 
 const step = (heading: string, body: ReactNode) => (
@@ -146,9 +146,9 @@ const states: Record<string, ReactNode> = {
     />,
   ),
   "signed in": signedIn(account),
-  "each level of who sees what": signedIn({
+  "the other levels of who sees what": signedIn({
     ...account,
-    profile: { streak: "nobody", statistics: "friends", recentTrips: "anyone" },
+    profile: { statistics: "nobody", recentTrips: "anyone" },
   }),
   "the question about a profile": signedIn({ ...account, profile: null }),
   "confirming who is there": step(

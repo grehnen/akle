@@ -181,8 +181,8 @@ async function signedInDevice(
       // As a sign-up leaves it; delete the row for an account that hasn't been asked.
       db
         .prepare(
-          `INSERT INTO profile_visibility (account_id, streak, statistics, recent_trips, answered_at)
-           VALUES (?1, 'friends', 'friends', 'friends', ?2)`,
+          `INSERT INTO profile_visibility (account_id, statistics, recent_trips, answered_at)
+           VALUES (?1, 'friends', 'friends', ?2)`,
         )
         .bind(account.id, now),
     ]);

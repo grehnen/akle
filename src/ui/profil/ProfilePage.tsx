@@ -15,7 +15,7 @@ import { friendRequestError, friendshipError, visibilityNote } from "../konto/me
 import { SettingGroup } from "../konto/Setting";
 import { ACCOUNT_PATH, SETTINGS_PATH } from "../paths";
 import { SignedOutNote } from "../SignedOutNote";
-import { FigureList, StatsFigures } from "../StatsPanel";
+import { StatsFigures } from "../StatsPanel";
 import { RowOutcome } from "../TripLeaderboardPanel";
 import "../konto/AccountPage.css";
 import "./ProfilePage.css";
@@ -279,8 +279,8 @@ function Relation({
 
 /** What the reply has, which is all the viewer may know of: nothing says that there is more. */
 function ProfileItems({ profile }: { profile: ProfileResponse }) {
-  const { username, streak, statistics, recentTrips } = profile;
-  if (streak === undefined && statistics === undefined && recentTrips === undefined) {
+  const { username, statistics, recentTrips } = profile;
+  if (statistics === undefined && recentTrips === undefined) {
     return <p className="account-lead">{username} delar inget med dig.</p>;
   }
   /** To the holder: whom the item is shown to. */
@@ -290,16 +290,6 @@ function ProfileItems({ profile }: { profile: ProfileResponse }) {
     );
   return (
     <>
-      {streak !== undefined && (
-        <SettingGroup heading="Svit">
-          {shownTo("streak")}
-          <div className="account-setting">
-            <div className="stats">
-              <FigureList className="stats-figures" figures={[["Nuvarande svit", streak]]} />
-            </div>
-          </div>
-        </SettingGroup>
-      )}
       {statistics !== undefined && (
         <SettingGroup heading="Statistik">
           {shownTo("statistics")}

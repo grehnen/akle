@@ -144,19 +144,19 @@ describe("the privacy notice", () => {
       ],
       [
         "what a profile can show, and to whom",
-        "om det syns för dina vänner, för alla eller inte för någon: din nuvarande svit din statistik: samma siffror som under Statistik i spelet, utom den nuvarande sviten hur det gick på dina 10 senaste dagliga resor",
+        "om det syns för dina vänner, för alla eller inte för någon: din statistik: samma siffror som under Statistik i spelet, även din nuvarande svit hur det gick på dina 10 senaste dagliga resor",
       ],
       [
         "that every profile item starts at friends",
         "syns allt detta för dina vänner men inte för andra, tills du ändrar det.",
       ],
       [
-        "that recent trips can give away a hidden streak",
-        "Den som ser dina senaste dagliga resor kan ofta räkna ut din svit, även om du döljer den.",
+        "that recent trips can give away the streak even with the statistics hidden",
+        "Den som ser dina senaste dagliga resor kan ofta räkna ut din svit, även om du döljer din statistik.",
       ],
       [
-        "that the streak and statistics can give away today's result",
-        "Sviten och statistiken räknar med dagens resa så snart den har synkats. Den som följer dem kan därför räkna ut hur det gick för dig i dag.",
+        "that the statistics can give away today's result",
+        "Statistiken räknar med dagens resa så snart den har synkats. Den som följer statistiken kan därför räkna ut hur det gick för dig i dag.",
       ],
       [
         "that anyone includes people without an account",

@@ -28,11 +28,6 @@
   max-width: none;
 }
 
-/* Without the current streak there are three, and the streak on its own is as wide as one of them. */
-.profile-page .stats-figures:not(.stats-figures-minor) {
-  grid-template-columns: repeat(3, 1fr);
-}
-
 .profile-trips {
   font-variant-numeric: tabular-nums;
 }

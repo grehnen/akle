@@ -777,19 +777,21 @@ describe("the account", () => {
   test("a slow change of username keeps what was changed meanwhile", async () => {
     const { recorder, tab } = await asAda();
     const settings = await openSettings(tab);
-    const streak = settings.querySelector<HTMLElement>('[aria-label="Vem ser din svit?"]')!;
+    const statistics = settings.querySelector<HTMLElement>(
+      '[aria-label="Vem ser din statistik?"]',
+    )!;
     const sent = Promise.withResolvers<undefined>();
     recorder.intercept = ({ path }) =>
       path === "/api/account/username" ? sent.promise : undefined;
 
     await click(buttonNamed(settings, "Ändra användarnamn"));
     await submit(settings, "Ada Åkare");
-    await click(buttonNamed(streak, "Alla"));
+    await click(buttonNamed(statistics, "Alla"));
     sent.resolve(undefined);
     await settle();
 
     expect(signedInName(tab)).toBe("Ada Åkare");
-    expect(streak.querySelector('[aria-pressed="true"]')?.textContent).toBe("Alla");
+    expect(statistics.querySelector('[aria-pressed="true"]')?.textContent).toBe("Alla");
   });
 
   test("the other devices can be signed out", async () => {

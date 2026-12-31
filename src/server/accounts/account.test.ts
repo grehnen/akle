@@ -56,7 +56,7 @@ describe("GET /api/account", () => {
         { id: "key-2", createdAt: 3, lastUsedAt: null },
       ],
       otherSessions: 1,
-      profile: { streak: "friends", statistics: "friends", recentTrips: "friends" },
+      profile: { statistics: "friends", recentTrips: "friends" },
     });
     expect(await status(server, old)).toBe(401);
   });
@@ -71,7 +71,7 @@ describe("every account route", () => {
       ["GET", "/api/account"],
       ["PUT", "/api/account/username"],
       ["POST", "/api/account/profile"],
-      ["PUT", "/api/account/profile/streak"],
+      ["PUT", "/api/account/profile/statistics"],
       ["GET", "/api/account/export"],
       ["DELETE", "/api/account"],
       ["DELETE", "/api/account/sessions"],
@@ -329,7 +329,6 @@ describe("GET /api/account/export", () => {
       },
       invite: { token: "invite-token", expiresAt: new Date(DEC_20 + DAY).toISOString() },
       profile: {
-        streak: "friends",
         statistics: "friends",
         recentTrips: "friends",
         answeredAt: RECEIVED,

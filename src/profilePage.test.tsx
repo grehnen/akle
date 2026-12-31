@@ -50,7 +50,6 @@ const show = (server: Server, { id }: SignedInDevice, chosen: Partial<ProfileVis
   }
 };
 const everyItem = (visibility: Visibility): ProfileVisibility => ({
-  streak: visibility,
   statistics: visibility,
   recentTrips: visibility,
 });
@@ -96,7 +95,7 @@ async function open(
   return { tab, storage, recorder, profileCalls };
 }
 
-const ALL = ["Svit", "Statistik", "Senaste dagliga resor"];
+const ALL = ["Statistik", "Senaste dagliga resor"];
 
 describe("what each viewer sees", () => {
   test("a friend sees what is for friends", async () => {
@@ -113,18 +112,18 @@ describe("what each viewer sees", () => {
     expect(items(tab)).toEqual(ALL);
     expect(text(tab)).toContain("Ni är vänner.");
     expect(buttons(tab)).toEqual([]);
-    expect(group(tab, "Svit").querySelector("dl")?.textContent).toBe("Nuvarande svit5");
-    const figures = [...group(tab, "Statistik").querySelectorAll("dt")].map(
+    const figures = [...group(tab, "Statistik").querySelectorAll("dl > div")].map(
       (each) => each.textContent,
     );
     expect(figures).toEqual([
-      "Spelade",
-      "Vinst %",
-      "Längsta svit",
-      "Perfekt %",
-      "Utan ledtråd %",
-      "Ledtrådar",
-      "Senaste 10",
+      "Spelade6",
+      "Vinst %83",
+      "Nuvarande svit5",
+      "Längsta svit5",
+      "Perfekt %67",
+      "Utan ledtråd %83",
+      "Ledtrådar1",
+      "Senaste 1083",
     ]);
     expect(
       [...group(tab, "Senaste dagliga resor").querySelectorAll("li")].map(
@@ -158,12 +157,14 @@ describe("what each viewer sees", () => {
 
   test("anyone sees what is for anyone, without an account, and nothing says there is more", async () => {
     const server = api();
-    show(server, await ada(server), { streak: "anyone" });
+    show(server, await ada(server), { recentTrips: "anyone" });
 
     const { tab } = await open(server, undefined);
 
-    expect(items(tab)).toEqual(["Svit"]);
-    expect(text(tab)).toBe("AdaLogga in för att skicka en vänförfrågan.SvitNuvarande svit5");
+    expect(items(tab)).toEqual(["Senaste dagliga resor"]);
+    expect(text(tab)).toBe(
+      "AdaLogga in för att skicka en vänförfrågan.Senaste dagliga resorResa #55+1Resa #54PerfektResa #53PerfektResa #52PerfektResa #51PerfektResa #501 ifrån 💡med ledtrådar",
+    );
     expect(links(tab)).toEqual([["Logga in", "/konto"]]);
   });
 
@@ -174,14 +175,16 @@ describe("what each viewer sees", () => {
     const { tab } = await open(server, undefined);
 
     expect(items(tab)).toEqual(ALL);
-    expect(group(tab, "Svit").querySelector("dd")?.textContent).toBe("0");
+    expect(group(tab, "Statistik").querySelector("dl")?.textContent).toBe(
+      "Spelade0Vinst %0Nuvarande svit0Längsta svit0",
+    );
     expect(text(tab)).toContain("Inga resor än.");
   });
 
   test("the holder sees everything, and whom each item is shown to", async () => {
     const server = api();
     const holder = await ada(server);
-    show(server, holder, { streak: "anyone", recentTrips: "nobody" });
+    show(server, holder, { statistics: "anyone", recentTrips: "nobody" });
 
     const { tab } = await open(server, holder);
 
@@ -189,7 +192,6 @@ describe("what each viewer sees", () => {
     const notes = [...page(tab).querySelectorAll(".profile-visibility")];
     expect(notes.map((each) => each.textContent)).toEqual([
       "Syns för alla, även utan konto",
-      "Syns för dina vänner",
       "Syns bara för dig",
     ]);
     expect(links(tab)).toEqual([["Ändra vem som ser vad", "/konto/installningar"]]);
@@ -262,7 +264,7 @@ describe("a profile that can't be shown", () => {
 
   test("an unreachable server can be tried again", async () => {
     const server = api();
-    show(server, await ada(server), { streak: "anyone" });
+    show(server, await ada(server), { statistics: "anyone" });
     const recorder = recordingFetch(server);
     recorder.intercept = () => new Response(null, { status: 503 });
     const tab = await openTab(memoryStorage(), recorder.fetch, {
@@ -284,7 +286,7 @@ describe("a profile that can't be shown", () => {
     recorder.intercept = undefined;
     await press(buttonNamed(page(tab), "Försök igen"));
     expect(heading(tab)).toBe("Ada");
-    expect(items(tab)).toEqual(["Svit"]);
+    expect(items(tab)).toEqual(["Statistik"]);
     expect(document.activeElement).toBe(page(tab).querySelector("h2"));
   });
 });
@@ -410,7 +412,7 @@ describe("a session that is over", () => {
   test("the profile is shown as to anyone, with a way to log in again", async () => {
     const server = api();
     const holder = await ada(server);
-    show(server, holder, { streak: "anyone" });
+    show(server, holder, { statistics: "anyone" });
     const bo = await server.signIn("Bo");
     await ask(server, holder, bo);
     await ask(server, bo, holder);
@@ -420,7 +422,7 @@ describe("a session that is over", () => {
 
     expect(alert(tab)).toBe("Du är utloggad. Logga in igen.");
     expect(heading(tab)).toBe("Ada");
-    expect(items(tab)).toEqual(["Svit"]);
+    expect(items(tab)).toEqual(["Statistik"]);
     // Bo may well be a friend: nothing offers to ask Ada.
     expect(links(tab)).toEqual([["Logga in igen", "/konto"]]);
     expect(profileCalls().at(-1)?.headers).toEqual({});
@@ -519,7 +521,7 @@ describe("going from one profile to another", () => {
 
   test("each shows its own, and a late answer for the first is dropped", async () => {
     const server = api();
-    show(server, await ada(server), { streak: "anyone" });
+    show(server, await ada(server), { statistics: "anyone" });
     await server.signIn("Bo");
     const late = Promise.withResolvers<undefined>();
     const recorder = recordingFetch(server);
@@ -543,7 +545,7 @@ describe("going from one profile to another", () => {
     await goTo("/profil?namn=Ada");
     await settle();
     expect(heading(tab)).toBe("Ada");
-    expect(items(tab)).toEqual(["Svit"]);
+    expect(items(tab)).toEqual(["Statistik"]);
 
     await goTo("/profil");
     await settle();
@@ -581,10 +583,9 @@ describe("the question about the profile in the header", () => {
     forgetAnswer(server, holder);
     const opened = await open(server, holder, "", { path: "/" });
     expect(icon(opened.tab).querySelector(".account-dot")).not.toBeNull();
-    server.sqlite.run(
-      "INSERT INTO profile_visibility VALUES (?, 'nobody', 'nobody', 'nobody', 0)",
-      [holder.id],
-    );
+    server.sqlite.run("INSERT INTO profile_visibility VALUES (?, 'nobody', 'nobody', 0)", [
+      holder.id,
+    ]);
     const syncs = () =>
       opened.recorder.calls().filter((call) => call === "POST /api/account/sync").length;
     return { ...opened, syncs };
@@ -673,9 +674,9 @@ test("from the question to what a friend, a stranger and anyone see", async () =
   expect(await seenBy(undefined)).toEqual([]);
 
   const { tab: settings } = await open(server, holder, "", { path: "/konto/installningar" });
-  const streak = settings.querySelector<HTMLElement>('[aria-label="Vem ser din svit?"]')!;
-  await press(buttonNamed(streak, "Alla"));
-  expect(await seenBy(undefined)).toEqual(["Svit"]);
-  expect(await seenBy(cy)).toEqual(["Svit"]);
+  const statistics = settings.querySelector<HTMLElement>('[aria-label="Vem ser din statistik?"]')!;
+  await press(buttonNamed(statistics, "Alla"));
+  expect(await seenBy(undefined)).toEqual(["Statistik"]);
+  expect(await seenBy(cy)).toEqual(["Statistik"]);
   expect(await seenBy(bo)).toEqual(ALL);
 });
