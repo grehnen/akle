@@ -24,6 +24,9 @@ const failed = (message: string): FieldError => ({ message, valueRefused: false 
 
 const UNREACHABLE = "Åkles server går inte att nå. Kontrollera anslutningen och försök igen.";
 
+/** Why a choice about the profile still stands as it was. */
+export const NOT_SAVED = "Det gick inte att spara just nu. Försök igen.";
+
 export const NO_ADDRESS = refusedValue("Skriv en giltig mejladress.");
 export const NOT_A_CODE = refusedValue(`Koden har ${LOGIN_CODE_DIGITS} siffror.`);
 export const CODE_GONE = refusedValue("Koden gäller inte längre. Skicka en ny.");

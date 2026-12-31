@@ -5,12 +5,15 @@ export function ViewSwitch<View extends string>({
   label,
   views,
   chosen,
+  busy,
   onChoose,
 }: {
   /** What the choice is of, for screen readers. */
   label: string;
   views: readonly { view: View; name: string }[];
   chosen: View;
+  /** While a choice is being saved; `onChoose` must then do nothing. */
+  busy?: boolean;
   onChoose: (view: View) => void;
 }) {
   return (
@@ -20,6 +23,7 @@ export function ViewSwitch<View extends string>({
           key={view}
           type="button"
           aria-pressed={view === chosen}
+          aria-disabled={busy}
           onClick={() => onChoose(view)}
         >
           {name}

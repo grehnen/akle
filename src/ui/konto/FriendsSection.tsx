@@ -19,7 +19,8 @@ import {
 import { NICKNAME_MAX_CODE_UNITS } from "../../engine/nickname";
 import type { ApiReply } from "../../globalStats/apiClient";
 import { CopyLinkButton } from "../CopyLinkButton";
-import { ACCOUNT_PATH } from "../paths";
+import { AppLink } from "../AppLink";
+import { ACCOUNT_PATH, profilePath } from "../paths";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Field, useFieldError } from "./Field";
 import { dateAndTime } from "./dateAndTime";
@@ -200,7 +201,7 @@ export function FriendsSection({
           </PlayerList>
         )}
         {friends.length > 0 ? (
-          <PlayerList heading="Dina vänner" players={friends}>
+          <PlayerList heading="Dina vänner" players={friends} linked>
             {(player) => ask("remove", player, "Ta bort", `Ta bort ${player.username}`)}
           </PlayerList>
         ) : (
@@ -347,7 +348,7 @@ function Consequences({ question, linkIsOpen }: { question: Question; linkIsOpen
     <>
       <p>
         {question.kind === "remove"
-          ? `Ni syns inte längre under Vänner på varandras topplistor. ${username} får inget meddelande.`
+          ? `Ni syns inte längre under Vänner på varandras topplistor, och ser inte det som bara är för vänner på varandras profiler. ${username} får inget meddelande.`
           : `${username} får inte veta att du har sagt nej, och kan inte fråga dig igen. Du kan själv skicka en förfrågan senare.`}
       </p>
       {linkIsOpen && (
@@ -360,10 +361,13 @@ function Consequences({ question, linkIsOpen }: { question: Question; linkIsOpen
 function PlayerList<T extends AccountName>({
   heading,
   players,
+  linked = false,
   children,
 }: {
   heading: string;
   players: T[];
+  /** Whether each name leads to the player's profile. */
+  linked?: boolean;
   /** What can be done with each. */
   children: (player: T) => ReactNode;
 }) {
@@ -372,7 +376,15 @@ function PlayerList<T extends AccountName>({
       <ul className="account-list" aria-label={heading}>
         {players.map((player) => (
           <li key={player.id}>
-            <p>{player.username}</p>
+            <p>
+              {linked ? (
+                <AppLink className="account-link" href={profilePath(player.username)}>
+                  {player.username}
+                </AppLink>
+              ) : (
+                player.username
+              )}
+            </p>
             <div className="account-actions">{children(player)}</div>
           </li>
         ))}
