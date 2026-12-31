@@ -48,22 +48,43 @@ describe("a leaderboard row", () => {
     expect(rules).toMatch(/\.leaderboard-name-text \{[^}]*text-overflow: ellipsis;/);
   });
 
-  test("underlines an account's name, and no Smeknamn that is the same", () => {
+  test("links an account's name to its profile, and no Smeknamn that is the same", () => {
     const rows = [row({ name: "Ada", account: true }), row({ rank: 2, name: "Ada" })];
     const [account, player] = render({ players: 2, rows, own: null, nickname: null })
       .split("<li")
       .slice(1);
 
-    expect(account).toMatch(/class="leaderboard-account">.*<button[^>]*>Ada<\/button>/);
-    expect(player).not.toContain("leaderboard-account");
+    expect(account).toContain(
+      '<span class="leaderboard-account"><a href="/profil?namn=Ada" title="Ada">Ada</a></span>',
+    );
+    expect(player).not.toContain("<a");
     expect(player).toContain('<span class="leaderboard-name-text" title="Ada">Ada</span>');
   });
 
-  test("underlines the player's own name below the top rows too", () => {
+  test("encodes a username in its profile's address", () => {
+    const rows = [row({ name: "Åsa & Bo+1 #2", account: true })];
+
+    expect(render({ players: 1, rows, own: null, nickname: null })).toContain(
+      'href="/profil?namn=%C3%85sa%20%26%20Bo%2B1%20%232"',
+    );
+  });
+
+  test("cuts a long username with an ellipsis, the whole name in its title", async () => {
+    const long = "EttMycketLångtAnvändarnamnSomInteFår";
+    const rows = [row({ name: long, account: true })];
+
+    expect(render({ players: 1, rows, own: null, nickname: null })).toContain(
+      ` title="${long}">${long}</a>`,
+    );
+    const css = await Bun.file(new URL("./Leaderboard.css", import.meta.url)).text();
+    expect(css).toMatch(/\.leaderboard-account a \{[^}]*text-overflow: ellipsis;/);
+  });
+
+  test("links the player's own name below the top rows too", () => {
     const own = row({ rank: 22, you: true, name: "Ada", account: true });
 
     expect(render({ players: 22, rows: [row({})], own, nickname: "Ada" })).toContain(
-      'class="leaderboard-account"',
+      'href="/profil?namn=Ada"',
     );
   });
 

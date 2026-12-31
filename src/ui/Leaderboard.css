@@ -59,24 +59,21 @@
   text-overflow: ellipsis;
 }
 
-/* An account's name, underlined as a link in full; the bubble of its tooltip isn't cut with it. */
-.leaderboard-account,
-.leaderboard-account .tooltip {
+.leaderboard-account {
   min-width: 0;
   display: flex;
 }
 
-.leaderboard-account .tooltip-trigger {
-  min-width: 0;
+/* An account's name links to its profile. The link is as tall as its row, for touch, without making
+   the row taller. */
+.leaderboard-account a {
+  min-width: 1.5rem;
+  margin-block: -0.35rem;
+  padding-block: 0.35rem;
   overflow: hidden;
+  color: inherit;
   text-overflow: ellipsis;
-  text-decoration: underline;
   text-underline-offset: 0.2em;
-  cursor: pointer;
-}
-
-.leaderboard-account .tooltip-bubble {
-  padding: 0.25rem 0.5rem;
 }
 
 .leaderboard-you {
