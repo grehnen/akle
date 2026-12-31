@@ -5,7 +5,14 @@ const LETTER_FOLDS: Record<string, string> = {
   ß: "ss",
 };
 
-const foldedCharacters = new Map<string, string>();
+/**
+ * Only characters before this one, which end with Latin Extended-B, have their folding remembered.
+ * Anyone can ask for a profile by any name, so remembering every character would fill the memory.
+ */
+const FIRST_NOT_REMEMBERED = "\u0250";
+
+/** Foldings already worked out; exported for its test. */
+export const foldedCharacters = new Map<string, string>();
 
 /** One lower-case character folded: æ, ø and ß spelled out, accents but å, ä, ö dropped. */
 function foldCharacter(character: string): string {
@@ -13,7 +20,7 @@ function foldCharacter(character: string): string {
   if (folded === undefined) {
     const latin = LETTER_FOLDS[character] ?? character;
     folded = "åäö".includes(latin) ? latin : latin.normalize("NFD").replace(/\p{M}/gu, "");
-    foldedCharacters.set(character, folded);
+    if (character < FIRST_NOT_REMEMBERED) foldedCharacters.set(character, folded);
   }
   return folded;
 }
