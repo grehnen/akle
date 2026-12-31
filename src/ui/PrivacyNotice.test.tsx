@@ -134,9 +134,34 @@ describe("the privacy notice", () => {
         "utom det här: hashen av kakans innehåll, uppgifterna om mejlade koder, påbörjade försök att lägga till en passkey och vänförfrågningar du har tagit bort.",
       ],
       ["that a declined request reads as waiting", "står den som väntande i exporten"],
+      [
+        "the stored profile choices",
+        "vem som får se vad på din profil, och när du svarade på frågan om det eller skapade kontot",
+      ],
+      [
+        "that accounts from before profiles are asked first",
+        "Hade du redan ett konto när profilerna kom frågar appen dig först, och tills du har svarat ser andra bara ditt användarnamn på din profil.",
+      ],
+      [
+        "what a profile can show, and to whom",
+        "om det syns för dina vänner, för alla eller inte för någon: din nuvarande svit din statistik: samma siffror som under Statistik i spelet, utom den nuvarande sviten hur det gick på dina 10 senaste dagliga resor",
+      ],
+      [
+        "that every profile item starts at friends",
+        "syns allt detta för dina vänner men inte för andra, tills du ändrar det.",
+      ],
+      [
+        "that anyone includes people without an account",
+        "Alla betyder alla som öppnar sidan, även utan konto",
+      ],
+      ["what friends see", "På din profil ser de det du visar för vänner eller för alla."],
       ["how an emailed request is confirmed", "skriver först till kontots adress och väntar"],
     ])("tells %s", (_, wording) => {
       expect(notice).toContain(wording);
+    });
+
+    test("no longer says friends can't see the streak or statistics", () => {
+      expect(notice).not.toContain("varken din svit");
     });
   });
 

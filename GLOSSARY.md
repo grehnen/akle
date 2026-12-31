@@ -177,7 +177,7 @@ The share of a daily trip's pool whose result is as good as a player's or better
 _Avoid_: Rank, placement, Standing
 
 **Leaderboard** (in the UI: _Topplista_):
-A pool ranked from best to worst, with one result for every opted-in player: their first, which for an **account** is the first to reach it from any of its devices. Each is shown under the player's username or nickname, or as _Anonym_, a username underlined unless the **board scope** is _Vänner_. A free-play trip link's ranks by wins, score and time, an itinerary link's by Standing, and tied results share a rank. A daily trip's ranks by outcome, then fewer hints, then whose result reached the server first; a backfilled result counts as finished when it was sent.
+A pool ranked from best to worst, with one result for every opted-in player: their first, which for an **account** is the first to reach it from any of its devices. Each is shown under the player's username or nickname, or as _Anonym_, a username underlined, as a link to its **profile**. A free-play trip link's ranks by wins, score and time, an itinerary link's by Standing, and tied results share a rank. A daily trip's ranks by outcome, then fewer hints, then whose result reached the server first; a backfilled result counts as finished when it was sent.
 _Avoid_: High score list, ranking, scoreboard
 
 **Nickname** (in the UI: _Smeknamn_):
@@ -186,11 +186,23 @@ _Avoid_: Display name, handle, alias, username (an account's)
 
 **Account** (in the UI: _konto_):
 An optional identity a player can sign in to on several devices, proved by an email address or a **passkey**. It is one player on every leaderboard, always opted in, with a **username**, a synced history and **friends**; its first result counts in each pool. Playing never needs one.
-_Avoid_: User, profile, membership
+_Avoid_: User, membership
 
 **Username** (in the UI: _användarnamn_):
 The name an **account** is shown by on every leaderboard and found by when others want to be friends: required, changeable, and unique whatever its letter case, accents (but for å, ä and ö), spaces, hyphens and underscores. Another player's **nickname** may be the same, so leaderboards mark which names are usernames.
 _Avoid_: Nickname (for an account's), handle, display name
+
+**Profile** (in the UI: _profil_):
+The page about one **account**, found by its **username**, that anyone can open. It always shows the username, and of its **profile items** those the viewer may see.
+_Avoid_: Account page (where the holder manages the account), user page
+
+**Profile item**:
+One of the three things a **profile** can show besides the username: the current **streak**; the **personal stats** without it; and how the 10 latest finished daily trips before today's went, never with their guesses. All three cover only **synced** trips.
+_Avoid_: Section, field
+
+**Visibility** (in the UI: _Ingen_ / _Vänner_ / _Alla_):
+Whom an **account** shows a **profile item** to: nobody, its **friends**, or anyone who opens the profile, with or without an account. Every item starts at friends, but an account from before profiles shows none until its holder has answered whether to.
+_Avoid_: Privacy level, sharing, board scope (whom a leaderboard ranks)
 
 **Login code** (in the UI: _kod_):
 The digits emailed to an address to prove that whoever asked can read its mail, usable once, for a short time and only in the browser that asked. The right one signs in to the address's **account**, or lets the player create it.
@@ -221,7 +233,7 @@ To sign in to another **account** than the device last had without merging: the 
 _Avoid_: Park, archive, switch profile
 
 **Friend** (in the UI: _vän_):
-An **account** another account has agreed with that each may see the other in its **board scope** _Vänner_. It always goes both ways, and either can end it.
+An **account** another account has agreed with that each may see the other in its **board scope** _Vänner_, and what its **profile** shows friends. It always goes both ways, and either can end it.
 _Avoid_: Contact, follower
 
 **Friend request** (in the UI: _vänförfrågan_):

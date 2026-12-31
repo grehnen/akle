@@ -223,12 +223,17 @@ function AccountSection() {
           dina vänner, dina vänförfrågningar och din vänlänk, med när ni blev vänner, när en
           förfrågan skickades eller nekades och när länken går ut
         </li>
+        <li>
+          vem som får se vad på din profil, och när du svarade på frågan om det eller skapade kontot
+        </li>
       </ul>
       <p>
         Uppgifterna används bara till att logga in dig, synka din statistik, hålla reda på dina
-        vänner och visa global statistik och topplistor. När du väljer{" "}
-        <em>Skapa konto och gå med</em> samtycker du till det. Konton är, precis som global
-        statistik, till för dig som är 13 år eller äldre.
+        vänner, visa din profil för dem du har valt och visa global statistik och topplistor. När du
+        väljer <em>Skapa konto och gå med</em> samtycker du till det. Hade du redan ett konto när
+        profilerna kom frågar appen dig först, och tills du har svarat ser andra bara ditt
+        användarnamn på din profil. Konton är, precis som global statistik, till för dig som är 13
+        år eller äldre.
       </p>
 
       <h4>Mejladressen och koden</h4>
@@ -288,17 +293,53 @@ function AccountSection() {
         färdigspelad och vilket konto den hade innan.
       </p>
 
+      <h4>Din profil</h4>
+      <p>
+        Varje konto har en profil med en egen adress. Alla som öppnar den ser ditt användarnamn. För
+        resten väljer du själv, en sak i taget, om det syns för dina vänner, för alla eller inte för
+        någon:
+      </p>
+      <ul>
+        <li>din nuvarande svit</li>
+        <li>
+          din statistik: samma siffror som under <em>Statistik</em> i spelet, utom den nuvarande
+          sviten
+        </li>
+        <li>
+          hur det gick på dina 10 senaste dagliga resor och hur många ledtrådar du tog, men aldrig
+          vilka kommuner du gissade på. Dagens resa är inte med.
+        </li>
+      </ul>
+      <p>
+        När du skapar ett konto, eller svarar ja på frågan om din profil, syns allt detta för dina
+        vänner men inte för andra, tills du ändrar det.
+      </p>
+      <p>
+        Alla betyder alla som öppnar sidan, även utan konto och utan att ha gått med i global
+        statistik. Vi ber sökmotorer att inte ta med profiler, men vi kan inte hindra någon från att
+        spara eller sprida det de ser.
+      </p>
+      <p>
+        Profilen bygger på de resor som har synkats till kontot. Den som inte får se något får bara
+        veta att du inte delar något, inte varför.
+      </p>
+      <p>
+        Du ändrar vem som ser vad på kontosidan, och det gäller direkt. Byter du användarnamn slutar
+        den gamla adressen att fungera. Tar någon annan namnet leder den till deras profil.
+      </p>
+
       <h4>Vad andra spelare ser</h4>
       <ul>
         <li>
           Ditt användarnamn står vid dina resultat på topplistorna. Med ett konto kan du inte vara{" "}
-          <em>Anonym</em>. Namnet är understruket där, så att andra ser att det hör till ett konto.
-          Ett smeknamn får vara likadant som ditt användarnamn, men stryks inte under.
+          <em>Anonym</em>. Namnet är understruket där och leder till din profil, så att andra ser
+          att det hör till ett konto. Ett smeknamn får vara likadant som ditt användarnamn, men
+          stryks inte under.
         </li>
         <li>
-          Den som kan ditt användarnamn kan skicka en vänförfrågan till dig, och ser då att namnet
-          finns. Ni blir vänner först om du säger ja. Säger du nej får den andra inte veta det, utan
-          ser att förfrågan väntar.
+          Den som kan ditt användarnamn kan öppna din profil och skicka en vänförfrågan till dig,
+          och ser då att namnet finns. Ni blir vänner först om du säger ja. Säger du nej får den
+          andra inte veta det, utan ser att förfrågan väntar.
         </li>
         <li>
           Alla som har din vänlänk ser ditt användarnamn. Den som är inloggad kan också bli din vän
@@ -307,8 +348,8 @@ function AccountSection() {
         </li>
         <li>
           Vänner ser varandras användarnamn i sina vänlistor och kan visa topplistor med bara
-          vänner. De ser inga resultat som inte också finns på de vanliga topplistorna, och varken
-          din svit eller din övriga statistik.
+          vänner. Där ser de inga resultat som inte också finns på de vanliga topplistorna. På din
+          profil ser de det du visar för vänner eller för alla.
         </li>
         <li>Ingen annan spelare ser din mejladress eller hashen av den.</li>
       </ul>
@@ -349,9 +390,10 @@ function AccountSection() {
 
       <h4>Exportera, ändra och radera</h4>
       <p>
-        På <AppLink href={SETTINGS_PATH}>kontosidan</AppLink> kan du byta användarnamn, exportera
-        dina uppgifter som en JSON-fil och radera kontot. Det går inte att lämna global statistik
-        och ha kvar kontot: vill du ta tillbaka ditt samtycke raderar du det.
+        På <AppLink href={SETTINGS_PATH}>kontosidan</AppLink> kan du byta användarnamn, välja vem
+        som ser vad på din profil, exportera dina uppgifter som en JSON-fil och radera kontot. Det
+        går inte att lämna global statistik och ha kvar kontot: vill du ta tillbaka ditt samtycke
+        raderar du det.
       </p>
       <p>
         Exporten har med allt som servern har sparat om kontot, även vänförfrågningar du har sagt
