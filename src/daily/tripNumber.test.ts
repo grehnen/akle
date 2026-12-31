@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { latestPlayedTripNumber, tripNumberOn } from "./tripNumber";
+import { latestPlayedTripNumber, tripNumberInSweden, tripNumberOn } from "./tripNumber";
 
 const epoch = "2026-10-01";
 
@@ -23,6 +23,21 @@ describe("tripNumberOn", () => {
     expect(tripNumberOn(new Date(2026, 9, 25, 12, 0), epoch)).toBe(25);
     expect(tripNumberOn(new Date(2027, 2, 28, 12, 0), epoch)).toBe(179);
     expect(tripNumberOn(new Date(2027, 9, 1, 0, 0), epoch)).toBe(366);
+  });
+});
+
+describe("tripNumberInSweden", () => {
+  test("a new trip starts at midnight in Sweden, in summer time as in winter time", () => {
+    expect(tripNumberInSweden(new Date("2026-10-21T21:59:59Z"), epoch)).toBe(21);
+    expect(tripNumberInSweden(new Date("2026-10-21T22:00:00Z"), epoch)).toBe(22);
+    expect(tripNumberInSweden(new Date("2026-12-20T22:59:59Z"), epoch)).toBe(81);
+    expect(tripNumberInSweden(new Date("2026-12-20T23:00:00Z"), epoch)).toBe(82);
+  });
+
+  test("counts the day summer time ends as one day", () => {
+    expect(tripNumberInSweden(new Date("2026-10-24T22:00:00Z"), epoch)).toBe(25);
+    expect(tripNumberInSweden(new Date("2026-10-25T22:59:59Z"), epoch)).toBe(25);
+    expect(tripNumberInSweden(new Date("2026-10-25T23:00:00Z"), epoch)).toBe(26);
   });
 });
 

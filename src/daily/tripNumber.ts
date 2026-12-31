@@ -8,6 +8,19 @@ export function tripNumberOn(now: Date, epoch: string): number {
   return tripNumberOnDay(now.getFullYear(), now.getMonth(), now.getDate(), epoch);
 }
 
+/** Today's trip number in Sweden, for the server, which doesn't know a player's time zone. */
+export function tripNumberInSweden(now: Date, epoch: string): number {
+  // Swedish dates are written YYYY-MM-DD.
+  const today = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Stockholm",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  const [year, month, day] = parseIsoDate(today);
+  return tripNumberOnDay(year, month - 1, day, epoch);
+}
+
 const earliestTimeZoneOffsetMilliseconds = 14 * 60 * 60 * 1000;
 
 /**
