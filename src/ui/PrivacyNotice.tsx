@@ -315,6 +315,11 @@ function AccountSection() {
         vänner men inte för andra, tills du ändrar det.
       </p>
       <p>
+        Den som ser dina senaste dagliga resor kan ofta räkna ut din svit, även om du döljer den.
+        Sviten och statistiken räknar med dagens resa så snart den har synkats. Den som följer dem
+        kan därför räkna ut hur det gick för dig i dag.
+      </p>
+      <p>
         Alla betyder alla som öppnar sidan, även utan konto och utan att ha gått med i global
         statistik. Vi ber sökmotorer att inte ta med profiler, men vi kan inte hindra någon från att
         spara eller sprida det de ser.
