@@ -7,6 +7,7 @@ const pages = [
   ["resplan.html", "Åkle – Resplan"],
   ["integritet.html", "Åkle – Integritetspolicy"],
   ["konto.html", "Åkle – Konto"],
+  ["profil.html", "Åkle – Profil"],
 ] as const;
 
 describe.each(pages)("%s", (file, title) => {
@@ -39,5 +40,13 @@ describe("integritet.html", () => {
 
     expect(fallback).toContain("Aktivera JavaScript för att läsa sidan och se e-postadressen.");
     expect(await html).not.toContain("@");
+  });
+});
+
+describe("profil.html", () => {
+  test("asks search engines to leave it out", async () => {
+    const html = await Bun.file(new URL("../profil.html", import.meta.url)).text();
+
+    expect(html).toContain('<meta name="robots" content="noindex" />');
   });
 });

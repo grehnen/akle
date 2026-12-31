@@ -236,6 +236,39 @@ describe("syncing the history", () => {
   });
 });
 
+describe("the question about the profile", () => {
+  test("is known after a sync, for that account only", async () => {
+    const server = api();
+    const ada = await server.signIn();
+    server.sqlite.run("DELETE FROM profile_visibility");
+    const device = deviceOf(server, ada);
+    expect(device.accountSync.asksAboutProfile()).toBe(false);
+
+    await device.accountSync.sync("load");
+    expect(device.accountSync.asksAboutProfile()).toBe(true);
+
+    keep(device.storage, "akle:account", { ...read(device.storage, "akle:account"), id: "other" });
+    expect(device.accountSync.asksAboutProfile()).toBe(false);
+  });
+
+  test("goes with the answer, and isn't asked by a server that doesn't know of it", async () => {
+    const server = api();
+    const ada = await server.signIn();
+    const device = deviceOf(server, ada);
+    await device.accountSync.sync("load");
+    expect(device.accountSync.asksAboutProfile()).toBe(false);
+
+    const older = createAccountSync({
+      storage: device.storage,
+      sender: device.sender,
+      fetch: async () =>
+        Response.json({ username: "Ada", revision: 0, friendRequests: 0, rejected: [] }),
+    });
+    expect(await older.sync("load")).toBe("synced");
+    expect(older.asksAboutProfile()).toBe(false);
+  });
+});
+
 describe("a session that has ended", () => {
   test("changes nothing on the device, and stops the syncs", async () => {
     const server = api();

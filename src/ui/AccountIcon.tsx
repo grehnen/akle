@@ -1,6 +1,9 @@
 import "./AccountIcon.css";
 
-/** A person, for the account page's button in the header; with a dot when friend requests wait. */
+/**
+ * A person, for the account page's button in the header; with a dot when something waits there for
+ * an answer: friend requests, or the question about the profile.
+ */
 export function AccountIcon({ dot }: { dot: boolean }) {
   return (
     <>

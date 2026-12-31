@@ -1,0 +1,38 @@
+/* With the classes of the account page, which it is drawn like. */
+.profile-page h2 {
+  overflow-wrap: anywhere;
+}
+
+.profile-page .account-step > .account-link {
+  align-self: center;
+}
+
+.profile-page .profile-befriend {
+  align-self: center;
+}
+
+.profile-page .profile-retry {
+  align-self: flex-start;
+}
+
+/* Whom an item is shown to, over the item. */
+.profile-page .profile-visibility {
+  padding-top: 0.75rem;
+}
+
+.profile-visibility + .account-setting {
+  padding-top: 0.5rem;
+}
+
+.profile-page .stats {
+  max-width: none;
+}
+
+/* Without the current streak there are three, and the streak on its own is as wide as one of them. */
+.profile-page .stats-figures:not(.stats-figures-minor) {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.profile-trips {
+  font-variant-numeric: tabular-nums;
+}

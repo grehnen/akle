@@ -1,14 +1,17 @@
 import { useId } from "react";
-import type { Stats } from "../progress/stats";
+import type { DistributionRow, Stats } from "../progress/stats";
 import { DistributionChart } from "./DistributionChart";
 import "./StatsPanel.css";
 
+/** `Stats` as they are shown: a profile's have no current streak and no row of today's. */
+type ShownStats = Omit<Stats, "currentStreak" | "distribution"> & {
+  currentStreak?: number;
+  distribution: (Omit<DistributionRow, "today"> & { today?: boolean })[];
+};
+
 /**
- * Spelade, Vinst %, the two streaks, the distribution with today's row highlighted, and under a
- * rule the smaller Perfekt %, Utan ledtråd %, Ledtrådar and Senaste 10. Each row's games with
- * hints end its bar as an unfilled outline, like hint outlines on the map.
- * Inside the result view's Min statistik tab the tab already names it, so the heading is only
- * read out.
+ * The player's own statistics. Inside the result view's Min statistik tab the tab already names
+ * it, so the heading is only read out.
  */
 export function StatsPanel({
   stats,
@@ -18,10 +21,28 @@ export function StatsPanel({
   hideHeading?: boolean;
 }) {
   const headingId = useId();
+  return (
+    <section className="stats" aria-labelledby={headingId}>
+      <h3 id={headingId} className={hideHeading ? "visually-hidden" : undefined}>
+        Statistik
+      </h3>
+      <StatsFigures stats={stats} />
+    </section>
+  );
+}
+
+/**
+ * Spelade, Vinst %, the two streaks, the distribution with today's row highlighted, and under a
+ * rule the smaller Perfekt %, Utan ledtråd %, Ledtrådar and Senaste 10. Each row's games with
+ * hints end its bar as an unfilled outline, like hint outlines on the map. Goes inside `.stats`.
+ */
+export function StatsFigures({ stats }: { stats: ShownStats }) {
   const figures: Figure[] = [
     ["Spelade", stats.played],
     ["Vinst %", stats.winPercent],
-    ["Nuvarande svit", stats.currentStreak],
+    ...(stats.currentStreak === undefined
+      ? []
+      : [["Nuvarande svit", stats.currentStreak] satisfies Figure]),
     ["Längsta svit", stats.longestStreak],
   ];
   const minorFigures: Figure[] = [
@@ -30,12 +51,8 @@ export function StatsPanel({
     ["Ledtrådar", stats.hints],
     ["Senaste 10", stats.last10],
   ];
-
   return (
-    <section className="stats" aria-labelledby={headingId}>
-      <h3 id={headingId} className={hideHeading ? "visually-hidden" : undefined}>
-        Statistik
-      </h3>
+    <>
       <FigureList className="stats-figures" figures={figures} />
       <DistributionChart
         label="Fördelning"
@@ -44,11 +61,11 @@ export function StatsPanel({
           count: row.games,
           withHints: row.withHints,
           value: String(row.games),
-          current: row.today,
+          current: row.today ?? false,
         }))}
       />
       <FigureList className="stats-figures stats-figures-minor" figures={minorFigures} />
-    </section>
+    </>
   );
 }
 

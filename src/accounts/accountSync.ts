@@ -47,6 +47,11 @@ export type AccountSync = {
   /** How many friend requests waited for an answer at the last sync; 0 before one. */
   friendRequests(): number;
   /**
+   * Whether the account hadn't been asked about its profile at the last sync; false before one, and
+   * when the server doesn't say.
+   */
+  asksAboutProfile(): boolean;
+  /**
    * Called after each sync that got an answer, and when who the device is signed in as changes,
    * here or in another tab, so open views read the storage afresh.
    */
@@ -83,7 +88,10 @@ export function createAccountSync({
   const isOver = () =>
     readSignedInAccount(storage)?.deleted === true ||
     (overSignIn !== undefined && storedSignIn(storage) === overSignIn);
-  let friendRequests = { accountId: "", waiting: 0 };
+  /** What the last sync said waits for an answer, and whose account it was. */
+  let waiting = { accountId: "", friendRequests: 0, askAboutProfile: false };
+  const waitingNow = () =>
+    readSignedInAccount(storage)?.id === waiting.accountId ? waiting : undefined;
 
   /** Whether the device still has the account a request was made for: else its reply is dropped. */
   const stillOn = (account: SignedInAccount) => readSignedInAccount(storage)?.id === account.id;
@@ -145,7 +153,12 @@ export function createAccountSync({
     const history = readHistory(storage);
     if (!writeHistory(storage, withReply(history, reply, sent))) return false;
     const { signInId } = readSignedInAccount(storage) ?? {};
-    friendRequests = { accountId: account.id, waiting: reply.friendRequests };
+    waiting = {
+      accountId: account.id,
+      friendRequests: reply.friendRequests,
+      // A Worker from before profiles leaves it out.
+      askAboutProfile: reply.askAboutProfile === true,
+    };
     keepSignedInAccount(storage, {
       id: account.id,
       username: reply.username,
@@ -165,8 +178,8 @@ export function createAccountSync({
       );
     },
     signedOut: isOver,
-    friendRequests: () =>
-      readSignedInAccount(storage)?.id === friendRequests.accountId ? friendRequests.waiting : 0,
+    friendRequests: () => waitingNow()?.friendRequests ?? 0,
+    asksAboutProfile: () => waitingNow()?.askAboutProfile ?? false,
     subscribe(listener) {
       listeners.add(listener);
       const onStorage = (event: StorageEvent) => {

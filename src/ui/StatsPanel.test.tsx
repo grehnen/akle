@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { History } from "../progress/history";
 import { deriveStats } from "../progress/stats";
-import { StatsPanel } from "./StatsPanel";
+import { StatsFigures, StatsPanel } from "./StatsPanel";
 
 const win = { won: true, extra: 2, perfect: false, hintsUsed: 0, emojiLine: "" };
 const perfect = { won: true, extra: 0, perfect: true, hintsUsed: 0, emojiLine: "✅✅" };
@@ -118,5 +118,21 @@ describe("the stats panel", () => {
     expect(split).toContain("Med ledtrådar");
     const unhinted = renderToStaticMarkup(<StatsPanel stats={deriveStats({ 1: win }, 1, {})} />);
     expect(unhinted).not.toContain("Med ledtrådar");
+  });
+});
+
+describe("the figures of a profile", () => {
+  test("are the same without the current streak, and highlight no row", () => {
+    const { currentStreak: _, distribution, ...rest } = deriveStats(history, 4, { 2: 4 });
+    const profile = renderToStaticMarkup(
+      <StatsFigures
+        stats={{ ...rest, distribution: distribution.map(({ today: _today, ...row }) => row) }}
+      />,
+    );
+
+    expect(figureLabels(profile)).toEqual(
+      figureLabels(markup).filter((label) => label !== "Nuvarande svit"),
+    );
+    expect(profile).not.toContain("aria-current");
   });
 });
