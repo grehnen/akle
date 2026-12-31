@@ -459,6 +459,56 @@ describe("a session that is over", () => {
     await settle();
     expect(text(tab)).toBe("AdaLogga in för att skicka en vänförfrågan.Ada delar inget med dig.");
   });
+
+  describe("what was said to one viewer isn't said to the next", () => {
+    async function bosView() {
+      const server = api();
+      await ada(server);
+      const opened = await open(server, await server.signIn("Bo"));
+      const signOutElsewhere = async () => {
+        opened.storage.removeItem("akle:account");
+        await tellOtherTabs("akle:account");
+      };
+      return { ...opened, signOutElsewhere };
+    }
+    const SIGNED_OUT = "AdaLogga in för att skicka en vänförfrågan.Ada delar inget med dig.";
+
+    test("that the request was sent", async () => {
+      const { tab, signOutElsewhere } = await bosView();
+      await press(buttonNamed(page(tab), "Skicka vänförfrågan"));
+      expect(notice(tab)).toBe("Förfrågan till Ada är skickad.");
+
+      await signOutElsewhere();
+
+      expect(text(tab)).toBe(SIGNED_OUT);
+    });
+
+    test("that it couldn't be sent", async () => {
+      const { tab, recorder, signOutElsewhere } = await bosView();
+      recorder.intercept = ({ path }) =>
+        path === "/api/friends/requests" ? new Response(null, { status: 409 }) : undefined;
+      await press(buttonNamed(page(tab), "Skicka vänförfrågan"));
+      expect(alert(tab)).toStartWith("Det går inte att skicka fler.");
+
+      await signOutElsewhere();
+
+      expect(text(tab)).toBe(SIGNED_OUT);
+    });
+
+    test("that it was sent, when the answer comes only after signing out", async () => {
+      const { tab, recorder, signOutElsewhere } = await bosView();
+      const sent = Promise.withResolvers<undefined>();
+      recorder.intercept = ({ path }) =>
+        path === "/api/friends/requests" ? sent.promise : undefined;
+      await press(buttonNamed(page(tab), "Skicka vänförfrågan"));
+
+      await signOutElsewhere();
+      sent.resolve(undefined);
+      await settle();
+
+      expect(text(tab)).toBe(SIGNED_OUT);
+    });
+  });
 });
 
 describe("going from one profile to another", () => {

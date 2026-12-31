@@ -83,9 +83,16 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
   const found = answer?.viewingAs === viewingAs ? answer.found : undefined;
   const [asking, setAsking] = useState(false);
   const busy = asking || answer?.reloads !== reloads;
-  /** What just happened, read out and shown above the profile. */
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState<string>();
+  /**
+   * What came of the viewer's last press, and whose it was: the notice is read out and shown above
+   * the profile, and the error by the button.
+   */
+  const [said, setSaid] = useState<{
+    viewingAs: string | null;
+    notice?: string;
+    error?: string;
+  }>();
+  const { notice = "", error } = said?.viewingAs === viewingAs ? said : {};
   const heading = useRef<HTMLHeadingElement>(null);
   const focusHeading = useFocusNext(heading);
   /** Whether the focus is on a button that the next answer may take away. */
@@ -124,8 +131,7 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
   const befriend = async ({ username: holder, viewer }: ProfileResponse) => {
     const account = readSignedInAccount(storage);
     if (busy || !account) return;
-    setNotice("");
-    setError(undefined);
+    setSaid(undefined);
     setAsking(true);
     const reply = await askToBeFriends(fetch, account.id, holder);
     setAsking(false);
@@ -136,7 +142,10 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
     }
     if (reply.kind === "ok") {
       const friends = reply.value.status === "friends";
-      setNotice(friends ? `Du och ${holder} är vänner.` : `Förfrågan till ${holder} är skickad.`);
+      setSaid({
+        viewingAs,
+        notice: friends ? `Du och ${holder} är vänner.` : `Förfrågan till ${holder} är skickad.`,
+      });
       // The dot on the header's icon counts what waited at the last sync.
       if (friends) void accountSync.sync("load");
       loadAgain();
@@ -144,7 +153,10 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
       // The name is nobody's any more, or the viewer's own: the page as it is now says so.
       loadAgain();
     } else {
-      setError(viewer === "asked" ? friendshipError(reply) : friendRequestError(reply).message);
+      setSaid({
+        viewingAs,
+        error: viewer === "asked" ? friendshipError(reply) : friendRequestError(reply).message,
+      });
     }
   };
 
