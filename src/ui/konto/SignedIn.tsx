@@ -64,13 +64,21 @@ export function SignedIn({
   useEffect(() => {
     if (hasPasskey) void tellPasskeysUsername({ id: account.id, username: account.username });
   }, [hasPasskey, account.id, account.username]);
+  // The dot on the header's icon is from the last sync, and the question may have been answered since,
+  // on another device or in another tab. Only once for each answer, so a sync that still disagrees
+  // isn't followed by another.
+  const { accountSync } = device;
+  const asked = account.profile !== null;
+  useEffect(() => {
+    if (asked === accountSync.asksAboutProfile()) void accountSync.sync("load");
+  }, [asked, accountSync]);
   const setAside = isAnythingSetAside(device.storage);
   const statisticsNow = setAside
     ? "Enheten visar sin egen statistik igen."
     : "Statistiken på enheten finns kvar.";
   const heading = useRef<HTMLHeadingElement>(null);
   const focusHeading = useFocusNext(heading);
-  const requests = device.accountSync.friendRequests();
+  const requests = accountSync.friendRequests();
   const name = { id: account.id, username };
   const tabLink = (id: AccountTab, path: string, label: string) => (
     <AppLink href={path} aria-current={tab === id ? "page" : undefined}>

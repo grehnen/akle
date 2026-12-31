@@ -507,6 +507,71 @@ describe("the question about the profile in the header", () => {
     expect(icon(other).querySelector(".account-dot")).toBeNull();
   });
 
+  /** Ada, asked on this device while the answer is given elsewhere. */
+  async function answeredElsewhere() {
+    const server = api();
+    const holder = await ada(server);
+    forgetAnswer(server, holder);
+    const opened = await open(server, holder, "", { path: "/" });
+    expect(icon(opened.tab).querySelector(".account-dot")).not.toBeNull();
+    server.sqlite.run(
+      "INSERT INTO profile_visibility VALUES (?, 'nobody', 'nobody', 'nobody', 0)",
+      [holder.id],
+    );
+    const syncs = () =>
+      opened.recorder.calls().filter((call) => call === "POST /api/account/sync").length;
+    return { ...opened, syncs };
+  }
+
+  test("goes once the account page finds it answered on another device", async () => {
+    const { tab, syncs } = await answeredElsewhere();
+    const before = syncs();
+
+    await click(icon(tab));
+
+    expect(tab.querySelector(".account-invite")).toBeNull();
+    expect(icon(tab).getAttribute("aria-label")).toBe("Konto");
+    expect(icon(tab).querySelector(".account-dot")).toBeNull();
+    expect(syncs()).toBe(before + 1);
+  });
+
+  test("isn't asked for over and over while a sync still says that it waits", async () => {
+    const { tab, recorder, syncs } = await answeredElsewhere();
+    const before = syncs();
+    recorder.intercept = ({ path }) =>
+      path === "/api/account/sync"
+        ? Response.json({
+            revision: 1,
+            username: "Ada",
+            rejected: [],
+            friendRequests: 0,
+            askAboutProfile: true,
+          })
+        : undefined;
+
+    await click(icon(tab));
+    await settle();
+
+    expect(icon(tab).querySelector(".account-dot")).not.toBeNull();
+    expect(syncs()).toBe(before + 1);
+  });
+
+  test("answered in another tab, it goes once this one opens the account page", async () => {
+    const server = api();
+    const holder = await ada(server);
+    forgetAnswer(server, holder);
+    const { tab, storage, recorder } = await open(server, holder, "", { path: "/" });
+    const other = await openTab(storage, recorder.fetch, { path: "/konto", accountsOpen: true });
+
+    await click(buttonNamed(other, "Visa för mina vänner"));
+    await tellOtherTabs("akle:account");
+    expect(icon(other).querySelector(".account-dot")).toBeNull();
+
+    await click(icon(tab));
+    expect(icon(tab).getAttribute("aria-label")).toBe("Konto");
+    expect(icon(tab).querySelector(".account-dot")).toBeNull();
+  });
+
   test("is named beside the friend requests", async () => {
     const server = api();
     const holder = await ada(server);
