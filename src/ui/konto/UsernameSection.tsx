@@ -73,7 +73,7 @@ export function UsernameSection({
     <Setting
       id="account-username"
       name="Användarnamn"
-      note="Syns för alla på topplistorna"
+      note="Syns för alla, på topplistorna och på din profil"
       button={
         !editing && (
           <button
@@ -106,6 +106,9 @@ export function UsernameSection({
               clearError();
             }}
           />
+          <p className="account-note">
+            Gamla länkar till din profil slutar fungera när du byter namn.
+          </p>
           <div className="account-actions">
             <button type="submit" className="account-primary" aria-disabled={busy}>
               Spara

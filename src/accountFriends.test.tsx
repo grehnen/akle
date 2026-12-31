@@ -223,6 +223,9 @@ describe("the list of friends", () => {
     expect(names(tab, "Dina vänner")).toEqual(["bo", "Zoe", "Åsa", "Östen"]);
 
     await press(buttonNamed(section(tab), "Ta bort"));
+    expect(dialog(tab).textContent).toContain(
+      "och ser inte det som bara är för vänner på varandras profiler. bo får inget meddelande.",
+    );
     expect(friendships(server)).toBe(4);
     await press(buttonNamed(dialog(tab), "Avbryt"));
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Ta bort bo");
@@ -233,6 +236,24 @@ describe("the list of friends", () => {
     expect(news(tab)).toBe("bo är inte längre din vän.");
     expect(hasButton(section(tab), "Skapa vänlänk")).toBe(true);
     expect(document.activeElement?.textContent).toBe("Vänner");
+  });
+
+  test("leads to their profiles, unlike the requests", async () => {
+    const server = api();
+    const token = await inviteFrom(server, "Ada");
+    const friend = await server.signIn("Åsa & Bo");
+    await acceptInvite(fetchAs(server, friend), friend.id, token);
+    await ask(server, "Disa", "Ada");
+    await server.signIn("Egil");
+    await ask(server, "Ada", "Egil");
+    const { tab } = await openAs(server, "Ada");
+    expect(names(tab, "Vänförfrågningar")).toEqual(["Disa"]);
+    expect(names(tab, "Skickade vänförfrågningar")).toEqual(["Egil"]);
+
+    const links = [...section(tab).querySelectorAll(".account-list a")];
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Åsa & Bo", "/profil?namn=%C3%85sa%20%26%20Bo"],
+    ]);
   });
 
   test("that can't be loaded can be tried again", async () => {
@@ -282,6 +303,9 @@ describe("someone else's invite link", () => {
     const { tab, recorder } = await openAs(server, "Ada", at(token));
 
     expect(invitation(tab)?.textContent).toContain("Bo vill bli vän med dig på Åkle.");
+    expect(invitation(tab)?.textContent).toContain(
+      "Som vänner ser ni varandra under Vänner på topplistorna, och det ni visar för vänner på era profiler.",
+    );
     expect(dom.window.location.href).toBe(`${TEST_SITE}/konto`);
     expect(friendships(server)).toBe(0);
     expect(recorder.calls()).not.toContain(`POST /api/invites/${token}/accept`);

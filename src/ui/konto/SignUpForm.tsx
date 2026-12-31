@@ -42,7 +42,13 @@ export function SignUpForm({
     }
     setBusy(true);
     const { username } = checked;
-    const reply = await signUp(fetch, { loginId, username, noticeDate: LAST_CHANGED.date });
+    const reply = await signUp(fetch, {
+      loginId,
+      username,
+      noticeDate: LAST_CHANGED.date,
+      // By the text above the button.
+      toldAboutProfile: true,
+    });
     setBusy(false);
     if (reply.kind === "ok") onCreated(reply.value);
     else if (reply.kind === "refused" && reply.status === 410) onTooLate();
@@ -67,9 +73,10 @@ export function SignUpForm({
           {/* What the button consents to, so it stands before it and in full. */}
           <p className="account-note">
             Du går med i global statistik och topplistor, där alla ser ditt användarnamn. Dina
-            resultat skickas till Åkles server, även de som redan finns på enheten. Du kan radera
-            kontot när du vill. Du behöver vara minst 13 år.{" "}
-            <AppLink href={PRIVACY_PATH}>Så hanteras din data</AppLink>
+            resultat skickas till Åkles server, även de som redan finns på enheten. Du får också en
+            profil, där dina vänner ser din svit, din statistik och hur det gick på dina senaste
+            dagliga resor. Du kan ändra vem som ser vad. Du kan radera kontot när du vill. Du
+            behöver vara minst 13 år. <AppLink href={PRIVACY_PATH}>Så hanteras din data</AppLink>
           </p>
           <button type="submit" className="account-primary" aria-disabled={busy}>
             Skapa konto och gå med

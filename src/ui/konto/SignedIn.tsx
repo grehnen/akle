@@ -4,7 +4,7 @@ import { readSignedInAccount } from "../../accounts/signedInAccount";
 import type { AccountDevice } from "../../accounts/signIn";
 import type { AccountResponse } from "../../api/accountContract";
 import type { Clock } from "../../engine/clock";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import type { SaveFile } from "../saveFile";
 import { AppLink } from "../AppLink";
 import { FRIENDS_PATH, SETTINGS_PATH } from "../paths";
@@ -12,8 +12,11 @@ import { AccountDataSection } from "./AccountDataSection";
 import { DeleteAccount } from "./DeleteAccount";
 import { DevicesSection } from "./DevicesSection";
 import { FriendsSection } from "./FriendsSection";
+import { useFocusNext } from "./focus";
 import { Identity } from "./Identity";
 import { PasskeySection } from "./PasskeySection";
+import { ProfileQuestion } from "./ProfileQuestion";
+import { ProfileSection } from "./ProfileSection";
 import { SettingGroup } from "./Setting";
 import { StepHeading } from "./StepHeading";
 import { UsernameSection } from "./UsernameSection";
@@ -62,6 +65,8 @@ export function SignedIn({
   const statisticsNow = setAside
     ? "Enheten visar sin egen statistik igen."
     : "Statistiken på enheten finns kvar.";
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusHeading = useFocusNext(heading);
   const requests = device.accountSync.friendRequests();
   const name = { id: account.id, username };
   const tabLink = (id: AccountTab, path: string, label: string) => (
@@ -71,8 +76,20 @@ export function SignedIn({
   );
   return (
     <>
-      <StepHeading>Konto</StepHeading>
+      <StepHeading headingRef={heading}>Konto</StepHeading>
       {invite}
+      {/* Not asked yet; a Worker from before profiles leaves it out, and can't take an answer. */}
+      {account.profile === null && (
+        <ProfileQuestion
+          device={device}
+          accountId={account.id}
+          onAnswered={(profile, notice) => {
+            onChanged({ ...account, profile }, notice);
+            focusHeading();
+          }}
+          onSessionOver={onSessionOver}
+        />
+      )}
       <Identity
         device={device}
         username={username}
@@ -98,6 +115,20 @@ export function SignedIn({
             }
             onSessionOver={onSessionOver}
           />
+          {account.profile && (
+            <ProfileSection
+              device={device}
+              accountId={account.id}
+              username={username}
+              profile={account.profile}
+              onChanged={(profile) => {
+                onChanged({ ...account, profile }, "");
+                // The question takes the settings' place.
+                if (profile === null) focusHeading();
+              }}
+              onSessionOver={onSessionOver}
+            />
+          )}
         </SettingGroup>
         <SettingGroup heading="Inloggning">
           <PasskeySection

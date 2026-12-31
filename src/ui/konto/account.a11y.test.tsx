@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ReactNode } from "react";
+import type { AccountResponse } from "../../api/accountContract";
 import { globalStatsOver } from "../../globalStats/globalStats";
 import { memoryStorage } from "../../progress/storage";
 import { setUpAxe } from "../../testSupport/axe";
@@ -59,6 +60,19 @@ const page = (open: boolean) => (
     clock={clock}
     loadOpenedTrip={async () => 56}
     saveFile={nothing}
+  />
+);
+
+const signedIn = (shown: AccountResponse) => (
+  <SignedIn
+    tab="settings"
+    device={device}
+    account={shown}
+    clock={clock}
+    saveFile={nothing}
+    onChanged={nothing}
+    onLeft={nothing}
+    onSessionOver={nothing}
   />
 );
 
@@ -131,18 +145,12 @@ const states: Record<string, ReactNode> = {
       onAnswer={nothing}
     />,
   ),
-  "signed in": (
-    <SignedIn
-      tab="settings"
-      device={device}
-      account={account}
-      clock={clock}
-      saveFile={nothing}
-      onChanged={nothing}
-      onLeft={nothing}
-      onSessionOver={nothing}
-    />
-  ),
+  "signed in": signedIn(account),
+  "each level of who sees what": signedIn({
+    ...account,
+    profile: { streak: "nobody", statistics: "friends", recentTrips: "anyone" },
+  }),
+  "the question about a profile": signedIn({ ...account, profile: null }),
   "confirming who is there": step(
     "Bekräfta att det är du",
     <ConfirmLogin

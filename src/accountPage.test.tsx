@@ -157,7 +157,7 @@ describe("signing up", () => {
 
     expect(heading(tab)).toBe("Skapa konto");
     expect(tab.textContent).toContain(
-      "Du går med i global statistik och topplistor, där alla ser ditt användarnamn. Dina resultat skickas till Åkles server, även de som redan finns på enheten. Du kan radera kontot när du vill. Du behöver vara minst 13 år.",
+      "Du går med i global statistik och topplistor, där alla ser ditt användarnamn. Dina resultat skickas till Åkles server, även de som redan finns på enheten. Du får också en profil, där dina vänner ser din svit, din statistik och hur det gick på dina senaste dagliga resor. Du kan ändra vem som ser vad. Du kan radera kontot när du vill. Du behöver vara minst 13 år.",
     );
     expect(tab.textContent).toContain("Kan ändras senare");
     expect(tab.querySelector('.account-page a[href="/integritet"]')).not.toBeNull();
@@ -168,7 +168,7 @@ describe("signing up", () => {
     expect(
       recorder.requests.find(({ method, path }) => method === "POST" && path === "/api/account")
         ?.body,
-    ).toMatchObject({ username: "Ada", noticeDate: LAST_CHANGED.date });
+    ).toMatchObject({ username: "Ada", noticeDate: LAST_CHANGED.date, toldAboutProfile: true });
     expect(heading(tab)).toBe("Konto");
     expect(signedInName(tab)).toBe("Ada");
     expect(read(storage, "akle:account").username).toBe("Ada");
@@ -761,6 +761,9 @@ describe("the account", () => {
     await click(buttonNamed(settings, "Ändra användarnamn"));
     expect(document.activeElement).toBe(field(settings));
     expect(field(settings).value).toBe("Ada");
+    expect(settings.textContent).toContain(
+      "Gamla länkar till din profil slutar fungera när du byter namn.",
+    );
     await submit(settings, "Bo");
     expect(alert(settings)).toBe("Namnet är upptaget. Välj ett annat.");
     await submit(settings, "Ada Åkare");

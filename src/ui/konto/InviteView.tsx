@@ -129,7 +129,7 @@ export function InviteView({
             <p>
               <strong>{invite.username}</strong> vill bli vän med dig på Åkle.{" "}
               {account
-                ? "Som vänner ser ni varandra under Vänner på topplistorna."
+                ? "Som vänner ser ni varandra under Vänner på topplistorna, och det ni visar för vänner på era profiler."
                 : "Logga in eller skapa ett konto här nedanför, så kan du svara."}
             </p>
             {account && (
