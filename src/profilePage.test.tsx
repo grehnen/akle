@@ -1,0 +1,523 @@
+import { describe, expect, test } from "bun:test";
+import { act } from "react";
+import { askToBeFriends, dropFriendRequest, loadFriends } from "./accounts/accountClient";
+import type { ProfileVisibility, Visibility } from "./api/accountContract";
+import { memoryStorage } from "./progress/storage";
+import { api, PLAYER_ID, type SignedInDevice, TEST_SITE } from "./server/testApi";
+import { buttonNamed, recordingFetch, setUpAppPage } from "./testSupport/appPage";
+
+const { dom, openTab, click, settle, tellOtherTabs } = await setUpAppPage();
+
+type Server = ReturnType<typeof api>;
+
+/** Five wins, the last yesterday, and a loss with a hint before them. Today's trip is #56. */
+const HISTORY = [50, 51, 52, 53, 54, 55].map((trip) =>
+  trip === 50
+    ? { trip, emojiLine: "✅✅✅🟥🟥🟥🟥🟥🟥", hints: 1 }
+    : { trip, emojiLine: trip === 55 ? "🟥✅✅✅✅" : "✅✅✅✅", hints: 0 },
+);
+
+const page = (tab: HTMLElement) => tab.querySelector<HTMLElement>(".profile-page")!;
+const heading = (tab: HTMLElement) => page(tab).querySelector("h2")?.textContent;
+const items = (tab: HTMLElement) =>
+  [...page(tab).querySelectorAll("h3")].map((each) => each.textContent);
+const group = (tab: HTMLElement, name: string) =>
+  [...page(tab).querySelectorAll<HTMLElement>(".account-group")].find(
+    (each) => each.querySelector("h3")?.textContent === name,
+  )!;
+const buttons = (tab: HTMLElement) =>
+  [...page(tab).querySelectorAll("button")].map((each) => each.textContent);
+const links = (tab: HTMLElement) =>
+  [...page(tab).querySelectorAll("a")].map((each) => [each.textContent, each.getAttribute("href")]);
+const notice = (tab: HTMLElement) =>
+  page(tab).querySelector('.account-notice[role="status"]')?.textContent;
+const alert = (tab: HTMLElement) => page(tab).querySelector('[role="alert"]')?.textContent;
+const text = (tab: HTMLElement) => page(tab).textContent;
+
+/** Presses a button that has the focus, as a player does. */
+async function press(button: HTMLElement) {
+  button.focus();
+  await click(button);
+}
+
+const show = (server: Server, { id }: SignedInDevice, chosen: Partial<ProfileVisibility>) => {
+  for (const [item, visibility] of Object.entries(chosen)) {
+    const column = item === "recentTrips" ? "recent_trips" : item;
+    server.sqlite.run(`UPDATE profile_visibility SET ${column} = ?1 WHERE account_id = ?2`, [
+      visibility,
+      id,
+    ]);
+  }
+};
+const everyItem = (visibility: Visibility): ProfileVisibility => ({
+  streak: visibility,
+  statistics: visibility,
+  recentTrips: visibility,
+});
+const forgetAnswer = ({ sqlite }: Server, { id }: SignedInDevice) =>
+  sqlite.run("DELETE FROM profile_visibility WHERE account_id = ?1", [id]);
+
+/** Ada, with trips on her account. */
+async function ada(server: Server) {
+  const account = await server.signIn("Ada");
+  const body = JSON.stringify({ revision: null, entries: HISTORY });
+  await server.post("/api/account/sync", body, {
+    ...account.gameHeaders,
+    ...account.accountHeaders,
+  });
+  return account;
+}
+
+async function ask(server: Server, from: SignedInDevice, to: SignedInDevice) {
+  const { fetch } = recordingFetch(server, { cookie: from.cookie });
+  await askToBeFriends(fetch, from.id, to.username);
+}
+
+/** A profile as the account's own device sees it, or one without an account. */
+async function open(
+  server: Server,
+  viewer: SignedInDevice | undefined,
+  search = "?namn=Ada",
+  props: Parameters<typeof openTab>[2] = {},
+) {
+  const storage = memoryStorage();
+  if (viewer) {
+    const { id, username } = viewer;
+    storage.setItem("akle:account", JSON.stringify({ id, username, historyRevision: null }));
+  }
+  const recorder = recordingFetch(server, { cookie: viewer?.cookie });
+  const tab = await openTab(storage, recorder.fetch, {
+    path: "/profil",
+    search,
+    accountsOpen: true,
+    ...props,
+  });
+  const profileCalls = () => recorder.requests.filter(({ path }) => path.includes("/profiles/"));
+  return { tab, storage, recorder, profileCalls };
+}
+
+const ALL = ["Svit", "Statistik", "Senaste dagliga resor"];
+
+describe("what each viewer sees", () => {
+  test("a friend sees what is for friends", async () => {
+    const server = api();
+    const holder = await ada(server);
+    const bo = await server.signIn("Bo");
+    await ask(server, holder, bo);
+    await ask(server, bo, holder);
+
+    const { tab } = await open(server, bo, "?namn=ada");
+
+    expect(heading(tab)).toBe("Ada");
+    expect(document.title).toBe("Åkle – Profil");
+    expect(items(tab)).toEqual(ALL);
+    expect(text(tab)).toContain("Ni är vänner.");
+    expect(buttons(tab)).toEqual([]);
+    expect(group(tab, "Svit").querySelector("dl")?.textContent).toBe("Nuvarande svit5");
+    const figures = [...group(tab, "Statistik").querySelectorAll("dt")].map(
+      (each) => each.textContent,
+    );
+    expect(figures).toEqual([
+      "Spelade",
+      "Vinst %",
+      "Längsta svit",
+      "Perfekt %",
+      "Utan ledtråd %",
+      "Ledtrådar",
+      "Senaste 10",
+    ]);
+    expect(
+      [...group(tab, "Senaste dagliga resor").querySelectorAll("li")].map(
+        (each) => each.textContent,
+      ),
+    ).toEqual([
+      "Resa #55+1",
+      "Resa #54Perfekt",
+      "Resa #53Perfekt",
+      "Resa #52Perfekt",
+      "Resa #51Perfekt",
+      "Resa #501 ifrån 💡med ledtrådar",
+    ]);
+    // Whom each is shown to is for the holder only.
+    expect(text(tab)).not.toContain("Syns");
+  });
+
+  test.each(["not asked", "nobody", "friends"] as const)(
+    "a stranger learns nothing of why there is nothing: %s",
+    async (reason) => {
+      const server = api();
+      const holder = await ada(server);
+      if (reason === "not asked") forgetAnswer(server, holder);
+      else show(server, holder, everyItem(reason));
+
+      const { tab } = await open(server, await server.signIn("Bo"));
+
+      expect(text(tab)).toBe("AdaSkicka vänförfråganAda delar inget med dig.");
+    },
+  );
+
+  test("anyone sees what is for anyone, without an account, and nothing says there is more", async () => {
+    const server = api();
+    show(server, await ada(server), { streak: "anyone" });
+
+    const { tab } = await open(server, undefined);
+
+    expect(items(tab)).toEqual(["Svit"]);
+    expect(text(tab)).toBe("AdaLogga in för att skicka en vänförfrågan.SvitNuvarande svit5");
+    expect(links(tab)).toEqual([["Logga in", "/konto"]]);
+  });
+
+  test("a streak of 0 and no trips are shown as that", async () => {
+    const server = api();
+    show(server, await server.signIn("Ada"), everyItem("anyone"));
+
+    const { tab } = await open(server, undefined);
+
+    expect(items(tab)).toEqual(ALL);
+    expect(group(tab, "Svit").querySelector("dd")?.textContent).toBe("0");
+    expect(text(tab)).toContain("Inga resor än.");
+  });
+
+  test("the holder sees everything, and whom each item is shown to", async () => {
+    const server = api();
+    const holder = await ada(server);
+    show(server, holder, { streak: "anyone", recentTrips: "nobody" });
+
+    const { tab } = await open(server, holder);
+
+    expect(items(tab)).toEqual(ALL);
+    const notes = [...page(tab).querySelectorAll(".profile-visibility")];
+    expect(notes.map((each) => each.textContent)).toEqual([
+      "Syns för alla, även utan konto",
+      "Syns för dina vänner",
+      "Syns bara för dig",
+    ]);
+    expect(links(tab)).toEqual([["Ändra vem som ser vad", "/konto/installningar"]]);
+    expect(buttons(tab)).toEqual([]);
+  });
+
+  test("a holder who hasn't been asked is led to the question", async () => {
+    const server = api();
+    const holder = await ada(server);
+    forgetAnswer(server, holder);
+
+    const { tab } = await open(server, holder);
+
+    expect(text(tab)).toStartWith(
+      "AdaÄn så länge ser andra bara ditt användarnamn.Svara på frågan om din profil",
+    );
+    expect(links(tab)).toEqual([["Svara på frågan om din profil", "/konto"]]);
+    expect(items(tab)).toEqual(ALL);
+    expect(text(tab)).not.toContain("Syns");
+  });
+
+  test("the player ID of a device without an account isn't sent", async () => {
+    const server = api();
+    await ada(server);
+    const storage = memoryStorage();
+    storage.setItem("akle:player", JSON.stringify(PLAYER_ID));
+    const recorder = recordingFetch(server);
+
+    await openTab(storage, recorder.fetch, {
+      path: "/profil",
+      search: "?namn=Ada",
+      accountsOpen: true,
+    });
+
+    const [asked] = recorder.requests.filter(({ path }) => path === "/api/profiles/Ada");
+    expect(asked?.headers).toEqual({});
+  });
+});
+
+describe("a profile that can't be shown", () => {
+  const NO_PROFILE =
+    "ProfilDet finns ingen profil på den här adressen. Namnet kan vara felstavat, eller så har kontot bytt namn eller raderats.";
+
+  test("an unknown name isn't repeated", async () => {
+    const { tab } = await open(api(), undefined, "?namn=Bluff%20och%20båg");
+
+    expect(text(tab)).toBe(NO_PROFILE);
+  });
+
+  test.each(["", "?namn=", "?namn=%20", "?x=Ada"])(
+    "an address without a name: %p",
+    async (query) => {
+      const { tab, profileCalls } = await open(api(), undefined, query);
+
+      expect(text(tab)).toBe(NO_PROFILE);
+      expect(profileCalls()).toEqual([]);
+    },
+  );
+
+  test("while accounts are closed nothing is asked", async () => {
+    const { tab, profileCalls } = await open(api(), undefined, "?namn=Ada", {
+      accountsOpen: false,
+    });
+
+    expect(text(tab)).toBe(
+      "ProfilKonton är inte öppna än. Spelet fungerar precis som vanligt utan.",
+    );
+    expect(profileCalls()).toEqual([]);
+  });
+
+  test("an unreachable server can be tried again", async () => {
+    const server = api();
+    show(server, await ada(server), { streak: "anyone" });
+    const recorder = recordingFetch(server);
+    recorder.intercept = () => new Response(null, { status: 503 });
+    const tab = await openTab(memoryStorage(), recorder.fetch, {
+      path: "/profil",
+      search: "?namn=Ada",
+      accountsOpen: true,
+    });
+    expect(text(tab)).toBe("ProfilProfilen kan inte visas just nu.Försök igen");
+    expect(alert(tab)).toBe("Profilen kan inte visas just nu.");
+
+    await press(buttonNamed(page(tab), "Försök igen"));
+    expect(alert(tab)).toBe("Profilen kan inte visas just nu.");
+    expect(document.activeElement).toBe(page(tab).querySelector("h2"));
+
+    recorder.intercept = undefined;
+    await press(buttonNamed(page(tab), "Försök igen"));
+    expect(heading(tab)).toBe("Ada");
+    expect(items(tab)).toEqual(["Svit"]);
+    expect(document.activeElement).toBe(page(tab).querySelector("h2"));
+  });
+});
+
+describe("becoming friends from the profile", () => {
+  test("a request waits for an answer", async () => {
+    const server = api();
+    await ada(server);
+    const { tab } = await open(server, await server.signIn("Bo"));
+
+    await press(buttonNamed(page(tab), "Skicka vänförfrågan"));
+
+    expect(notice(tab)).toBe("Förfrågan till Ada är skickad.");
+    expect(text(tab)).toContain("Din vänförfrågan väntar på svar.");
+    expect(buttons(tab)).toEqual([]);
+    expect(document.activeElement).toBe(page(tab).querySelector("h2"));
+  });
+
+  test("a declined request looks the same as one that waits", async () => {
+    const server = api();
+    const holder = await ada(server);
+    const bo = await server.signIn("Bo");
+    await ask(server, bo, holder);
+    const waiting = text((await open(server, bo)).tab);
+    const { fetch } = recordingFetch(server, { cookie: holder.cookie });
+    const lists = await loadFriends(fetch, holder.id);
+    if (lists.kind !== "ok") throw new Error(lists.kind);
+    await dropFriendRequest(fetch, holder.id, lists.value.incoming[0]!.id);
+
+    expect(text((await open(server, bo)).tab)).toBe(waiting);
+    expect(waiting).toBe("AdaDin vänförfrågan väntar på svar.Ada delar inget med dig.");
+  });
+
+  test("accepting shows what is for friends, and the header's dot goes", async () => {
+    const server = api();
+    const holder = await ada(server);
+    const bo = await server.signIn("Bo");
+    await ask(server, holder, bo);
+    const { tab } = await open(server, bo);
+    expect(text(tab)).toContain("Ada vill bli vän med dig.");
+    expect(items(tab)).toEqual([]);
+    expect(tab.querySelector(".account-dot")).not.toBeNull();
+
+    await press(buttonNamed(page(tab), "Bli vänner"));
+
+    expect(notice(tab)).toBe("Du och Ada är vänner.");
+    expect(text(tab)).toContain("Ni är vänner.");
+    expect(items(tab)).toEqual(ALL);
+    expect(document.activeElement).toBe(page(tab).querySelector("h2"));
+    expect(tab.querySelector(".account-dot")).toBeNull();
+  });
+
+  test("a second press while the first is on its way does nothing", async () => {
+    const server = api();
+    await ada(server);
+    const { tab, recorder } = await open(server, await server.signIn("Bo"));
+    const sent = Promise.withResolvers<undefined>();
+    recorder.intercept = ({ path }) =>
+      path === "/api/friends/requests" ? sent.promise : undefined;
+
+    const button = buttonNamed(page(tab), "Skicka vänförfrågan");
+    await press(button);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    await press(button);
+    sent.resolve(undefined);
+    await settle();
+
+    expect(recorder.calls().filter((each) => each === "POST /api/friends/requests")).toHaveLength(
+      1,
+    );
+    expect(notice(tab)).toBe("Förfrågan till Ada är skickad.");
+  });
+
+  test.each([
+    [
+      "Skicka vänförfrågan",
+      "Det går inte att skicka fler. Du kan ha högst 100 vänner och 20 förfrågningar som väntar på svar.",
+    ],
+    ["Bli vänner", "Det går inte, för en av er har redan 100 vänner."],
+  ])("a reached limit at %s is said, and the button stays", async (label, message) => {
+    const server = api();
+    const holder = await ada(server);
+    const bo = await server.signIn("Bo");
+    if (label === "Bli vänner") await ask(server, holder, bo);
+    const { tab, recorder } = await open(server, bo);
+    recorder.intercept = ({ path }) =>
+      path === "/api/friends/requests" ? new Response(null, { status: 409 }) : undefined;
+
+    await press(buttonNamed(page(tab), label));
+
+    expect(alert(tab)).toBe(message);
+    expect(document.activeElement?.textContent).toBe(label);
+  });
+
+  test("a name given up meanwhile shows that there is no profile", async () => {
+    const server = api();
+    const holder = await ada(server);
+    const { tab } = await open(server, await server.signIn("Bo"));
+    server.sqlite.run("DELETE FROM players WHERE id_hash = ?1", [holder.playerHash]);
+
+    await press(buttonNamed(page(tab), "Skicka vänförfrågan"));
+
+    expect(text(tab)).toStartWith("ProfilDet finns ingen profil på den här adressen.");
+  });
+});
+
+describe("a session that is over", () => {
+  const endSessions = ({ sqlite }: Server) => sqlite.run("DELETE FROM sessions");
+
+  test("the profile is shown as to anyone, with a way to log in again", async () => {
+    const server = api();
+    const holder = await ada(server);
+    show(server, holder, { streak: "anyone" });
+    const bo = await server.signIn("Bo");
+    await ask(server, holder, bo);
+    await ask(server, bo, holder);
+    endSessions(server);
+
+    const { tab, profileCalls } = await open(server, bo);
+
+    expect(alert(tab)).toBe("Du är utloggad. Logga in igen.");
+    expect(heading(tab)).toBe("Ada");
+    expect(items(tab)).toEqual(["Svit"]);
+    // Bo may well be a friend: nothing offers to ask Ada.
+    expect(links(tab)).toEqual([["Logga in igen", "/konto"]]);
+    expect(profileCalls().at(-1)?.headers).toEqual({});
+    expect(profileCalls().length).toBeLessThanOrEqual(2);
+  });
+
+  test("found when asking to be friends, it takes the friend's view away", async () => {
+    const server = api();
+    await ada(server);
+    const { tab } = await open(server, await server.signIn("Bo"));
+    endSessions(server);
+
+    await press(buttonNamed(page(tab), "Skicka vänförfrågan"));
+
+    expect(alert(tab)).toBe("Du är utloggad. Logga in igen.");
+    expect(buttons(tab)).toEqual([]);
+    expect(document.activeElement).toBe(page(tab).querySelector("h2"));
+  });
+
+  test("signing out in another tab takes away what only a friend sees at once", async () => {
+    const server = api();
+    const holder = await ada(server);
+    const bo = await server.signIn("Bo");
+    await ask(server, holder, bo);
+    await ask(server, bo, holder);
+    const { tab, storage, recorder } = await open(server, bo);
+    expect(items(tab)).toEqual(ALL);
+    const reply = Promise.withResolvers<undefined>();
+    recorder.intercept = () => reply.promise;
+
+    storage.removeItem("akle:account");
+    await tellOtherTabs("akle:account");
+    expect(text(tab)).toBe("AdaLaddar…");
+
+    reply.resolve(undefined);
+    await settle();
+    expect(text(tab)).toBe("AdaLogga in för att skicka en vänförfrågan.Ada delar inget med dig.");
+  });
+});
+
+describe("going from one profile to another", () => {
+  const goTo = async (path: string) => {
+    window.history.pushState(null, "", path);
+    await act(async () => window.dispatchEvent(new dom.window.PopStateEvent("popstate")));
+  };
+
+  test("each shows its own, and a late answer for the first is dropped", async () => {
+    const server = api();
+    show(server, await ada(server), { streak: "anyone" });
+    await server.signIn("Bo");
+    const late = Promise.withResolvers<undefined>();
+    const recorder = recordingFetch(server);
+    recorder.intercept = ({ path }) => (path === "/api/profiles/Ada" ? late.promise : undefined);
+    window.history.replaceState(null, "", "/profil?namn=Ada");
+    const tab = await openTab(memoryStorage(), recorder.fetch, {
+      path: "/profil",
+      search: "?namn=Ada",
+      accountsOpen: true,
+    });
+    expect(text(tab)).toBe("ProfilLaddar…");
+
+    await goTo("/profil?namn=Bo");
+    await settle();
+    expect(heading(tab)).toBe("Bo");
+    late.resolve(undefined);
+    await settle();
+    expect(heading(tab)).toBe("Bo");
+    expect(items(tab)).toEqual([]);
+
+    await goTo("/profil?namn=Ada");
+    await settle();
+    expect(heading(tab)).toBe("Ada");
+    expect(items(tab)).toEqual(["Svit"]);
+
+    await goTo("/profil");
+    await settle();
+    expect(heading(tab)).toBe("Profil");
+    window.history.replaceState(null, "", `${TEST_SITE}/`);
+  });
+});
+
+describe("the question about the profile in the header", () => {
+  const icon = (tab: HTMLElement) => tab.querySelector<HTMLElement>(".account-open")!;
+
+  test("shows as a dot until it is answered", async () => {
+    const server = api();
+    const holder = await ada(server);
+    forgetAnswer(server, holder);
+
+    const { tab } = await open(server, holder, "", { path: "/" });
+    expect(icon(tab).getAttribute("aria-label")).toBe("Konto, en fråga väntar");
+    expect(icon(tab).querySelector(".account-dot")).not.toBeNull();
+
+    await click(icon(tab));
+    await click(buttonNamed(tab, "Visa för mina vänner"));
+    expect(icon(tab).getAttribute("aria-label")).toBe("Konto");
+    expect(icon(tab).querySelector(".account-dot")).toBeNull();
+
+    const { tab: other } = await open(server, await server.signIn("Bo"), "", { path: "/" });
+    expect(icon(other).getAttribute("aria-label")).toBe("Konto");
+    expect(icon(other).querySelector(".account-dot")).toBeNull();
+  });
+
+  test("is named beside the friend requests", async () => {
+    const server = api();
+    const holder = await ada(server);
+    forgetAnswer(server, holder);
+    await ask(server, await server.signIn("Bo"), holder);
+
+    const one = await open(server, holder, "", { path: "/" });
+    expect(icon(one.tab).getAttribute("aria-label")).toBe("Konto, 1 vänförfrågan och en fråga");
+
+    await ask(server, await server.signIn("Cia"), holder);
+    const two = await open(server, holder, "", { path: "/" });
+    expect(icon(two.tab).getAttribute("aria-label")).toBe("Konto, 2 vänförfrågningar och en fråga");
+  });
+});

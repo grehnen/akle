@@ -28,7 +28,8 @@ import { LazyAccountPage } from "./ui/konto/LazyAccountPage";
 import { LazyPrivacyNotice } from "./ui/LazyPrivacyNotice";
 import { DEFAULT_PACING, type Pacing, PacingContext } from "./ui/pacing";
 import { RulesDialog, RulesIcon } from "./ui/RulesDialog";
-import { ACCOUNT_PATH, FRIENDS_PATH, PRIVACY_PATH, SETTINGS_PATH } from "./ui/paths";
+import { ACCOUNT_PATH, FRIENDS_PATH, PRIVACY_PATH, PROFILE_PATH, SETTINGS_PATH } from "./ui/paths";
+import { LazyProfilePage } from "./ui/profil/LazyProfilePage";
 import { PrivacyLink, SiteFooterContext } from "./ui/siteFooter";
 import { browserSaveFile, type SaveFile } from "./ui/saveFile";
 import { StatsDialog, StatsIcon } from "./ui/StatsDialog";
@@ -68,7 +69,7 @@ function lostTripNumbers(history: History): number[] {
 }
 
 /** The app's pages: today's trip at `/`, and those at their own paths. */
-type Page = "daily" | "free-play" | "itinerary" | "privacy" | "account";
+type Page = "daily" | "free-play" | "itinerary" | "privacy" | "account" | "profile";
 
 const PAGE_PATHS: [Page, string][] = [
   ["free-play", FREE_PLAY_PATH],
@@ -77,6 +78,7 @@ const PAGE_PATHS: [Page, string][] = [
   ["account", ACCOUNT_PATH],
   ["account", FRIENDS_PATH],
   ["account", SETTINGS_PATH],
+  ["profile", PROFILE_PATH],
 ];
 
 const PAGE_TITLES: Record<Page, string> = {
@@ -85,11 +87,14 @@ const PAGE_TITLES: Record<Page, string> = {
   itinerary: "Åkle – Resplan",
   privacy: "Åkle – Integritetspolicy",
   account: "Åkle – Konto",
+  profile: "Åkle – Profil",
 };
 
-function accountLinkLabel(friendRequests: number): string {
-  if (friendRequests === 0) return "Konto";
-  return `Konto, ${friendRequests} ${friendRequests === 1 ? "vänförfrågan" : "vänförfrågningar"}`;
+/** The account button's name, with what waits for an answer on the account page. */
+function accountLinkLabel(friendRequests: number, asksAboutProfile: boolean): string {
+  if (friendRequests === 0) return asksAboutProfile ? "Konto, en fråga väntar" : "Konto";
+  const requests = `${friendRequests} ${friendRequests === 1 ? "vänförfrågan" : "vänförfrågningar"}`;
+  return `Konto, ${requests}${asksAboutProfile ? " och en fråga" : ""}`;
 }
 
 /** Whether a path is that page's, however the server or the dev server spells it. */
@@ -210,7 +215,8 @@ export function App({
   const [arrivedInApp, setArrivedInApp] = useState(false);
   const page = pageAt(path);
   const friendRequests = accountSync.signedOut() ? 0 : accountSync.friendRequests();
-  const accountLabel = accountLinkLabel(friendRequests);
+  const asksAboutProfile = !accountSync.signedOut() && accountSync.asksAboutProfile();
+  const accountLabel = accountLinkLabel(friendRequests, asksAboutProfile);
   // Without today's trip (still loading, or no trip today) there is no streak to keep alive.
   const today = daily?.kind === "trip" ? daily.trip.number : Number.POSITIVE_INFINITY;
   const distances: TripDistances = useMemo(
@@ -302,6 +308,15 @@ export function App({
             saveFile={saveFile}
             inviteToken={new URLSearchParams(search).get(INVITE_PARAMETER) ?? undefined}
             onInviteTaken={forgetInviteLink}
+          />
+        );
+      case "profile":
+        return (
+          <LazyProfilePage
+            key={visit}
+            open={showAccounts}
+            username={new URLSearchParams(search).get("namn") ?? ""}
+            device={{ storage: progressStorage, fetch: apiFetch, sender, accountSync }}
           />
         );
       case "free-play":
@@ -413,7 +428,7 @@ export function App({
                     title={accountLabel}
                     aria-current={page === "account" ? "page" : undefined}
                   >
-                    <AccountIcon dot={friendRequests > 0} />
+                    <AccountIcon dot={friendRequests > 0 || asksAboutProfile} />
                   </AppLink>
                 )}
               </header>

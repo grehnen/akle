@@ -1,0 +1,320 @@
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
+import { askToBeFriends, loadProfile } from "../../accounts/accountClient";
+import { readSignedInAccount, storedSignIn } from "../../accounts/signedInAccount";
+import type { AccountDevice } from "../../accounts/signIn";
+import type {
+  ProfileItem,
+  ProfileResponse,
+  ProfileTrip,
+  ProfileViewer,
+} from "../../api/accountContract";
+import type { ApiReply } from "../../globalStats/apiClient";
+import { AppLink } from "../AppLink";
+import { useFocusNext } from "../konto/focus";
+import { friendRequestError, friendshipError, visibilityNote } from "../konto/messages";
+import { SettingGroup } from "../konto/Setting";
+import { ACCOUNT_PATH, SETTINGS_PATH } from "../paths";
+import { SignedOutNote } from "../SignedOutNote";
+import { FigureList, StatsFigures } from "../StatsPanel";
+import { RowOutcome } from "../TripLeaderboardPanel";
+import "../konto/AccountPage.css";
+import "./ProfilePage.css";
+
+type ProfilePageProps = {
+  /** Whether accounts are open; closed, the page only says so. */
+  open: boolean;
+  /** Whose profile, as the address says it; empty when it doesn't. */
+  username: string;
+  device: AccountDevice;
+};
+
+/** The page at `/profil`: an account's username, and what of its profile the viewer may see. */
+export function ProfilePage({ open, username, device }: ProfilePageProps) {
+  return (
+    <article className="account-page profile-page">
+      {!open ? (
+        <>
+          <h2>Profil</h2>
+          <p>Konton är inte öppna än. Spelet fungerar precis som vanligt utan.</p>
+        </>
+      ) : username.trim() === "" ? (
+        <>
+          <h2>Profil</h2>
+          <NoSuchProfile />
+        </>
+      ) : (
+        <OpenProfilePage username={username} device={device} />
+      )}
+    </article>
+  );
+}
+
+/** Never says the name in the address, which can be any text someone put in a link. */
+const NoSuchProfile = () => (
+  <p>
+    Det finns ingen profil på den här adressen. Namnet kan vara felstavat, eller så har kontot bytt
+    namn eller raderats.
+  </p>
+);
+
+type Found =
+  | { kind: "profile"; profile: ProfileResponse }
+  | { kind: "missing" }
+  | { kind: "unavailable" };
+
+function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
+  const { storage, fetch, accountSync } = device;
+  /** The sign-in that the server said to this page was over. */
+  const [overSignIn, setOverSignIn] = useState<string | null>(null);
+  // Read on every render, as signing in and out here or in another tab renders the app again.
+  const signIn = storedSignIn(storage);
+  const sessionOver = signIn !== null && (signIn === overSignIn || accountSync.signedOut());
+  /** The sign-in the profile is asked for with; null for how anyone sees it. */
+  const viewingAs = sessionOver ? null : signIn;
+
+  /** How many times the profile has been asked for again, after the first. */
+  const [reloads, setReloads] = useState(0);
+  const [answer, setAnswer] = useState<{
+    viewingAs: string | null;
+    reloads: number;
+    found: Found;
+  }>();
+  // What one viewer may see isn't shown to the next, not even while theirs loads.
+  const found = answer?.viewingAs === viewingAs ? answer.found : undefined;
+  const [asking, setAsking] = useState(false);
+  const busy = asking || answer?.reloads !== reloads;
+  /** What just happened, read out and shown above the profile. */
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState<string>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusHeading = useFocusNext(heading);
+  /** Whether the button that had the focus goes away with the next answer. */
+  const losesFocus = useRef(false);
+
+  const load = useEffectEvent((as: string | null, attempt: number, isLatest: () => boolean) => {
+    const accountId = as === null ? undefined : readSignedInAccount(storage)?.id;
+    void loadProfile(fetch, accountId, username).then((reply) => {
+      if (!isLatest()) return;
+      if (reply.kind === "signed-out" && as !== null) {
+        setOverSignIn(as);
+        return;
+      }
+      setAnswer({ viewingAs: as, reloads: attempt, found: foundIn(reply) });
+      if (losesFocus.current) focusHeading();
+      losesFocus.current = false;
+    });
+  });
+  useEffect(() => {
+    let latest = true;
+    load(viewingAs, reloads, () => latest);
+    return () => {
+      latest = false;
+    };
+  }, [viewingAs, reloads]);
+
+  const loadAgain = () => {
+    losesFocus.current = true;
+    setReloads((count) => count + 1);
+  };
+
+  /** Asks the holder to be friends, or accepts if they have asked, which the server tells apart. */
+  const befriend = async ({ username: holder, viewer }: ProfileResponse) => {
+    const account = readSignedInAccount(storage);
+    if (busy || !account) return;
+    setNotice("");
+    setError(undefined);
+    setAsking(true);
+    const reply = await askToBeFriends(fetch, account.id, holder);
+    setAsking(false);
+    if (reply.kind === "signed-out") {
+      losesFocus.current = true;
+      setOverSignIn(signIn);
+      return;
+    }
+    if (reply.kind === "ok") {
+      const friends = reply.value.status === "friends";
+      setNotice(friends ? `Du och ${holder} är vänner.` : `Förfrågan till ${holder} är skickad.`);
+      // The dot on the header's icon counts what waited at the last sync.
+      if (friends) void accountSync.sync("load");
+      loadAgain();
+    } else if (reply.kind === "refused" && (reply.status === 404 || reply.status === 400)) {
+      // The name is nobody's any more, or the viewer's own: the page as it is now says so.
+      loadAgain();
+    } else {
+      setError(viewer === "asked" ? friendshipError(reply) : friendRequestError(reply).message);
+    }
+  };
+
+  function content(): ReactNode {
+    switch (found?.kind) {
+      case undefined:
+        return <p role="status">Laddar…</p>;
+      case "missing":
+        return <NoSuchProfile />;
+      case "unavailable":
+        return (
+          <>
+            <p role="alert">Profilen kan inte visas just nu.</p>
+            <button
+              type="button"
+              className="account-secondary profile-retry"
+              aria-disabled={busy}
+              onClick={() => !busy && loadAgain()}
+            >
+              Försök igen
+            </button>
+          </>
+        );
+      case "profile": {
+        const { profile } = found;
+        return (
+          <>
+            {/* With the session over, who the viewer is to the holder isn't known. */}
+            {!sessionOver && (
+              <>
+                <Relation profile={profile} busy={busy} onBefriend={() => void befriend(profile)} />
+                {error !== undefined && (
+                  <p role="alert" className="account-error">
+                    {error}
+                  </p>
+                )}
+              </>
+            )}
+            <ProfileItems profile={profile} />
+          </>
+        );
+      }
+    }
+  }
+
+  // The username is for everyone to see, so it stays while the profile loads for another viewer.
+  const shownName = answer?.found.kind === "profile" ? answer.found.profile.username : undefined;
+  return (
+    <>
+      {sessionOver && <SignedOutNote className="account-notice" />}
+      <p role="status" className="account-notice">
+        {notice}
+      </p>
+      <div className="account-step">
+        <h2 ref={heading} tabIndex={-1}>
+          {shownName ?? "Profil"}
+        </h2>
+        {content()}
+      </div>
+    </>
+  );
+}
+
+function foundIn(reply: ApiReply<ProfileResponse>): Found {
+  if (reply.kind === "ok") return { kind: "profile", profile: reply.value };
+  return { kind: reply.kind === "refused" ? "missing" : "unavailable" };
+}
+
+/** Who the viewer is to the holder, and what they can do about it. */
+function Relation({
+  profile,
+  busy,
+  onBefriend,
+}: {
+  profile: ProfileResponse;
+  busy: boolean;
+  onBefriend: () => void;
+}) {
+  const button = (label: string, className: string) => (
+    <button type="button" className={className} aria-disabled={busy} onClick={onBefriend}>
+      {label}
+    </button>
+  );
+  const relations: Record<ProfileViewer, () => ReactNode> = {
+    holder: () =>
+      profile.visibility === null ? (
+        <div className="account-invite">
+          <p>Än så länge ser andra bara ditt användarnamn.</p>
+          <AppLink href={ACCOUNT_PATH} className="account-link">
+            Svara på frågan om din profil
+          </AppLink>
+        </div>
+      ) : (
+        <AppLink href={SETTINGS_PATH} className="account-link">
+          Ändra vem som ser vad
+        </AppLink>
+      ),
+    friend: () => <p className="account-lead">Ni är vänner.</p>,
+    stranger: () => button("Skicka vänförfrågan", "account-secondary profile-befriend"),
+    requested: () => <p className="account-lead">Din vänförfrågan väntar på svar.</p>,
+    asked: () => (
+      <div className="account-invite">
+        <p>
+          <strong>{profile.username}</strong> vill bli vän med dig.
+        </p>
+        {button("Bli vänner", "account-primary")}
+      </div>
+    ),
+    "signed-out": () => (
+      <p className="account-lead">
+        <AppLink href={ACCOUNT_PATH}>Logga in</AppLink> för att skicka en vänförfrågan.
+      </p>
+    ),
+  };
+  return relations[profile.viewer]();
+}
+
+/** What the reply has, which is all the viewer may know of: nothing says that there is more. */
+function ProfileItems({ profile }: { profile: ProfileResponse }) {
+  const { username, streak, statistics, recentTrips } = profile;
+  if (streak === undefined && statistics === undefined && recentTrips === undefined) {
+    return <p className="account-lead">{username} delar inget med dig.</p>;
+  }
+  /** To the holder: whom the item is shown to. */
+  const shownTo = (item: ProfileItem) =>
+    profile.visibility && (
+      <p className="account-note profile-visibility">{visibilityNote(profile.visibility[item])}</p>
+    );
+  return (
+    <>
+      {streak !== undefined && (
+        <SettingGroup heading="Svit">
+          {shownTo("streak")}
+          <div className="account-setting">
+            <div className="stats">
+              <FigureList className="stats-figures" figures={[["Nuvarande svit", streak]]} />
+            </div>
+          </div>
+        </SettingGroup>
+      )}
+      {statistics !== undefined && (
+        <SettingGroup heading="Statistik">
+          {shownTo("statistics")}
+          <div className="account-setting">
+            <div className="stats">
+              <StatsFigures stats={statistics} />
+            </div>
+          </div>
+        </SettingGroup>
+      )}
+      {recentTrips !== undefined && (
+        <SettingGroup heading="Senaste dagliga resor">
+          {shownTo("recentTrips")}
+          {recentTrips.length > 0 ? (
+            <RecentTrips trips={recentTrips} />
+          ) : (
+            <div className="account-setting">
+              <p>Inga resor än.</p>
+            </div>
+          )}
+        </SettingGroup>
+      )}
+    </>
+  );
+}
+
+const RecentTrips = ({ trips }: { trips: ProfileTrip[] }) => (
+  <ol className="account-list profile-trips" aria-label="Senaste dagliga resor">
+    {trips.map((trip) => (
+      <li key={trip.trip}>
+        <p>Resa #{trip.trip}</p>
+        <RowOutcome row={trip} />
+      </li>
+    ))}
+  </ol>
+);
