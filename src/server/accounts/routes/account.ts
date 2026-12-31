@@ -1,6 +1,9 @@
 import {
   ACCOUNT_HEADER,
   MAX_ACCOUNT_BODY_BYTES,
+  PROFILE_ITEMS,
+  type ProfileItem,
+  type ProfileVisibility,
   type UsernameResponse,
 } from "../../../api/accountContract";
 import { emptyAnswer, json, readJsonObject } from "../../http";
@@ -13,6 +16,7 @@ import {
   readAccount,
   readUsername,
 } from "../accounts";
+import { answerProfileQuestion, isVisibility, setItemVisibility } from "../profileVisibility";
 import {
   CLEARED_SESSION_COOKIE,
   endOtherSessions,
@@ -33,6 +37,28 @@ async function saveUsername({ request, db, session }: SessionContext) {
   if (name === "blocked") return emptyAnswer(422);
   if (!(await changeUsername(db, session.accountId, name))) return emptyAnswer(409);
   return json({ username: name.username } satisfies UsernameResponse);
+}
+
+/** `POST /api/account/profile` */
+async function answerQuestion({ request, db, session, receivedAt }: SessionContext) {
+  const read = await readJsonObject(request, MAX_ACCOUNT_BODY_BYTES);
+  if ("refusal" in read) return read.refusal;
+  const { show } = read.body;
+  if (typeof show !== "boolean") return emptyAnswer(400);
+  const visibility = await answerProfileQuestion(db, session.accountId, show, receivedAt);
+  // Deleted from another device since the session was read.
+  if (!visibility) return emptyAnswer(401);
+  return json(visibility satisfies ProfileVisibility);
+}
+
+/** `PUT /api/account/profile/<item>` */
+async function saveItemVisibility({ request, db, session }: SessionContext, item: ProfileItem) {
+  const read = await readJsonObject(request, MAX_ACCOUNT_BODY_BYTES);
+  if ("refusal" in read) return read.refusal;
+  const { visibility } = read.body;
+  if (!isVisibility(visibility)) return emptyAnswer(400);
+  const saved = await setItemVisibility(db, session.accountId, item, visibility);
+  return saved ? json(saved satisfies ProfileVisibility) : emptyAnswer(409);
 }
 
 /** `DELETE /api/account` */
@@ -75,6 +101,18 @@ export const accountRoutes: Route[] = [
     access: "session",
     handle: saveUsername,
   },
+  {
+    method: "POST",
+    path: /^\/api\/account\/profile$/,
+    access: "session",
+    handle: answerQuestion,
+  },
+  ...PROFILE_ITEMS.map((item): Route => ({
+    method: "PUT",
+    path: new RegExp(`^/api/account/profile/${item}$`),
+    access: "session",
+    handle: (context) => saveItemVisibility(context, item),
+  })),
   {
     method: "GET",
     path: /^\/api\/account\/export$/,

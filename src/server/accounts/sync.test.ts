@@ -54,6 +54,7 @@ describe("a sync", () => {
       revision: 3,
       username: "Ada",
       friendRequests: 0,
+      askAboutProfile: false,
       rejected: [],
       entries: [
         { ...finished(48, "🟥🟥🟥🟥🟥🟥🟥🟥✅"), won: false, extra: null, perfect: false },
@@ -61,6 +62,17 @@ describe("a sync", () => {
         { ...finished(50), won: true, extra: 0, perfect: true },
       ],
     });
+  });
+
+  test("tells whether the account still has to answer who may see its profile", async () => {
+    const server = api();
+    const phone = await server.signIn();
+    server.sqlite.run("DELETE FROM profile_visibility");
+    expect((await sync(server, phone, [])).askAboutProfile).toBe(true);
+
+    await server.post("/api/account/profile", '{"show":false}', phone.accountHeaders);
+
+    expect((await sync(server, phone, [])).askAboutProfile).toBe(false);
   });
 
   test("leaves the history out when the device has all of it", async () => {

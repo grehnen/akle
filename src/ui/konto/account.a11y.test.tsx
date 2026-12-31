@@ -22,7 +22,14 @@ const fetch = async () => new Response(null, { status: 500 });
 const clock = () => 0;
 const storage = memoryStorage();
 const device = { storage, ...globalStatsOver(storage, fetch) };
-const account = { id: "acc-1", username: "Ada", createdAt: 0, passkeys: [], otherSessions: 2 };
+const account = {
+  id: "acc-1",
+  username: "Ada",
+  createdAt: 0,
+  passkeys: [],
+  otherSessions: 2,
+  profile: { streak: "friends", statistics: "friends", recentTrips: "friends" } as const,
+};
 
 const step = (heading: string, body: ReactNode) => (
   <>

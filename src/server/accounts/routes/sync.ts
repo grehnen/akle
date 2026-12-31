@@ -7,6 +7,7 @@ import { emptyAnswer, json, readJsonObject } from "../../http";
 import type { SessionContext } from "../../requestContext";
 import type { Route } from "../../route";
 import { checkEntries, readHistoryEntries, readRevision, storeNewEntries } from "../historyEntries";
+import { profileChoices } from "../profileVisibility";
 
 export const syncRoutes: Route[] = [
   {
@@ -32,7 +33,7 @@ async function syncHistory(context: SessionContext): Promise<Response> {
 
   const { accountId, username } = session;
   const { results, rejected } = await checkEntries(gameData, receivedAt, sent);
-  const [stored, account, requests] = await db.batch([
+  const [stored, account, requests, choices] = await db.batch([
     storeNewEntries(db, accountId, results),
     readRevision(db, accountId),
     db
@@ -40,6 +41,7 @@ async function syncHistory(context: SessionContext): Promise<Response> {
         "SELECT COUNT(*) AS waiting FROM friend_requests WHERE to_id = ?1 AND declined_at IS NULL",
       )
       .bind(accountId),
+    profileChoices(db, accountId),
   ]);
   const revision = account!.results[0]?.revision;
   // Deleted from another device since the session was read.
@@ -47,6 +49,7 @@ async function syncHistory(context: SessionContext): Promise<Response> {
   const answer = {
     username,
     friendRequests: Number(requests!.results[0]?.waiting ?? 0),
+    askAboutProfile: choices!.results.length === 0,
     rejected,
   };
 
