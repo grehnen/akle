@@ -10,6 +10,7 @@ import {
   MAX_FRIENDS,
   MAX_PASSKEYS,
   MAX_WAITING_REQUESTS,
+  type Visibility,
 } from "../../api/accountContract";
 import type { ApiReply } from "../../globalStats/apiClient";
 
@@ -91,6 +92,15 @@ export function friendshipError(reply: Failure): string {
   if (reply.kind === "network-error") return UNREACHABLE;
   return "Det gick inte just nu. Försök igen.";
 }
+
+const VISIBILITY_NOTES: Record<Visibility, string> = {
+  nobody: "Syns bara för dig",
+  friends: "Syns för dina vänner",
+  anyone: "Syns för alla, även utan konto",
+};
+
+/** Whom one of the player's own profile items is shown to. */
+export const visibilityNote = (visibility: Visibility): string => VISIBILITY_NOTES[visibility];
 
 type PasskeyFailure = Exclude<PasskeyAttempt<unknown>, { kind: "ok" }>;
 

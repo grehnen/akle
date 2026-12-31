@@ -10,7 +10,7 @@
  * - 503 from a host this deployment doesn't serve accounts on.
  */
 
-import type { PlayerExport } from "./contract";
+import type { DailyOutcome, PlayerExport } from "./contract";
 
 /**
  * The request header a signed-in device sends to the game's own routes instead of the player ID:
@@ -101,6 +101,11 @@ export interface SignUpRequest {
   username: string;
   /** The date of the privacy notice the player was shown, YYYY-MM-DD. */
   noticeDate: string;
+  /**
+   * The form said that friends will see the profile, so every item starts at `friends`. Without it,
+   * as from a tab older than profiles, the account is asked later.
+   */
+  toldAboutProfile?: true;
 }
 
 /**
@@ -258,6 +263,86 @@ export interface AccountExport extends PlayerExport {
 /** `POST /api/account/passkeys`: a 201. 410 the challenge is gone; 422 not verified. */
 export interface AddPasskeyRequest {
   response: PasskeyResponse;
+}
+
+// Profiles
+
+/** What a profile can show besides the username, each with a visibility of its own. */
+export const PROFILE_ITEMS = ["streak", "statistics", "recentTrips"] as const;
+export type ProfileItem = (typeof PROFILE_ITEMS)[number];
+
+/** Whom an item is shown to; the holder always sees it, and `anyone` needs no account. */
+export const VISIBILITIES = ["nobody", "friends", "anyone"] as const;
+export type Visibility = (typeof VISIBILITIES)[number];
+
+export type ProfileVisibility = Record<ProfileItem, Visibility>;
+
+/**
+ * `POST /api/account/profile`, which needs a session: answers the question put to accounts from
+ * before profiles, `show` meaning every item at `friends` and otherwise `nobody`. The answer is the
+ * `ProfileVisibility` as it now is: the first answer stays, so it can differ from this one.
+ */
+export interface ProfileAnswerRequest {
+  show: boolean;
+}
+
+/**
+ * `PUT /api/account/profile/<item>`, which needs a session: changes one item and answers with the
+ * whole `ProfileVisibility`. 404 no such item; 409 the account hasn't been asked yet.
+ */
+export interface ProfileVisibilityRequest {
+  visibility: Visibility;
+}
+
+/** The personal stats without the current streak, which is an item of its own. */
+export interface ProfileStatistics {
+  played: number;
+  winPercent: number;
+  perfectPercent: number;
+  hintFreeWinPercent: number;
+  hints: number;
+  last10: number;
+  longestStreak: number;
+  distribution: { label: DailyOutcome; games: number; withHints: number }[];
+}
+
+/** How a finished daily trip went, never with its guesses or emoji line. */
+export interface ProfileTrip {
+  trip: number;
+  won: boolean;
+  perfect: boolean;
+  /** Guesses over the distance, for a win. */
+  extra: number | null;
+  /** For a loss. */
+  away: number | null;
+  hintsUsed: number;
+}
+
+/**
+ * Who is asking, to the profile's holder: `requested` has asked to be friends, also when the holder
+ * declined, and `asked` has a request from the holder to answer. One the viewer declined is a
+ * `stranger`'s.
+ */
+export type ProfileViewer = "holder" | "friend" | "requested" | "asked" | "stranger" | "signed-out";
+
+/**
+ * `GET /api/profiles/<username>`, open to anyone. `ACCOUNT_HEADER` names a signed-in viewer, with a
+ * 401 when the session doesn't match; without it the viewer is `signed-out`. 404 no account has
+ * the username, in any spelling that counts as the same.
+ *
+ * An item the viewer may not see is left out, and nothing says that it was, or why.
+ */
+export interface ProfileResponse {
+  /** As the holder writes it. */
+  username: string;
+  viewer: ProfileViewer;
+  /** Only to the holder; null when the account hasn't been asked yet. */
+  visibility?: ProfileVisibility | null;
+  /** The current streak. */
+  streak?: number;
+  statistics?: ProfileStatistics;
+  /** The latest finished daily trips before today's, newest first, at most 10. */
+  recentTrips?: ProfileTrip[];
 }
 
 // Friends: every route but `GET /api/invites/<token>` needs a session

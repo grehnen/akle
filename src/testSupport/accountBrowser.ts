@@ -88,7 +88,12 @@ export async function logIn(server: Server, { fetch, storage }: Browser, name: s
   const verified = await verifyLoginCode(fetch, playerId, { loginId, code });
   if (verified.kind !== "ok") throw new Error(`Not verified: ${verified.kind}`);
   if (verified.value.kind === "signed-in") return verified.value.account;
-  const created = await signUp(fetch, { loginId, username: name, noticeDate: "2026-12-23" });
+  const created = await signUp(fetch, {
+    loginId,
+    username: name,
+    noticeDate: "2026-12-23",
+    toldAboutProfile: true,
+  });
   if (created.kind !== "ok") throw new Error(`No account: ${created.kind}`);
   return created.value;
 }

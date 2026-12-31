@@ -4,5 +4,10 @@ export const ACCOUNT_PATH = "/konto";
 export const FRIENDS_PATH = "/konto/vanner";
 export const SETTINGS_PATH = "/konto/installningar";
 
+/** Where profiles are, one per account. */
+export const PROFILE_PATH = "/profil";
+export const profilePath = (username: string) =>
+  `${PROFILE_PATH}?namn=${encodeURIComponent(username)}`;
+
 /** Where the privacy notice is. */
 export const PRIVACY_PATH = "/integritet";

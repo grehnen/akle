@@ -178,6 +178,13 @@ async function signedInDevice(
            VALUES (?1, ?2, ?3, ?4, '2026-12-20', ?5)`,
         )
         .bind(account.id, account.player_hash, await sha256Hex(`${key}@example.com`), key, now),
+      // As a sign-up leaves it; delete the row for an account that hasn't been asked.
+      db
+        .prepare(
+          `INSERT INTO profile_visibility (account_id, streak, statistics, recent_trips, answered_at)
+           VALUES (?1, 'friends', 'friends', 'friends', ?2)`,
+        )
+        .bind(account.id, now),
     ]);
   }
   const { statements, cookie: setCookie } = await startSession(
