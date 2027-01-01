@@ -1,4 +1,5 @@
 .leaderboard {
+  container-type: inline-size;
   width: 100%;
   max-width: 30rem;
   display: flex;
@@ -22,7 +23,8 @@
   list-style: none;
 }
 
-/* rank · name · outcome · (time) · score on one line; the name gives way first, with an ellipsis. */
+/* rank · name · outcome · (time) · score on one line; the name gives way first, with an ellipsis.
+   On a phone a row with a time takes two lines, below. */
 .leaderboard-row {
   display: flex;
   align-items: baseline;
@@ -100,6 +102,43 @@
 .leaderboard-score {
   min-width: 4.5rem;
   text-align: end;
+}
+
+/* On a phone a row with a time has its outcome and time on a second line, under its name. */
+@container (max-width: 26rem) {
+  .leaderboard-row:has(.leaderboard-time) {
+    display: grid;
+    grid-template:
+      "rank name name score"
+      ". outcome time time" / auto auto minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+
+  .leaderboard-row:has(.leaderboard-time) .leaderboard-rank {
+    grid-area: rank;
+  }
+
+  .leaderboard-row:has(.leaderboard-time) .leaderboard-name {
+    grid-area: name;
+  }
+
+  .leaderboard-row:has(.leaderboard-time) .leaderboard-outcome {
+    grid-area: outcome;
+  }
+
+  .leaderboard-row:has(.leaderboard-time) .leaderboard-score {
+    grid-area: score;
+  }
+
+  .leaderboard-row .leaderboard-time {
+    grid-area: time;
+    margin-inline-start: -0.3rem;
+    text-align: start;
+  }
+
+  .leaderboard-row .leaderboard-time::before {
+    content: "· " / "";
+  }
 }
 
 .leaderboard-gap {
