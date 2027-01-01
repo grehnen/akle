@@ -63,10 +63,7 @@ export function ProfilePage({ open, username, device }: ProfilePageProps) {
 
 /** Never says the name in the address, which can be any text someone put in a link. */
 const NoSuchProfile = () => (
-  <p>
-    Det finns ingen profil på den här adressen. Namnet kan vara felstavat, eller så har kontot bytt
-    namn eller raderats.
-  </p>
+  <p className="account-lead">Profilen finns inte. Kontot kan ha bytt namn eller raderats.</p>
 );
 
 type Found =
@@ -259,7 +256,7 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
         return (
           <>
             {/* A new one for each failure, or only the first would be read out. */}
-            <p key={answer?.reloads} role="alert">
+            <p key={answer?.reloads} role="alert" className="account-lead">
               Profilen kan inte visas just nu.
             </p>
             <button

@@ -240,8 +240,7 @@ describe("what each viewer sees", () => {
 });
 
 describe("a profile that can't be shown", () => {
-  const NO_PROFILE =
-    "ProfilDet finns ingen profil på den här adressen. Namnet kan vara felstavat, eller så har kontot bytt namn eller raderats.";
+  const NO_PROFILE = "ProfilProfilen finns inte. Kontot kan ha bytt namn eller raderats.";
 
   test("an unknown name isn't repeated", async () => {
     const { tab } = await open(api(), undefined, "?namn=Bluff%20och%20båg");
@@ -410,7 +409,7 @@ describe("becoming friends from the profile", () => {
 
     await press(buttonNamed(page(tab), "Skicka vänförfrågan"));
 
-    expect(text(tab)).toStartWith("ProfilDet finns ingen profil på den här adressen.");
+    expect(text(tab)).toStartWith("ProfilProfilen finns inte.");
   });
 });
 
