@@ -9,8 +9,11 @@ Needs the Bun version in `package.json` (`packageManager`, which `bun run bun-ve
 ```sh
 bun install
 bun run dev      # Vite dev server
+bun run test     # the tests, with the test files in parallel
 bun run check    # every required check, as CI runs them
 ```
+
+Run the whole suite with `bun run test`, not `bun test`: `bunfig.toml` can't turn on `--parallel`, so only the script has it. `bun test <file>` is fine for a single file.
 
 The dev server runs the Worker locally with a local D1 database under `.cloudflare/state/`. Before trying the API there, apply the migrations to it with `bunx cf d1 migrations apply <production database ID> --local` (the ID is in [`src/server/databases.ts`](../src/server/databases.ts)). The tests need none of this: they run the API against in-memory SQLite with the same migrations. Global stats have launched, so _Gå med_ and Global statistik show everywhere. `GLOBAL_STATS_LAUNCHED` in [`src/globalStats/launch.ts`](../src/globalStats/launch.ts) is the launch switch: set to false, they show only on the dev server and on PR previews.
 
