@@ -208,7 +208,8 @@ export const setProfileVisibility = (
 // Friends
 
 /*
- * A `friendId` here is an `id` from `loadFriends`: made for this viewer alone, for these paths only.
+ * A `friendId` here is an `id` from `loadFriends`, or a profile's `friendId`: made for this viewer
+ * alone, for these paths only.
  * It isn't an account ID, so never compare it with the account on the device.
  */
 

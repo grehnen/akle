@@ -83,6 +83,7 @@ async function open(
   viewer: SignedInDevice | undefined,
   search = "?namn=Ada",
   props: Parameters<typeof openTab>[2] = {},
+  intercept?: ReturnType<typeof recordingFetch>["intercept"],
 ) {
   const storage = memoryStorage();
   if (viewer) {
@@ -90,6 +91,7 @@ async function open(
     storage.setItem("akle:account", JSON.stringify({ id, username, historyRevision: null }));
   }
   const recorder = recordingFetch(server, { cookie: viewer?.cookie });
+  recorder.intercept = intercept;
   const tab = await openTab(storage, recorder.fetch, {
     path: "/profil",
     search,
@@ -551,6 +553,69 @@ describe("removing a friend from their profile", () => {
     expect(text(tab)).toBe(STRANGER);
     expect(removals()).toEqual([]);
     expect(document.activeElement).toBe(title(tab));
+  });
+
+  describe("once another friend has taken the name", () => {
+    async function nameTaken() {
+      const opened = await asFriend();
+      const { server, holder, bo } = opened;
+      const cy = await server.signIn("Cy");
+      await ask(server, cy, bo);
+      await ask(server, bo, cy);
+      for (const [account, username] of [
+        [holder, "Eva"],
+        [cy, "Ada"],
+      ] as const) {
+        const renamed = await server.send("PUT", "/api/account/username", {
+          body: JSON.stringify({ username }),
+          headers: account.accountHeaders,
+        });
+        expect(renamed.status).toBe(200);
+      }
+      const friendsLeft = async () => {
+        const { fetch } = recordingFetch(server, { cookie: bo.cookie });
+        const lists = await loadFriends(fetch, bo.id);
+        return lists.kind === "ok" ? lists.value.friends.map(({ username }) => username) : lists;
+      };
+      return { ...opened, friendsLeft };
+    }
+
+    test("the friend whose profile it was is removed, by their name as it is now", async () => {
+      const { tab, friendsLeft } = await nameTaken();
+
+      await askToRemove(tab);
+      expect(dialog(tab)?.textContent).toContain("Ta bort Eva som vän?");
+      await confirm(tab);
+
+      expect(await friendsLeft()).toEqual(["Ada"]);
+      expect(notice(tab)).toBe("Eva är inte längre din vän.");
+    });
+
+    test("nobody is asked about if that friendship has ended", async () => {
+      const { server, holder, tab, removals, friendsLeft } = await nameTaken();
+      server.sqlite.run("DELETE FROM friendships WHERE ?1 IN (account_id, friend_id)", [holder.id]);
+
+      await askToRemove(tab);
+
+      expect(dialog(tab)).toBeNull();
+      expect(removals()).toEqual([]);
+      expect(await friendsLeft()).toEqual(["Ada"]);
+    });
+  });
+
+  test("works with a server from before the profile had the friend's ID", async () => {
+    const { server, bo } = await asFriend();
+    const { tab, recorder } = await open(server, bo, "?namn=Ada", {}, ({ path }) =>
+      path.includes("/profiles/")
+        ? Response.json({ username: "Ada", viewer: "friend" })
+        : undefined,
+    );
+    recorder.intercept = undefined;
+
+    await askToRemove(tab);
+    await confirm(tab);
+
+    expect(friendships(server)).toBe(0);
   });
 
   test("ended elsewhere while it is asked, it is done all the same", async () => {

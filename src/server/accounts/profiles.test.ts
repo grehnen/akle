@@ -229,7 +229,13 @@ describe.each(VIEWERS)("the profile, to %s", (who, viewer, viewing) => {
 
   /** The keys of a reply with these items and nothing to say about the rest. */
   const keysWith = (items: readonly ProfileItem[]) =>
-    ["username", "viewer", ...(viewer === "holder" ? ["visibility"] : []), ...items].sort();
+    [
+      "username",
+      "viewer",
+      ...(viewer === "friend" ? ["friendId"] : []),
+      ...(viewer === "holder" ? ["visibility"] : []),
+      ...items,
+    ].sort();
 
   test.each(PROFILE_ITEMS.flatMap((item) => VISIBILITIES.map((level) => [item, level] as const)))(
     "with %s at %s and the rest at nobody",
@@ -313,6 +319,7 @@ describe.each(VIEWERS)("the profile, to %s", (who, viewer, viewing) => {
     expect({ ...JSON.parse(body), statistics: figures }).toEqual({
       username: "Ada",
       viewer,
+      ...(viewer === "friend" && { friendId: expect.stringMatching(/^[0-9a-f]{64}$/) }),
       ...(viewer === "holder" && { visibility: everyItem("anyone") }),
       statistics: {
         played: 3,
@@ -385,6 +392,17 @@ describe("who may see a profile", () => {
     expect(await seen()).toEqual([...PROFILE_ITEMS]);
     await drop(server, bo, ada);
     expect(await seen()).toEqual([]);
+  });
+
+  test("comes with the ID that the friend's own list has for the holder", async () => {
+    const server = api();
+    const [ada, bo] = [await server.signIn("Ada"), await server.signIn("Bo")];
+    await befriend(server, ada, bo);
+    const lists = (await (
+      await server.get("/api/friends", { Cookie: bo.cookie })
+    ).json()) as FriendsResponse;
+
+    expect((await profileOf(server, bo.gameHeaders)).friendId).toBe(lists.friends[0]!.id);
   });
 
   test("goes by the holder's choice, not the viewer's own", async () => {

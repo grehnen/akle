@@ -355,6 +355,11 @@ export interface ProfileResponse {
   username: string;
   viewer: ProfileViewer;
   /**
+   * Only to a `friend`: the holder's `id` in the viewer's own `GET /api/friends`, which stays the
+   * same when the holder changes username. Missing from a Worker older than the page.
+   */
+  friendId?: string;
+  /**
    * The holder takes no friend requests. Only to a `stranger` or `signed-out`, and not to one who
    * turned down a request the holder still has waiting: asking then makes the two friends. To
    * `requested` it is never sent, so nobody can tell a request declined from one waiting by it.
