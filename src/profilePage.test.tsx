@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { act } from "react";
-import { askToBeFriends, dropFriendRequest, loadFriends } from "./accounts/accountClient";
+import {
+  askToBeFriends,
+  createInvite,
+  dropFriendRequest,
+  loadFriends,
+} from "./accounts/accountClient";
 import type { ProfileVisibility, Visibility } from "./api/accountContract";
 import { memoryStorage } from "./progress/storage";
 import { api, PLAYER_ID, type SignedInDevice, TEST_SITE } from "./server/testApi";
@@ -111,7 +116,7 @@ describe("what each viewer sees", () => {
     expect(document.title).toBe("Åkle – Profil");
     expect(items(tab)).toEqual(ALL);
     expect(text(tab)).toContain("Ni är vänner.");
-    expect(buttons(tab)).toEqual([]);
+    expect(buttons(tab)).toEqual(["Ta bort vän"]);
     const figures = [...group(tab, "Statistik").querySelectorAll("dl > div")].map(
       (each) => each.textContent,
     );
@@ -403,6 +408,229 @@ describe("becoming friends from the profile", () => {
     await press(buttonNamed(page(tab), "Skicka vänförfrågan"));
 
     expect(text(tab)).toStartWith("ProfilDet finns ingen profil på den här adressen.");
+  });
+});
+
+describe("removing a friend from their profile", () => {
+  const dialog = (tab: HTMLElement) => tab.querySelector<HTMLElement>("dialog");
+  const title = (tab: HTMLElement) => page(tab).querySelector("h2");
+  const friendships = ({ sqlite }: Server) =>
+    sqlite.query<{ n: number }, []>("SELECT COUNT(*) / 2 AS n FROM friendships").get()!.n;
+  const isRemoval = ({ method }: { method: string }) => method === "DELETE";
+
+  /** Ada's profile as her friend Bo sees it, who may have an open invite link. */
+  async function asFriend({ link = false } = {}) {
+    const server = api();
+    const holder = await ada(server);
+    const bo = await server.signIn("Bo");
+    await ask(server, holder, bo);
+    await ask(server, bo, holder);
+    if (link) await createInvite(recordingFetch(server, { cookie: bo.cookie }).fetch, bo.id);
+    const opened = await open(server, bo);
+    expect(items(opened.tab)).toEqual(ALL);
+    const removals = () => opened.recorder.requests.filter(isRemoval);
+    return { server, holder, bo, removals, ...opened };
+  }
+  const askToRemove = (tab: HTMLElement) => press(buttonNamed(page(tab), "Ta bort vän"));
+  const confirm = (tab: HTMLElement) => press(buttonNamed(dialog(tab)!, "Ta bort vän"));
+  const STRANGER = "AdaSkicka vänförfråganAda delar inget med dig.";
+
+  test("is confirmed, and then shows what a stranger sees", async () => {
+    const { server, tab } = await asFriend();
+
+    await askToRemove(tab);
+    expect(dialog(tab)?.textContent).toContain("Ta bort Ada som vän?");
+    expect(dialog(tab)?.textContent).toContain("Ada får inget meddelande.");
+    expect(dialog(tab)?.textContent).not.toContain("vänlänk");
+    expect(friendships(server)).toBe(1);
+    await confirm(tab);
+
+    expect(friendships(server)).toBe(0);
+    expect(dialog(tab)).toBeNull();
+    expect(notice(tab)).toBe("Ada är inte längre din vän.");
+    expect(text(tab)).toBe(`Ada är inte längre din vän.${STRANGER}`);
+    expect(document.activeElement).toBe(title(tab));
+  });
+
+  test("says that an open invite link closes, and closes it", async () => {
+    const { server, tab } = await asFriend({ link: true });
+
+    await askToRemove(tab);
+    expect(dialog(tab)?.textContent).toContain("Din vänlänk stängs");
+    await confirm(tab);
+
+    expect(server.sqlite.query("SELECT * FROM friend_invites").all()).toEqual([]);
+  });
+
+  test.each(["Avbryt", "Stäng"])("%s changes nothing and gives the focus back", async (way) => {
+    const { server, tab, profileCalls } = await asFriend();
+    const before = profileCalls().length;
+
+    await askToRemove(tab);
+    await press(buttonNamed(dialog(tab)!, way));
+
+    expect(dialog(tab)).toBeNull();
+    expect(friendships(server)).toBe(1);
+    expect(document.activeElement?.textContent).toBe("Ta bort vän");
+    expect(profileCalls()).toHaveLength(before);
+  });
+
+  test("ended elsewhere before the press, the page shows it without asking", async () => {
+    const { server, tab, removals } = await asFriend();
+    server.sqlite.run("DELETE FROM friendships");
+
+    await askToRemove(tab);
+
+    expect(dialog(tab)).toBeNull();
+    expect(text(tab)).toBe(STRANGER);
+    expect(removals()).toEqual([]);
+    expect(document.activeElement).toBe(title(tab));
+  });
+
+  test("ended elsewhere while it is asked, it is done all the same", async () => {
+    const { server, tab } = await asFriend();
+    await askToRemove(tab);
+    server.sqlite.run("DELETE FROM friendships");
+
+    await confirm(tab);
+
+    expect(text(tab)).toBe(`Ada är inte längre din vän.${STRANGER}`);
+  });
+
+  test("friends that can't be loaded leave everything as it is", async () => {
+    const { tab, recorder } = await asFriend();
+    recorder.intercept = ({ path }) =>
+      path === "/api/friends" ? new Response(null, { status: 503 }) : undefined;
+
+    await askToRemove(tab);
+
+    expect(dialog(tab)).toBeNull();
+    expect(alert(tab)).toBe("Det gick inte just nu. Försök igen.");
+    expect(items(tab)).toEqual(ALL);
+    expect(document.activeElement?.textContent).toBe("Ta bort vän");
+  });
+
+  describe("a removal whose reply is lost", () => {
+    async function loseReply({ arrives }: { arrives: boolean }) {
+      const opened = await asFriend();
+      const { fetch } = recordingFetch(opened.server, { cookie: opened.bo.cookie });
+      opened.recorder.intercept = async (request) => {
+        if (!isRemoval(request)) return undefined;
+        if (arrives) await fetch(request.path, request as RequestInit);
+        throw new TypeError("Failed to fetch");
+      };
+      await askToRemove(opened.tab);
+      await confirm(opened.tab);
+      expect(alert(opened.tab)).toBe("Det gick inte just nu. Försök igen.");
+      expect(friendships(opened.server)).toBe(arrives ? 0 : 1);
+      return opened;
+    }
+
+    test("can be tried again", async () => {
+      const { tab, recorder } = await loseReply({ arrives: true });
+      recorder.intercept = undefined;
+
+      await confirm(tab);
+
+      expect(text(tab)).toBe(`Ada är inte längre din vän.${STRANGER}`);
+      expect(document.activeElement).toBe(title(tab));
+    });
+
+    test("shows that the friendship ended once the question is closed", async () => {
+      const { tab } = await loseReply({ arrives: true });
+
+      await press(buttonNamed(dialog(tab)!, "Avbryt"));
+
+      expect(text(tab)).toBe(STRANGER);
+      expect(document.activeElement).toBe(title(tab));
+    });
+
+    test("leaves the friend, and the focus, if it never arrived", async () => {
+      const { tab } = await loseReply({ arrives: false });
+
+      await press(buttonNamed(dialog(tab)!, "Avbryt"));
+
+      expect(items(tab)).toEqual(ALL);
+      expect(document.activeElement?.textContent).toBe("Ta bort vän");
+    });
+
+    test("is found out also when the question was closed before it failed", async () => {
+      const { server, tab, recorder, bo } = await asFriend();
+      const { fetch } = recordingFetch(server, { cookie: bo.cookie });
+      const lost = Promise.withResolvers<undefined>();
+      recorder.intercept = async (request) => {
+        if (!isRemoval(request)) return undefined;
+        await lost.promise;
+        await fetch(request.path, request as RequestInit);
+        throw new TypeError("Failed to fetch");
+      };
+      await askToRemove(tab);
+      await confirm(tab);
+      await press(buttonNamed(dialog(tab)!, "Stäng"));
+      expect(items(tab)).toEqual(ALL);
+
+      lost.resolve(undefined);
+      await settle();
+
+      expect(text(tab)).toBe(STRANGER);
+    });
+  });
+
+  test("further presses while one is on its way do nothing", async () => {
+    const { tab, recorder, removals } = await asFriend();
+    const held = {
+      friends: Promise.withResolvers<undefined>(),
+      removal: Promise.withResolvers<undefined>(),
+    };
+    recorder.intercept = (request) =>
+      request.path === "/api/friends"
+        ? held.friends.promise
+        : isRemoval(request)
+          ? held.removal.promise
+          : undefined;
+
+    await askToRemove(tab);
+    await askToRemove(tab);
+    held.friends.resolve(undefined);
+    await settle();
+    expect(recorder.calls().filter((each) => each === "GET /api/friends")).toHaveLength(1);
+    expect(page(tab).querySelectorAll("dialog")).toHaveLength(1);
+
+    await confirm(tab);
+    await confirm(tab);
+    held.removal.resolve(undefined);
+    await settle();
+    expect(removals()).toHaveLength(1);
+    expect(notice(tab)).toBe("Ada är inte längre din vän.");
+  });
+
+  test.each(["before the question", "at the answer"])(
+    "a session found over %s takes the friend's view away",
+    async (when) => {
+      const { server, tab } = await asFriend();
+      if (when === "at the answer") await askToRemove(tab);
+      server.sqlite.run("DELETE FROM sessions");
+
+      await (when === "at the answer" ? confirm(tab) : askToRemove(tab));
+
+      expect(dialog(tab)).toBeNull();
+      expect(alert(tab)).toBe("Du är utloggad. Logga in igen.");
+      expect(items(tab)).toEqual([]);
+      expect(buttons(tab)).toEqual([]);
+      expect(friendships(server)).toBe(1);
+      expect(document.activeElement).toBe(title(tab));
+    },
+  );
+
+  test("the question isn't put to whoever views the page next", async () => {
+    const { tab, storage } = await asFriend();
+    await askToRemove(tab);
+
+    storage.removeItem("akle:account");
+    await tellOtherTabs("akle:account");
+
+    expect(dialog(tab)).toBeNull();
+    expect(text(tab)).toBe("AdaLogga in för att skicka en vänförfrågan.Ada delar inget med dig.");
   });
 });
 

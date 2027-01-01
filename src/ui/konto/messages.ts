@@ -24,6 +24,8 @@ const failed = (message: string): FieldError => ({ message, valueRefused: false 
 
 const UNREACHABLE = "Åkles server går inte att nå. Kontrollera anslutningen och försök igen.";
 
+export const TRY_AGAIN = "Det gick inte just nu. Försök igen.";
+
 /** Why a choice about the profile still stands as it was. */
 export const NOT_SAVED = "Det gick inte att spara just nu. Försök igen.";
 
@@ -93,7 +95,7 @@ export function friendshipError(reply: Failure): string {
     return `Det går inte, för en av er har redan ${MAX_FRIENDS} vänner.`;
   }
   if (reply.kind === "network-error") return UNREACHABLE;
-  return "Det gick inte just nu. Försök igen.";
+  return TRY_AGAIN;
 }
 
 const VISIBILITY_NOTES: Record<Visibility, string> = {

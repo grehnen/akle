@@ -11,6 +11,14 @@
   align-self: center;
 }
 
+.profile-friend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 0.75rem;
+}
+
 .profile-page .profile-retry {
   align-self: flex-start;
 }

@@ -8,8 +8,8 @@ import { setUpAxe } from "../../testSupport/axe";
 
 const { dom, seriousViolationsOnPage } = await setUpAxe();
 const { createRoot } = await import("react-dom/client");
-const { ConfirmDialog } = await import("./ConfirmDialog");
 const { ConfirmLogin } = await import("./ConfirmLogin");
+const { FriendQuestion } = await import("./FriendQuestion");
 const { FriendsSection } = await import("./FriendsSection");
 const { InviteView } = await import("./InviteView");
 const { LogIn } = await import("./LogIn");
@@ -76,14 +76,13 @@ const states: Record<string, ReactNode> = {
   passkeys: passkeySection(passkeys),
   "no passkeys": passkeySection([]),
   "a question before removing": (
-    <ConfirmDialog
-      heading="Ta bort Bo som vän?"
-      confirmLabel="Ta bort vän"
+    <FriendQuestion
+      kind="remove"
+      username="Bo"
+      linkIsOpen
       onConfirm={async () => undefined}
       onClose={nothing}
-    >
-      <p>Ni syns inte längre.</p>
-    </ConfirmDialog>
+    />
   ),
   "logging in with a passkey": (
     <LogIn
