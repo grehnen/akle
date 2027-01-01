@@ -239,7 +239,7 @@ describe("the list of friends", () => {
 
     await press(buttonNamed(section(tab), "Ta bort"));
     expect(dialog(tab).textContent).toContain(
-      "och ser inte det som bara är för vänner på varandras profiler. bo får inget meddelande.",
+      "och ser bara det som alla kan se på varandras profiler. bo får inget meddelande.",
     );
     expect(friendships(server)).toBe(4);
     await press(buttonNamed(dialog(tab), "Avbryt"));
