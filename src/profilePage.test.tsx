@@ -12,6 +12,8 @@ import { api, PLAYER_ID, type SignedInDevice, TEST_SITE } from "./server/testApi
 import { buttonNamed, recordingFetch, setUpAppPage } from "./testSupport/appPage";
 
 const { dom, openTab, click, settle, tellOtherTabs } = await setUpAppPage();
+// Loaded beforehand, as the first load can take longer than the tests wait.
+await import("./ui/profil/ProfilePage");
 
 type Server = ReturnType<typeof api>;
 
