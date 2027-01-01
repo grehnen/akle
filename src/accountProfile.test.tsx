@@ -326,7 +326,10 @@ describe("who sees what", () => {
 
   test("a Worker from before profiles gets neither the question nor the settings", async () => {
     const opened = await openSettings();
-    sendAccountWith(opened, (account) => delete account.profile);
+    sendAccountWith(opened, (account) => {
+      delete account.profile;
+      delete account.acceptsFriendRequests;
+    });
     const storage = memoryStorage();
     storage.setItem(
       "akle:account",
@@ -341,5 +344,141 @@ describe("who sees what", () => {
     expect(tab.textContent).toContain("Ändra");
     expect(question(tab)).toBeNull();
     expect(group(tab, STATISTICS)).toBeNull();
+    expect(group(tab, "Ta emot vänförfrågningar")).toBeNull();
+  });
+});
+
+describe("taking friend requests", () => {
+  const openSettings = () => openAsAda({ path: "/konto/installningar" });
+  const REQUESTS = "Ta emot vänförfrågningar";
+  const isOn = (tab: HTMLElement) =>
+    group(tab, REQUESTS)?.querySelector('[aria-pressed="true"]')?.textContent;
+  const storedOn = ({ sqlite }: Server) =>
+    sqlite
+      .query<{ accepts: number }, []>("SELECT accepts_friend_requests AS accepts FROM accounts")
+      .all()
+      .map(({ accepts }) => accepts === 1);
+  const turn = (tab: HTMLElement, name: "Av" | "På") =>
+    press(buttonNamed(group(tab, REQUESTS)!, name));
+
+  test("is on from the start, and says what turning it off means", async () => {
+    const { tab } = await openSettings();
+
+    expect(isOn(tab)).toBe("På");
+    expect(setting(tab, REQUESTS).textContent).toContain("Andra kan skicka till dig");
+    expect(setting(tab, REQUESTS).textContent).toContain(
+      "När de är av kan bara den som har din vänlänk bli din vän. En vänlänk gäller i 7 dagar.",
+    );
+  });
+
+  test("can be set before the question about the profile is answered", async () => {
+    const { tab, server } = await openAsAda({ asked: false, path: "/konto/installningar" });
+
+    await turn(tab, "Av");
+
+    expect(storedOn(server)).toEqual([false]);
+    expect(question(tab)).not.toBeNull();
+  });
+
+  test("is turned off and on again", async () => {
+    const { tab, server } = await openSettings();
+
+    await turn(tab, "Av");
+    expect(storedOn(server)).toEqual([false]);
+    expect(isOn(tab)).toBe("Av");
+    expect(setting(tab, REQUESTS).textContent).toContain("Andra kan inte skicka till dig");
+    expect(document.activeElement?.textContent).toBe("Av");
+
+    await turn(tab, "På");
+    expect(storedOn(server)).toEqual([true]);
+    expect(isOn(tab)).toBe("På");
+  });
+
+  test("moves only once it is saved, and takes one press at a time", async () => {
+    const { tab, recorder } = await openSettings();
+    const held = Promise.withResolvers<undefined>();
+    recorder.intercept = ({ method }) => (method === "PUT" ? held.promise : undefined);
+
+    await turn(tab, "Av");
+    expect(isOn(tab)).toBe("På");
+    await turn(tab, "På");
+    held.resolve(undefined);
+    await settle();
+
+    expect(isOn(tab)).toBe("Av");
+    expect(recorder.calls().filter((call) => call.startsWith("PUT"))).toHaveLength(1);
+  });
+
+  test.each(["the profile's first", "the requests' first"])(
+    "saved together with who sees the profile, both stay, %s",
+    async (order) => {
+      const { tab, recorder, server } = await openSettings();
+      const held = {
+        "/api/account/profile/statistics": Promise.withResolvers<undefined>(),
+        "/api/account/friend-requests": Promise.withResolvers<undefined>(),
+      };
+      recorder.intercept = ({ path }) => held[path as keyof typeof held]?.promise;
+
+      await press(buttonNamed(group(tab, STATISTICS)!, "Alla"));
+      await turn(tab, "Av");
+      const answers = Object.values(held);
+      if (order === "the requests' first") answers.reverse();
+      for (const answer of answers) {
+        answer.resolve(undefined);
+        await settle();
+      }
+
+      expect([chosen(tab)[0], isOn(tab)]).toEqual(["Alla", "Av"]);
+      expect([stored(server)[0]![0], storedOn(server)]).toEqual(["anyone", [false]]);
+    },
+  );
+
+  test("after a failed save it is what the server has, and says that it wasn't saved", async () => {
+    const { tab, server, recorder } = await openSettings();
+    server.sqlite.run("UPDATE accounts SET accepts_friend_requests = 0");
+    recorder.intercept = ({ method }) =>
+      method === "PUT" ? new Response(null, { status: 500 }) : undefined;
+
+    await turn(tab, "På");
+
+    expect(isOn(tab)).toBe("Av");
+    expect(alert(setting(tab, REQUESTS))).toBe(FAILED);
+    expect(alert(setting(tab, STATISTICS))).toBeUndefined();
+
+    recorder.intercept = undefined;
+    await turn(tab, "På");
+    expect(isOn(tab)).toBe("På");
+    expect(alert(setting(tab, REQUESTS))).toBeUndefined();
+  });
+
+  test.each([false, true])(
+    "a save whose reply is lost shows as saved once that is known; offline: %p",
+    async (offline) => {
+      const { tab, server, ada, recorder } = await openSettings();
+      const { fetch } = recordingFetch(server, { cookie: ada.cookie });
+      recorder.intercept = async ({ method, path, headers, body }) => {
+        if (method === "PUT") {
+          await fetch(path, { method, headers, body: JSON.stringify(body) });
+          throw new TypeError("Failed to fetch");
+        }
+        if (offline) throw new TypeError("Failed to fetch");
+        return undefined;
+      };
+
+      await turn(tab, "Av");
+
+      expect(storedOn(server)).toEqual([false]);
+      expect(isOn(tab)).toBe(offline ? "På" : "Av");
+      expect(alert(setting(tab, REQUESTS))).toBe(offline ? FAILED : undefined);
+    },
+  );
+
+  test("with the session over, the page asks for a login", async () => {
+    const { tab, server } = await openSettings();
+    server.sqlite.run("DELETE FROM sessions");
+
+    await turn(tab, "Av");
+
+    expect(tab.querySelector('.account-page input[type="email"]')).not.toBeNull();
   });
 });

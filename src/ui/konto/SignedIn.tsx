@@ -11,6 +11,7 @@ import { FRIENDS_PATH, SETTINGS_PATH } from "../paths";
 import { AccountDataSection } from "./AccountDataSection";
 import { DeleteAccount } from "./DeleteAccount";
 import { DevicesSection } from "./DevicesSection";
+import { FriendRequestsSection } from "./FriendRequestsSection";
 import { FriendsSection } from "./FriendsSection";
 import { useFocusNext } from "./focus";
 import { Identity } from "./Identity";
@@ -141,6 +142,20 @@ export function SignedIn({
             />
           )}
         </SettingGroup>
+        {/* A Worker from before the setting leaves it out, and can't change it. */}
+        {account.acceptsFriendRequests !== undefined && (
+          <SettingGroup heading="Vänner">
+            <FriendRequestsSection
+              device={device}
+              accountId={account.id}
+              accepts={account.acceptsFriendRequests}
+              onChanged={(acceptsFriendRequests) =>
+                onChanged((now) => ({ ...now, acceptsFriendRequests }), "")
+              }
+              onSessionOver={onSessionOver}
+            />
+          </SettingGroup>
+        )}
         <SettingGroup heading="Inloggning">
           <PasskeySection
             device={device}

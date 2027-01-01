@@ -226,6 +226,7 @@ function AccountSection() {
         <li>
           vem som får se vad på din profil, och när du svarade på frågan om det eller skapade kontot
         </li>
+        <li>om du tar emot vänförfrågningar</li>
       </ul>
       <p>
         Uppgifterna används bara till att logga in dig, synka din statistik, hålla reda på dina
@@ -346,6 +347,10 @@ function AccountSection() {
           andra inte veta det, utan ser att förfrågan väntar.
         </li>
         <li>
+          Du kan välja att inte ta emot vänförfrågningar. Då står det på din profil, och den som
+          försöker skicka en förfrågan får veta det. Din vänlänk fungerar ändå.
+        </li>
+        <li>
           Alla som har din vänlänk ser ditt användarnamn. Den som är inloggad kan också bli din vän
           direkt, utan att du godkänner det. Länken gäller i 7 dagar, och du kan stänga den
           tidigare.
@@ -395,9 +400,9 @@ function AccountSection() {
       <h4>Exportera, ändra och radera</h4>
       <p>
         På <AppLink href={SETTINGS_PATH}>kontosidan</AppLink> kan du byta användarnamn, välja vem
-        som ser vad på din profil, exportera dina uppgifter som en JSON-fil och radera kontot. Det
-        går inte att lämna global statistik och ha kvar kontot: vill du ta tillbaka ditt samtycke
-        raderar du det.
+        som ser vad på din profil och om du tar emot vänförfrågningar, exportera dina uppgifter som
+        en JSON-fil och radera kontot. Det går inte att lämna global statistik och ha kvar kontot:
+        vill du ta tillbaka ditt samtycke raderar du det.
       </p>
       <p>
         Exporten har med allt som servern har sparat om kontot, även vänförfrågningar du har sagt

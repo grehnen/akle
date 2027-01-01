@@ -14,7 +14,7 @@ import {
 import { PLAYER_ID_HEADER } from "../../api/contract";
 import type { History } from "../../progress/history";
 import { deriveStats } from "../../progress/stats";
-import { api, PLAYER_ID, type SignedInDevice } from "../testApi";
+import { api, PLAYER_ID, type SignedInDevice, TEST_SITE } from "../testApi";
 
 type Server = ReturnType<typeof api>;
 type Headers = Record<string, string>;
@@ -183,6 +183,20 @@ const VIEWERS: [string, ProfileViewer, Viewing][] = [
   ["Ada", "holder", async (_server, ada) => ada.gameHeaders],
 ];
 
+/** Those who are told that Ada takes no requests: whoever's request would be refused. */
+const TOLD_REQUESTS_ARE_OFF = [
+  "signed out",
+  "with only a player ID",
+  "a friend whose app doesn't say they are signed in",
+  "a stranger",
+  "a friend's friend",
+  "someone who took a declined request back",
+  "a former friend",
+];
+
+const takeNoRequests = ({ sqlite }: Server, { id }: SignedInDevice) =>
+  sqlite.run("UPDATE accounts SET accepts_friend_requests = 0 WHERE id = ?1", [id]);
+
 /** The levels at which each viewer sees an item. */
 const SEES: Record<ProfileViewer, readonly Visibility[]> = {
   "signed-out": ["anyone"],
@@ -197,7 +211,7 @@ const EVERY_CHOICE: ProfileVisibility[] = VISIBILITIES.flatMap((statistics) =>
   VISIBILITIES.map((recentTrips) => ({ statistics, recentTrips })),
 );
 
-describe.each(VIEWERS)("the profile, to %s", (_who, viewer, viewing) => {
+describe.each(VIEWERS)("the profile, to %s", (who, viewer, viewing) => {
   let server: Server;
   let ada: SignedInDevice;
   let headers: Headers;
@@ -326,6 +340,26 @@ describe.each(VIEWERS)("the profile, to %s", (_who, viewer, viewing) => {
     }
   });
 
+  test("tells that Ada takes no requests only if asking would be refused", async () => {
+    choose(server, ada, everyItem("anyone"));
+    const before = await profileOf(server, headers);
+    expect(before.requestsOff).toBeUndefined();
+
+    takeNoRequests(server, ada);
+
+    const told = TOLD_REQUESTS_ARE_OFF.includes(who);
+    expect(await profileOf(server, headers)).toEqual({
+      ...before,
+      ...(told && { requestsOff: true }),
+    });
+    if (!("Akle-Account" in headers) || viewer === "holder") return;
+    const asked = await server.post("/api/friends/requests", JSON.stringify({ username: "Ada" }), {
+      ...headers,
+      Origin: TEST_SITE,
+    });
+    expect(asked.status).toBe(told ? 403 : 200);
+  });
+
   test("is never stored by a cache", async () => {
     for (const chosen of [null, everyItem("friends"), everyItem("anyone")]) {
       choose(server, ada, chosen);
@@ -362,15 +396,31 @@ describe("who may see a profile", () => {
     expect(itemsIn(await profileOf(server, bo.gameHeaders))).toEqual([]);
   });
 
-  test("doesn't tell someone declined from someone still waiting", async () => {
-    const server = api();
-    const [ada, bo] = [await server.signIn("Ada"), await server.signIn("Bo")];
-    await ask(server, bo, ada);
-    const waiting = await (await read(server, bo.gameHeaders)).text();
-    await drop(server, ada, bo);
+  test.each(["on", "off"])(
+    "doesn't tell someone declined from someone still waiting, with requests %s",
+    async (requests) => {
+      /** What Bo gets while his request stands, and once he has taken it back. */
+      const seen = async (declined: boolean) => {
+        const server = api();
+        const [ada, bo] = [await server.signIn("Ada"), await server.signIn("Bo")];
+        await ask(server, bo, ada);
+        if (declined) await drop(server, ada, bo);
+        if (requests === "off") takeNoRequests(server, ada);
+        const reply = async () => {
+          const response = await read(server, bo.gameHeaders);
+          return [response.status, [...response.headers], await response.text()];
+        };
+        const asking = await reply();
+        await drop(server, bo, ada);
+        return [asking, await reply()];
+      };
 
-    expect(await (await read(server, bo.gameHeaders)).text()).toBe(waiting);
-  });
+      const waiting = await seen(false);
+
+      expect(await seen(true)).toEqual(waiting);
+      expect(waiting[0]![2]).toBe('{"username":"Ada","viewer":"requested"}');
+    },
+  );
 
   test.each([
     ["no session", ({ id }: SignedInDevice) => ({ [ACCOUNT_HEADER]: id })],

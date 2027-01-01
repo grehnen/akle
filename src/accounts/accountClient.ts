@@ -7,6 +7,7 @@ import type {
   FriendInvite,
   FriendRequestRequest,
   FriendRequestResponse,
+  FriendRequestsSetting,
   FriendsResponse,
   InviteResponse,
   LoginCodeRequest,
@@ -115,6 +116,22 @@ export const changeUsername = (fetch: ApiFetch, accountId: string, username: str
   request<UsernameResponse>(fetch, accountCaller(accountId), "PUT", "/api/account/username", {
     username,
   } satisfies UsernameRequest);
+
+/** Whether others can ask the account to be friends; answers with what the server now has. */
+export const setAcceptsFriendRequests = async (
+  fetch: ApiFetch,
+  accountId: string,
+  acceptsFriendRequests: boolean,
+): Promise<ApiReply<boolean>> => {
+  const reply = await request<FriendRequestsSetting>(
+    fetch,
+    accountCaller(accountId),
+    "PUT",
+    "/api/account/friend-requests",
+    { acceptsFriendRequests } satisfies FriendRequestsSetting,
+  );
+  return reply.kind === "ok" ? { kind: "ok", value: reply.value.acceptsFriendRequests } : reply;
+};
 
 /** Merges a player into the account; `accountSync.ts` does it for the device's own. */
 export const mergeDevicePlayer = (fetch: ApiFetch, accountId: string, playerId: string) =>

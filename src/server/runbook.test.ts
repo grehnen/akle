@@ -207,7 +207,9 @@ describe("the maintainer runbook", () => {
     expect(lists).toHaveLength(15);
     expect([daily, trips, itineraries].map((rows) => rows!.length)).toEqual([2, 1, 1]);
     expect(players).toMatchObject([{ id_hash: ada.playerHash, nickname: "Ada" }]);
-    expect(accounts).toMatchObject([{ id: ada.id, notice_date: "2026-12-20" }]);
+    expect(accounts).toMatchObject([
+      { id: ada.id, notice_date: "2026-12-20", accepts_friend_requests: 1 },
+    ]);
     expect(history).toMatchObject([{ trip_number: 49, emoji_line: LOSS }]);
     expect(passkeys).toMatchObject([{ public_key: "public key", counter: 3 }]);
     expect(sessions).toHaveLength(1);

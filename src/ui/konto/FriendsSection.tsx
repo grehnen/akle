@@ -381,7 +381,7 @@ function RequestForm({
     const reply = await onAsk(username);
     if (!reply || reply.kind === "signed-out") return;
     if (reply.kind !== "ok") {
-      setError(friendRequestError(reply));
+      setError(friendRequestError(reply, username));
       return;
     }
     setDraft("");

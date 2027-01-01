@@ -138,6 +138,11 @@ describe("the privacy notice", () => {
         "the stored profile choices",
         "vem som får se vad på din profil, och när du svarade på frågan om det eller skapade kontot",
       ],
+      ["the stored choice about friend requests", "om du tar emot vänförfrågningar"],
+      [
+        "that turned off friend requests show on the profile",
+        "Du kan välja att inte ta emot vänförfrågningar. Då står det på din profil",
+      ],
       [
         "that accounts from before profiles are asked first",
         "Hade du redan ett konto när profilerna kom frågar appen dig först, och tills du har svarat ser andra bara ditt användarnamn på din profil.",

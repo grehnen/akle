@@ -72,10 +72,17 @@ export function codeCheckError(reply: Failure, resent: boolean): FieldError {
   return failed("Det går inte att logga in just nu. Försök igen senare.");
 }
 
-/** Why someone couldn't be asked by username. */
-export function friendRequestError(reply: Failure): FieldError {
+/** That a player can't be asked to be friends. */
+export const requestsOffNote = (username: string): string =>
+  `${username} tar inte emot vänförfrågningar.`;
+
+/** Why the player with that username couldn't be asked. */
+export function friendRequestError(reply: Failure, username: string): FieldError {
   if (reply.kind === "refused" && reply.status === 400) {
     return refusedValue("Det är ditt eget användarnamn.");
+  }
+  if (reply.kind === "refused" && reply.status === 403) {
+    return refusedValue(requestsOffNote(username));
   }
   if (reply.kind === "refused" && reply.status === 404) {
     return refusedValue("Det finns inget konto med det användarnamnet. Kontrollera stavningen.");

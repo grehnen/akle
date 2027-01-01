@@ -411,6 +411,72 @@ describe("becoming friends from the profile", () => {
   });
 });
 
+describe("someone who takes no friend requests", () => {
+  const OFF = "Ada tar inte emot vänförfrågningar.";
+  const takeNoRequests = ({ sqlite }: Server, { id }: SignedInDevice) =>
+    sqlite.run("UPDATE accounts SET accepts_friend_requests = 0 WHERE id = ?1", [id]);
+
+  test.each(["a stranger", "signed out"])("says so instead of the way to ask, %s", async (who) => {
+    const server = api();
+    takeNoRequests(server, await ada(server));
+    const { tab } = await open(
+      server,
+      who === "a stranger" ? await server.signIn("Bo") : undefined,
+    );
+
+    expect(text(tab)).toBe(`Ada${OFF}Ada delar inget med dig.`);
+    expect(buttons(tab)).toEqual([]);
+    expect(links(tab)).toEqual([]);
+  });
+
+  test("looks the same to someone waiting and someone declined, and as before", async () => {
+    const pages = [];
+    for (const [declined, off] of [
+      [false, false],
+      [false, true],
+      [true, true],
+    ]) {
+      const server = api();
+      const holder = await ada(server);
+      const bo = await server.signIn("Bo");
+      await ask(server, bo, holder);
+      if (declined) server.sqlite.run("UPDATE friend_requests SET declined_at = 1");
+      if (off) takeNoRequests(server, holder);
+      pages.push(text((await open(server, bo)).tab));
+    }
+
+    expect(new Set(pages)).toEqual(
+      new Set(["AdaDin vänförfrågan väntar på svar.Ada delar inget med dig."]),
+    );
+  });
+
+  test("still becomes a friend of someone they have asked", async () => {
+    const server = api();
+    const holder = await ada(server);
+    const bo = await server.signIn("Bo");
+    await ask(server, holder, bo);
+    takeNoRequests(server, holder);
+    const { tab } = await open(server, bo);
+
+    await press(buttonNamed(page(tab), "Bli vänner"));
+
+    expect(notice(tab)).toBe("Du och Ada är vänner.");
+    expect(items(tab)).toEqual(ALL);
+  });
+
+  test("turned off since the page was opened, the page then shows it", async () => {
+    const server = api();
+    const holder = await ada(server);
+    const { tab } = await open(server, await server.signIn("Bo"));
+    takeNoRequests(server, holder);
+
+    await press(buttonNamed(page(tab), "Skicka vänförfrågan"));
+
+    expect(text(tab)).toBe(`Ada${OFF}Ada delar inget med dig.`);
+    expect(document.activeElement).toBe(page(tab).querySelector("h2"));
+  });
+});
+
 describe("removing a friend from their profile", () => {
   const dialog = (tab: HTMLElement) => tab.querySelector<HTMLElement>("dialog");
   const title = (tab: HTMLElement) => page(tab).querySelector("h2");

@@ -140,6 +140,8 @@ export interface AccountResponse extends AccountName {
   otherSessions: number;
   /** Who may see each profile item; null when the account hasn't been asked yet. */
   profile: ProfileVisibility | null;
+  /** Whether other players can ask the account to be friends. */
+  acceptsFriendRequests: boolean;
 }
 
 export interface PasskeySummary {
@@ -155,6 +157,14 @@ export interface UsernameRequest {
 
 export interface UsernameResponse {
   username: string;
+}
+
+/**
+ * `PUT /api/account/friend-requests`, answering with the same as saved. Off stops new requests, by
+ * username and from the profile alike; requests already waiting and the invite link still work.
+ */
+export interface FriendRequestsSetting {
+  acceptsFriendRequests: boolean;
 }
 
 /**
@@ -224,6 +234,7 @@ export interface AccountExport extends PlayerExport {
     emailHash: string;
     /** How many entries `history` has had added. */
     historyRevision: number;
+    acceptsFriendRequests: boolean;
   };
   passkeys: {
     id: string;
@@ -343,6 +354,12 @@ export interface ProfileResponse {
   /** As the holder writes it. */
   username: string;
   viewer: ProfileViewer;
+  /**
+   * The holder takes no friend requests. Only to a `stranger` or `signed-out`, and not to one who
+   * turned down a request the holder still has waiting: asking then makes the two friends. To
+   * `requested` it is never sent, so nobody can tell a request declined from one waiting by it.
+   */
+  requestsOff?: true;
   /** Only to the holder; null when the account hasn't been asked yet. */
   visibility?: ProfileVisibility | null;
   statistics?: ProfileStatistics;
@@ -374,8 +391,10 @@ export interface FriendInvite {
 }
 
 /**
- * `POST /api/friends/requests`. 400 for oneself; 404 no such username; 409 at `MAX_FRIENDS` or
- * `MAX_WAITING_REQUESTS`.
+ * `POST /api/friends/requests`. 400 for oneself; 403 the player takes no requests; 404 no such
+ * username; 409 at `MAX_FRIENDS` or `MAX_WAITING_REQUESTS`. One already sent, declined or not, is
+ * still `requested`, and someone who has asked the caller still becomes a friend, whatever that
+ * player takes.
  */
 export interface FriendRequestRequest {
   username: string;

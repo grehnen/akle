@@ -33,6 +33,11 @@ const states: Record<string, () => Promise<Response>> = {
   "with every item, to a friend": profile({ viewer: "friend", ...items }),
   "with no trips": profile({ viewer: "friend", recentTrips: [] }),
   "to a stranger, with the button to ask": profile({ viewer: "stranger", ...items }),
+  "of someone who takes no requests": profile({ viewer: "stranger", requestsOff: true }),
+  "of someone who takes no requests, signed out": profile({
+    viewer: "signed-out",
+    requestsOff: true,
+  }),
   "of someone who has asked": profile({ viewer: "asked" }),
   "to its holder": profile({ viewer: "holder", visibility, ...items }),
   "to its holder, not asked yet": profile({ viewer: "holder", visibility: null, ...items }),
