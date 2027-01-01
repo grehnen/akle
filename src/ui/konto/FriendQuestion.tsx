@@ -47,12 +47,12 @@ export function FriendQuestion({
       onClose={onClose}
     >
       {kind === "take-back" ? (
-        <p>Du kan skicka en ny förfrågan senare.</p>
+        <p>{username} får inget meddelande.</p>
       ) : (
         <>
           <p>
             {kind === "remove"
-              ? `Ni syns inte längre under Vänner på varandras topplistor, och ser inte det som bara är för vänner på varandras profiler. ${username} får inget meddelande.`
+              ? `Ni syns inte längre under Vänner på varandras topplistor, och ser bara det som alla kan se på varandras profiler. ${username} får inget meddelande.`
               : `${username} får inte veta att du har sagt nej, och kan inte fråga dig igen. Du kan själv skicka en förfrågan senare.`}
           </p>
           {linkIsOpen && (
