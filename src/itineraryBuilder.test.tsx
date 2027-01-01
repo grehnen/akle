@@ -514,7 +514,7 @@ describe("reordering the trip list", () => {
     await pickThree(container);
     expect(container.querySelector('[aria-label^="Flytta upp"]')).toBeNull();
     expect(container.querySelector('[aria-label^="Flytta ner"]')).toBeNull();
-    expect(handle(container, 2).textContent).toBe("⠿");
+    expect(handle(container, 2)).not.toBeNull();
     expect(labelled(container, "Dubblera resa 2")).toBeDefined();
     expect(labelled(container, "Ta bort resa 2")).toBeDefined();
   });

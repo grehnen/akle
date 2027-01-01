@@ -7,8 +7,12 @@
   padding: 0;
   background: transparent;
   color: var(--text);
-  font-size: 1.4rem;
   border: 1px solid var(--rule);
+}
+
+.overflow-menu-button svg {
+  display: block;
+  margin: auto;
 }
 
 .overflow-menu-list {
