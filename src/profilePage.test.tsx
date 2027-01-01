@@ -119,8 +119,7 @@ describe("what each viewer sees", () => {
     expect(heading(tab)).toBe("Ada");
     expect(document.title).toBe("Åkle – Profil");
     expect(items(tab)).toEqual(ALL);
-    expect(text(tab)).toContain("Ni är vänner.");
-    expect(buttons(tab)).toEqual(["Ta bort vän"]);
+    expect(buttons(tab)).toEqual(["✓Vänner"]);
     const figures = [...group(tab, "Statistik").querySelectorAll("dl > div")].map(
       (each) => each.textContent,
     );
@@ -342,7 +341,7 @@ describe("becoming friends from the profile", () => {
     await press(buttonNamed(page(tab), "Bli vänner"));
 
     expect(notice(tab)).toBe("Du och Ada är vänner.");
-    expect(text(tab)).toContain("Ni är vänner.");
+    expect(buttons(tab)).toEqual(["✓Vänner"]);
     expect(items(tab)).toEqual(ALL);
     expect(document.activeElement).toBe(page(tab).querySelector("h2"));
     expect(tab.querySelector(".account-dot")).toBeNull();
@@ -503,7 +502,8 @@ describe("removing a friend from their profile", () => {
     const removals = () => opened.recorder.requests.filter(isRemoval);
     return { server, holder, bo, removals, ...opened };
   }
-  const askToRemove = (tab: HTMLElement) => press(buttonNamed(page(tab), "Ta bort vän"));
+  const FRIENDS = "Vänner med Ada, ta bort";
+  const askToRemove = (tab: HTMLElement) => press(buttonNamed(page(tab), FRIENDS));
   const confirm = (tab: HTMLElement) => press(buttonNamed(dialog(tab)!, "Ta bort vän"));
   const STRANGER = "AdaSkicka vänförfråganAda delar inget med dig.";
 
@@ -543,7 +543,7 @@ describe("removing a friend from their profile", () => {
 
     expect(dialog(tab)).toBeNull();
     expect(friendships(server)).toBe(1);
-    expect(document.activeElement?.textContent).toBe("Ta bort vän");
+    expect(document.activeElement?.ariaLabel).toBe(FRIENDS);
     expect(profileCalls()).toHaveLength(before);
   });
 
@@ -643,7 +643,7 @@ describe("removing a friend from their profile", () => {
     expect(dialog(tab)).toBeNull();
     expect(alert(tab)).toBe("Det gick inte just nu. Försök igen.");
     expect(items(tab)).toEqual(ALL);
-    expect(document.activeElement?.textContent).toBe("Ta bort vän");
+    expect(document.activeElement?.ariaLabel).toBe(FRIENDS);
   });
 
   describe("a removal whose reply is lost", () => {
@@ -687,7 +687,7 @@ describe("removing a friend from their profile", () => {
       await press(buttonNamed(dialog(tab)!, "Avbryt"));
 
       expect(items(tab)).toEqual(ALL);
-      expect(document.activeElement?.textContent).toBe("Ta bort vän");
+      expect(document.activeElement?.ariaLabel).toBe(FRIENDS);
     });
 
     test("is found out also when the question was closed before it failed", async () => {
