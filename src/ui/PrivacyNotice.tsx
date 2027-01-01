@@ -297,8 +297,8 @@ function AccountSection() {
       <h4>Din profil</h4>
       <p>
         Varje konto har en profil med en egen adress. Alla som öppnar den ser ditt användarnamn. För
-        resten väljer du själv, en sak i taget, om det syns för dina vänner, för alla eller inte för
-        någon:
+        var och en av de här sakerna väljer du om den syns bara för dig, för dina vänner eller för
+        alla:
       </p>
       <ul>
         <li>
@@ -320,9 +320,9 @@ function AccountSection() {
         statistiken kan därför räkna ut hur det gick för dig i dag.
       </p>
       <p>
-        Alla betyder alla som öppnar sidan, även utan konto och utan att ha gått med i global
-        statistik. Vi ber sökmotorer att inte ta med profiler, men vi kan inte hindra någon från att
-        spara eller sprida det de ser.
+        Väljer du <em>Alla</em> syns det för alla som öppnar sidan, även utan konto. Vi ber
+        sökmotorer att inte ta med profiler, men vi kan inte hindra någon från att spara eller
+        sprida det de ser.
       </p>
       <p>
         Profilen bygger på de resor som har synkats till kontot. Den som inte får se något får bara
