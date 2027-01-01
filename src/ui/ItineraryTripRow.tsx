@@ -1,8 +1,8 @@
 import type { DraftTrip } from "../freePlay/builderDraft";
 import { type GraphVersion, kommunName } from "../graph/graphVersion";
 import { CloseIcon } from "./CloseIcon";
+import { DragHandleIcon, DuplicateIcon, EditIcon, EyeIcon } from "./LineIcons";
 import { distanceRangeText, modeName } from "./messages";
-import { DuplicateIcon, EditIcon, EyeIcon } from "./TripActionIcons";
 import type { ReorderHandleProps } from "./useReorderableList";
 
 /**
@@ -65,7 +65,7 @@ export function TripRow({
         aria-label={`Flytta resa ${number}`}
         {...handleProps}
       >
-        <span aria-hidden="true">⠿</span>
+        <DragHandleIcon />
       </button>
       <span className="itinerary-trip-number" aria-hidden="true">
         {number}

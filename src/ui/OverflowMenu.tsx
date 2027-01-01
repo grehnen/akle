@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useRef, useState } from "react";
+import { MoreIcon } from "./LineIcons";
 import { useCloseOnOutsidePress } from "./useCloseOnOutsidePress";
 import "./OverflowMenu.css";
 
@@ -46,7 +47,7 @@ export function OverflowMenu({ label, itemLabel, itemDisabled, onSelect }: Overf
         onClick={() => setOpen(!open)}
         onKeyDown={closeOnEscape}
       >
-        <span aria-hidden="true">⋯</span>
+        <MoreIcon />
       </button>
       {open && (
         <div className="overflow-menu-list" role="menu">

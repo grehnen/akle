@@ -116,7 +116,6 @@
   padding: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 1.25rem;
   cursor: grab;
   touch-action: none;
 }
@@ -187,6 +186,7 @@
   outline-offset: -1px;
 }
 
+.itinerary-trip-handle svg,
 .itinerary-trip-actions svg {
   display: block;
   margin: auto;
