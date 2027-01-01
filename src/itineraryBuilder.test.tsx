@@ -879,7 +879,7 @@ describe("editing a trip", () => {
     expect([...ends].sort()).toEqual(["Nynäshamn", "Trosa"]);
     await click(editModalButton(container, "Spara"));
     expect(rows(container)).toEqual([ends.join(" → "), "Slumpad · avstånd 2"]);
-    expect(rowDetails(container)).toEqual(["Standard", "Standard · Visa"]);
+    expect(rowDetails(container)).toEqual(["Standard", "Standard"]);
     expect(await linkedPairs(container)).toEqual(drawn);
   });
 
@@ -953,11 +953,17 @@ const undoToast = (container: HTMLElement) => container.querySelector(".itinerar
 const rowDetails = (container: HTMLElement) =>
   [...container.querySelectorAll(".itinerary-trip-details")].map((details) => details.textContent);
 
-describe("revealing a drawn trip", () => {
+/** Each row's actions, left to right, by their names. */
+const rowActions = (container: HTMLElement) =>
+  [...container.querySelectorAll(".itinerary-trip-actions")].map((actions) =>
+    [...actions.querySelectorAll("button")].map((action) => action.getAttribute("aria-label")),
+  );
+
+describe("showing a drawn trip's pair", () => {
   test("Visa shows the trip's start and destination, and Dölj hides them again", async () => {
     const container = await mountApp("/resplan");
     await draw(container, 2);
-    expect(rowDetails(container)).toEqual(["Standard · Visa", "Standard · Visa"]);
+    expect(rowDetails(container)).toEqual(["Standard", "Standard"]);
 
     // Focused as a real press would: the toggle keeps the focus when its words change.
     labelled(container, "Visa start och mål för resa 2").focus();
@@ -966,13 +972,13 @@ describe("revealing a drawn trip", () => {
     expect(hidden).toBe("Slumpad · avstånd 2");
     // The four-kommun path has one pair at distance 2, drawn in either direction.
     expect(["Nynäshamn → Trosa", "Trosa → Nynäshamn"]).toContain(shown as string);
-    expect(rowDetails(container)).toEqual(["Standard · Visa", "Standard · avstånd 2 · Dölj"]);
+    expect(rowDetails(container)).toEqual(["Standard", "Standard · avstånd 2"]);
     expect(announced(container)).toBe(`Resa 2: ${shown?.replace("→", "till")}`);
     expect(focused()).toBe(labelled(container, "Dölj start och mål för resa 2"));
 
     await click(labelled(container, "Dölj start och mål för resa 2"));
     expect(rows(container)).toEqual(["Slumpad · avstånd 2", "Slumpad · avstånd 2"]);
-    expect(rowDetails(container)).toEqual(["Standard · Visa", "Standard · Visa"]);
+    expect(rowDetails(container)).toEqual(["Standard", "Standard"]);
     expect(announced(container)).toBe("Start och mål för resa 2 dolda");
     expect(focused()).toBe(labelled(container, "Visa start och mål för resa 2"));
   });
@@ -989,7 +995,7 @@ describe("revealing a drawn trip", () => {
     const [after] = rows(container);
     expect(after).toContain(" → ");
     expect(after).not.toBe(before);
-    expect(rowDetails(container)).toEqual(["Tidspress · 17 s · avstånd 1 · Dölj"]);
+    expect(rowDetails(container)).toEqual(["Tidspress · 17 s · avstånd 1"]);
   });
 
   test("duplicating a shown trip, or undoing its removal, keeps it shown", async () => {
@@ -1011,14 +1017,18 @@ describe("revealing a drawn trip", () => {
     const container = await mountApp("/resplan", storage);
     await draw(container);
     await pick(container, "Nynäshamn", "Salem");
-    expect(rowDetails(container)[1]).toBe("Standard");
+    // Only the drawn row has the eye, first so that the other actions line up with every row's.
+    expect(rowActions(container)).toEqual([
+      ["Visa start och mål för resa 1", "Ändra resa 1", "Dubblera resa 1", "Ta bort resa 1"],
+      ["Ändra resa 2", "Dubblera resa 2", "Ta bort resa 2"],
+    ]);
     await click(labelled(container, "Visa start och mål för resa 1"));
     expect(rows(container)[0]).not.toContain("Slumpad");
     unmount();
 
     const reloaded = await mountApp("/resplan", storage);
     expect(rows(reloaded)).toEqual(["Slumpad · avstånd 2", "Nynäshamn → Salem"]);
-    expect(rowDetails(reloaded)).toEqual(["Standard · Visa", "Standard"]);
+    expect(rowDetails(reloaded)).toEqual(["Standard", "Standard"]);
   });
 });
 
