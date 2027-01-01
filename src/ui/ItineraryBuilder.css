@@ -148,26 +148,9 @@
   font-size: 0.9rem;
 }
 
-/* What a drawn trip adds after its mode wraps as one, so neither its range nor Dölj is split off. */
-.itinerary-trip-drawn {
+/* A distance range wraps whole. */
+.itinerary-trip-range {
   white-space: nowrap;
-}
-
-/* A link-like Visa or Dölj. */
-.itinerary-trip-toggle-pair {
-  position: relative;
-  min-height: 0;
-  padding: 0;
-  background: none;
-  color: var(--text);
-  text-decoration: underline;
-}
-
-/* Easier to tap than its words are big, but short of the actions under it on a narrow phone. */
-.itinerary-trip-toggle-pair::after {
-  content: "";
-  position: absolute;
-  inset: -0.5rem -0.5rem -0.3rem;
 }
 
 .itinerary-start {
@@ -196,6 +179,11 @@
   background: transparent;
   color: var(--text);
   border: 1px solid var(--rule);
+}
+
+.itinerary-trip-actions svg {
+  display: block;
+  margin: auto;
 }
 
 .itinerary-trip-actions button:disabled {

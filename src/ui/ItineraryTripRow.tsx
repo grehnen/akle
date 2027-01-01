@@ -1,5 +1,6 @@
 import type { DraftTrip } from "../freePlay/builderDraft";
 import { type GraphVersion, kommunName } from "../graph/graphVersion";
+import { EyeIcon } from "./EyeIcon";
 import { distanceRangeText, modeName } from "./messages";
 import type { ReorderHandleProps } from "./useReorderableList";
 
@@ -85,25 +86,24 @@ export function TripRow({
         </span>
         <span className="itinerary-trip-details">
           <span className="itinerary-trip-mode">{modeName(trip.mode)}</span>
-          {drawnFrom && (
+          {drawnFrom && pairShown && (
             <>
               {" · "}
-              <span className="itinerary-trip-drawn">
-                {pairShown && `${distanceRangeText(drawnFrom)} · `}
-                <button
-                  type="button"
-                  className="itinerary-trip-toggle-pair"
-                  aria-label={`${pairShown ? "Dölj" : "Visa"} start och mål för resa ${number}`}
-                  onClick={onTogglePair}
-                >
-                  {pairShown ? "Dölj" : "Visa"}
-                </button>
-              </span>
+              <span className="itinerary-trip-range">{distanceRangeText(drawnFrom)}</span>
             </>
           )}
         </span>
       </span>
       <span className="itinerary-trip-actions">
+        {drawnFrom && (
+          <button
+            type="button"
+            aria-label={`${pairShown ? "Dölj" : "Visa"} start och mål för resa ${number}`}
+            onClick={onTogglePair}
+          >
+            <EyeIcon struck={pairShown} />
+          </button>
+        )}
         <button
           type="button"
           aria-label={`Ändra resa ${number}`}
