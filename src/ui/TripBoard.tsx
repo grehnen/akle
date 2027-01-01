@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   Fragment,
   type ReactNode,
   useCallback,
@@ -17,6 +18,7 @@ import { TOUCH_SCREEN_QUERY } from "../map/mapStyle";
 import { SatelliteMap } from "../map/SatelliteMap";
 import type { Stats } from "../progress/stats";
 import type { KeyValueStorage } from "../progress/storage";
+import { destinationSignWidth } from "./destinationSign";
 import { Confetti, FinishGlow, REDUCED_MOTION_QUERY } from "./FinishEffect";
 import { GiveUp } from "./GiveUp";
 import { GuessCounter } from "./GuessCounter";
@@ -215,7 +217,14 @@ export function TripBoard<T extends Trip>({
         <h2 id="trip-heading" ref={signs}>
           <span>Från:</span> <strong className="sign sign--start">{nameOf(trip.start)}</strong>{" "}
           <span>Till:</span>{" "}
-          <strong className="sign sign--destination">{nameOf(trip.destination)}</strong>
+          <strong
+            className="sign sign--destination"
+            style={
+              { "--sign-width": destinationSignWidth(nameOf(trip.destination)) } as CSSProperties
+            }
+          >
+            {nameOf(trip.destination)}
+          </strong>
         </h2>
       )}
 
