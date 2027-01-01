@@ -190,10 +190,11 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
   };
 
   /**
-   * Asks before the friendship is ended. The viewer's own friends list has both the ID to end it by
-   * and whether an invite link closes with it.
+   * Asks before the friendship is ended. The viewer's own friends list says whether it still stands,
+   * what the friend is called now, and whether an invite link closes with it. The friend is found by
+   * ID, as another may have taken the name since the page loaded.
    */
-  const askToRemove = async ({ username: holder }: ProfileResponse) => {
+  const askToRemove = async ({ username: holder, friendId }: ProfileResponse) => {
     const account = readSignedInAccount(storage);
     if (busy || !account) return;
     setSaid(undefined);
@@ -209,9 +210,12 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
       return;
     }
     const { friends, invite } = reply.value;
-    const friend = friends.find(({ username: name }) => name === holder);
+    const friend = friends.find(({ id, username: name }) =>
+      // A Worker older than this page sends no ID.
+      friendId === undefined ? name === holder : id === friendId,
+    );
     if (!friend) {
-      // No longer a friend, or renamed: the page as it is now says so.
+      // No longer a friend: the page as it is now says so.
       loadAgain();
       return;
     }

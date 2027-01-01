@@ -47,7 +47,7 @@ const hasRoom = (account: string) =>
  * The ID `viewer` knows another player by: the same each time, but different for every viewer, and
  * no way to find the account's own ID.
  */
-const idFor = (viewer: string, other: string) => sha256Hex(`${viewer}:${other}`);
+export const idFor = (viewer: string, other: string) => sha256Hex(`${viewer}:${other}`);
 
 /** The account that `viewer` knows by `id`, among those its lists can show. */
 async function accountKnownAs(

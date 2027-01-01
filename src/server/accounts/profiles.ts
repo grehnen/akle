@@ -14,6 +14,7 @@ import type { History } from "../../progress/history";
 import { deriveStats, type Stats, type TripDistances } from "../../progress/stats";
 import type { D1Database } from "../d1";
 import type { GameData } from "../gameData";
+import { idFor } from "./friends";
 
 const MAX_RECENT_TRIPS = 10;
 
@@ -49,6 +50,7 @@ export async function readProfile(
   return {
     username: holder.username,
     viewer,
+    ...(viewer === "friend" && { friendId: await idFor(viewerId!, accountId) }),
     ...(requestsOff && { requestsOff: true }),
     ...(viewer === "holder" && { visibility }),
     ...(items.length > 0 && (await deriveItems(db, gameData, accountId, items, now))),
