@@ -277,7 +277,7 @@ A trip played in free play rather than taken from the schedule, whether picked o
 _Avoid_: Practice puzzle, custom puzzle, random puzzle
 
 **Distance range** (in the UI: _avstånd_):
-The shortest and longest distance a free-play trip may be drawn at; a drawn trip in a draft keeps the range it was drawn from, the builder shows that range rather than the trip until asked to show its start and destination, and editing the trip draws it anew.
+The shortest and longest distance a free-play trip may be drawn at; a drawn trip in a draft keeps the range it was drawn from, the builder shows that range rather than the trip until asked to show its start and destination, and saving an edit of it on _Slumpa_ draws it anew.
 _Avoid_: Difficulty, span, interval
 
 **Itinerary** (in the UI: _resplan_):

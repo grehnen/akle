@@ -865,12 +865,29 @@ describe("editing a trip", () => {
     expect(rowModes(container)).toEqual(["Tidtagning"]);
   });
 
+  test("✎ on a drawn row has its pair filled in on Välj själv, and Spara there keeps the pair", async () => {
+    const container = await mountApp("/resplan");
+    await draw(container, 2);
+    const drawn = await linkedPairs(container);
+    await click(labelled(container, "Ändra resa 1"));
+    expect(editModalTab(container, "Slumpa").getAttribute("aria-selected")).toBe("true");
+
+    await click(editModalTab(container, "Välj själv"));
+    const ends = ["start", "destination"].map(
+      (end) => inEditModal<HTMLInputElement>(container, `input[id$='-${end}']`).value,
+    );
+    expect([...ends].sort()).toEqual(["Nynäshamn", "Trosa"]);
+    await click(editModalButton(container, "Spara"));
+    expect(rows(container)).toEqual([ends.join(" → "), "Slumpad · avstånd 2"]);
+    expect(rowDetails(container)).toEqual(["Standard", "Standard · Visa"]);
+    expect(await linkedPairs(container)).toEqual(drawn);
+  });
+
   test("Spara on Välj själv turns a drawn trip into the picked pair", async () => {
     const container = await mountApp("/resplan");
     await draw(container);
     await click(labelled(container, "Ändra resa 1"));
     await click(editModalTab(container, "Välj själv"));
-    expect(editModalButton(container, "Spara").disabled).toBe(true);
     await type(inEditModal(container, "input[id$='-start']"), "Haninge");
     await type(inEditModal(container, "input[id$='-destination']"), "Trosa");
     await click(editModalButton(container, "Spara"));
