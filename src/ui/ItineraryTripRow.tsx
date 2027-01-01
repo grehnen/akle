@@ -3,10 +3,16 @@ import { type GraphVersion, kommunName } from "../graph/graphVersion";
 import { distanceRangeText, modeName } from "./messages";
 import type { ReorderHandleProps } from "./useReorderableList";
 
-/** A trip in the itinerary being built, with a key for its row and the range it was drawn from. */
-export type BuilderTrip = DraftTrip & { id: number };
+/**
+ * A trip in the itinerary being built, with a key for its row and, for a drawn trip, whether its
+ * pair is shown, which lasts only as long as the builder is open.
+ */
+export type BuilderTrip = DraftTrip & { id: number; pairShown?: boolean };
 
-/** A row of the trip list: its pair, or a drawn trip's range, over its mode, then its actions. */
+/**
+ * A row of the trip list: its pair, or a drawn trip's range until its pair is shown, over its
+ * mode, then its actions.
+ */
 export function TripRow({
   graph,
   entry,
@@ -15,6 +21,7 @@ export function TripRow({
   dragOffset,
   lifted,
   handleProps,
+  onTogglePair,
   onEdit,
   onDuplicate,
   onRemove,
@@ -28,11 +35,13 @@ export function TripRow({
   /** Whether the keyboard holds the row, to move with the arrow keys. */
   lifted: boolean;
   handleProps: ReorderHandleProps;
+  /** Shows a drawn trip's pair, or hides it again. */
+  onTogglePair: () => void;
   onEdit: () => void;
   onDuplicate: () => void;
   onRemove: () => void;
 }) {
-  const { trip, drawnFrom } = entry;
+  const { trip, drawnFrom, pairShown = false } = entry;
   const start = kommunName(graph, trip.start);
   const destination = kommunName(graph, trip.destination);
   return (
@@ -60,9 +69,9 @@ export function TripRow({
         {number}
       </span>
       <span className="itinerary-trip-what">
-        {/* A drawn trip's pair stays a surprise, even to its builder. */}
+        {/* A drawn trip's pair stays a surprise, even to its builder, until they ask for it. */}
         <span className="itinerary-trip-pair">
-          {drawnFrom ? (
+          {drawnFrom && !pairShown ? (
             <>
               Slumpad · <span className="itinerary-trip-range">{distanceRangeText(drawnFrom)}</span>
             </>
@@ -74,7 +83,25 @@ export function TripRow({
             </>
           )}
         </span>
-        <span className="itinerary-trip-mode">{modeName(trip.mode)}</span>
+        <span className="itinerary-trip-details">
+          <span className="itinerary-trip-mode">{modeName(trip.mode)}</span>
+          {drawnFrom && (
+            <>
+              {" · "}
+              <span className="itinerary-trip-drawn">
+                {pairShown && `${distanceRangeText(drawnFrom)} · `}
+                <button
+                  type="button"
+                  className="itinerary-trip-toggle-pair"
+                  aria-label={`${pairShown ? "Dölj" : "Visa"} start och mål för resa ${number}`}
+                  onClick={onTogglePair}
+                >
+                  {pairShown ? "Dölj" : "Visa"}
+                </button>
+              </span>
+            </>
+          )}
+        </span>
       </span>
       <span className="itinerary-trip-actions">
         <button

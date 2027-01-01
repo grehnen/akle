@@ -13,7 +13,7 @@ import {
 import { ITINERARY_TRIPS, itineraryLinkPath } from "../freePlay/itineraryLink";
 import { DEFAULT_THINKING_TIME } from "../freePlay/modeRules";
 import { chosenMode, setupChoiceOfTrip, type SetupChoice } from "../freePlay/setupChoice";
-import type { GraphVersion } from "../graph/graphVersion";
+import { type GraphVersion, kommunName } from "../graph/graphVersion";
 import { LinkBar } from "./ItineraryLinkBar";
 import { TitleField } from "./ItineraryTitleField";
 import { type BuilderTrip, TripRow } from "./ItineraryTripRow";
@@ -72,7 +72,7 @@ export function ItineraryBuilder({
     })),
   );
   const nextId = useRef((initialDraft?.trips.length ?? 0) + 1);
-  const withIds = (added: readonly DraftTrip[]) =>
+  const withIds = (added: readonly Omit<BuilderTrip, "id">[]) =>
     added.map((trip) => ({ ...trip, id: nextId.current++ }));
   useEffect(
     () =>
@@ -181,16 +181,31 @@ export function ItineraryBuilder({
       result.tab === "draw" ? drawTrip(pairs, choice.range, random, trips[index].trip) : undefined;
     setLastUsed(choice);
     closeEditModal();
-    const replacement: DraftTrip | undefined =
+    const replacement: Omit<BuilderTrip, "id"> | undefined =
       result.tab === "pick"
         ? { trip: inChosenMode(result.trip, choice) }
-        : redrawn && { trip: inChosenMode(redrawn, choice), drawnFrom: choice.range };
+        : redrawn && {
+            trip: inChosenMode(redrawn, choice),
+            drawnFrom: choice.range,
+            pairShown: trips[index].pairShown,
+          };
     if (replacement === undefined) return;
     setTrips((all) =>
       all.map((entry) => (entry.id === trips[index].id ? { id: entry.id, ...replacement } : entry)),
     );
     showRemoval(undefined);
     announce(`Resa ${index + 1} ändrad`);
+  };
+  const togglePair = (index: number) => {
+    const { id, trip, pairShown } = trips[index];
+    setTrips((all) =>
+      all.map((entry) => (entry.id === id ? { ...entry, pairShown: !pairShown } : entry)),
+    );
+    announce(
+      pairShown
+        ? `Start och mål för resa ${index + 1} dolda`
+        : `Resa ${index + 1}: ${kommunName(graph, trip.start)} till ${kommunName(graph, trip.destination)}`,
+    );
   };
   const duplicate = (index: number) => {
     setTrips((current) =>
@@ -272,6 +287,7 @@ export function ItineraryBuilder({
               dragOffset={dragged?.id === entry.id ? dragged.offset : undefined}
               lifted={lifted === entry.id}
               handleProps={handleProps(entry.id)}
+              onTogglePair={() => togglePair(index)}
               onEdit={() => setEditingIndex(index)}
               onDuplicate={() => duplicate(index)}
               onRemove={() => remove(index)}

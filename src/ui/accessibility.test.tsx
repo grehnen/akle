@@ -21,9 +21,11 @@ import { GuessInput } from "./GuessInput";
 import { ItineraryBuilder } from "./ItineraryBuilder";
 import { ItineraryScreen } from "./ItineraryScreen";
 import { ItinerarySummaryView } from "./ItinerarySummary";
+import { TripRow } from "./ItineraryTripRow";
 import { PrivacyNotice } from "./PrivacyNotice";
 import { TripSetup } from "./TripSetup";
 import { TripStepper } from "./TripStepper";
+import type { ReorderHandleProps } from "./useReorderableList";
 
 const graph = buildGraphVersion({
   id: "test",
@@ -264,6 +266,34 @@ describe("automated accessibility check", () => {
       <ItineraryBuilder graph={graph} ordinal={0} onPlay={() => {}} banner={banner} />
     );
     expect(await seriousViolations(builder)).toEqual([]);
+  });
+
+  test.each([
+    ["hidden", false],
+    ["shown", true],
+  ])("a drawn trip's row with its pair %s has no serious violations", async (_, pairShown) => {
+    const row = (
+      <ol aria-label="Resor">
+        <TripRow
+          graph={graph}
+          entry={{
+            id: 1,
+            trip: { start: "0192", destination: "0488", mode: { kind: "standard" } },
+            drawnFrom: { min: 1, max: 2 },
+            pairShown,
+          }}
+          number={1}
+          full={false}
+          lifted={false}
+          handleProps={{} as ReorderHandleProps}
+          onTogglePair={() => {}}
+          onEdit={() => {}}
+          onDuplicate={() => {}}
+          onRemove={() => {}}
+        />
+      </ol>
+    );
+    expect(await seriousViolations(row)).toEqual([]);
   });
 
   test("an itinerary's intro has no serious violations", async () => {
