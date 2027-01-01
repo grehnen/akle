@@ -57,6 +57,7 @@ describe("GET /api/account", () => {
       ],
       otherSessions: 1,
       profile: { statistics: "friends", recentTrips: "friends" },
+      acceptsFriendRequests: true,
     });
     expect(await status(server, old)).toBe(401);
   });
@@ -72,6 +73,7 @@ describe("every account route", () => {
       ["PUT", "/api/account/username"],
       ["POST", "/api/account/profile"],
       ["PUT", "/api/account/profile/statistics"],
+      ["PUT", "/api/account/friend-requests"],
       ["GET", "/api/account/export"],
       ["DELETE", "/api/account"],
       ["DELETE", "/api/account/sessions"],
@@ -94,6 +96,7 @@ test("another site can use none of the login and account routes", async () => {
     ["POST", "/api/login/verify"],
     ["POST", "/api/account"],
     ["PUT", "/api/account/username"],
+    ["PUT", "/api/account/friend-requests"],
     ["DELETE", "/api/account"],
     ["DELETE", "/api/account/session"],
     ["DELETE", "/api/account/sessions"],
@@ -280,6 +283,7 @@ describe("GET /api/account/export", () => {
         noticeDate: "2026-12-20",
         // printf %s ada@example.com | sha256sum
         emailHash: "b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
+        acceptsFriendRequests: true,
       },
       passkeys: [
         {
@@ -342,6 +346,16 @@ describe("GET /api/account/export", () => {
       dailyResults: [expect.objectContaining({ trip: 50, extra: 1, hintsUsed: 1 })],
       tripResults: [],
       itineraryResults: [],
+    });
+  });
+
+  test("tells that the account takes no friend requests", async () => {
+    const server = api();
+    const ada = await server.signIn("Ada");
+    server.sqlite.run("UPDATE accounts SET accepts_friend_requests = 0");
+
+    expect(await exported(server, ada)).toMatchObject({
+      account: { acceptsFriendRequests: false },
     });
   });
 

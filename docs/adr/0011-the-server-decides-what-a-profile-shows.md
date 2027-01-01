@@ -8,6 +8,8 @@ Players want to see how their friends are doing, and some want to show anyone. S
 - **"Anyone" needs no login.** An address that anyone can be given is public in practice, and saying so is more honest than a login that anyone can get. Search engines are asked to leave profiles out: being open to whoever has the address isn't the same as being listed.
 - **A hidden item is absent, and nothing says so.** "Not asked", "nobody" and "friends only" give a stranger the same reply. To the holder's friends, a visible "hidden" would be a question to answer.
 - **The current streak is one of the statistics,** as in the game, so one setting covers it and the other figures.
+- **Friend requests can be turned off, and the profile says so,** to strangers and to anyone signed out. Unlike a hidden item it explains why something can't be done, and a request that fails without a reason would be tried again. One setting covers requests by username and from the profile, as they are the same request. It is on unless the holder turns it off, for existing accounts too, as that is how it was. The invite link still makes friends at once: whoever has it got it from the holder, or from someone the holder gave it to.
+- **A decline stays hidden with requests off.** Whoever has already asked sees the request waiting, declined or not, and isn't told that requests are off. Once taken back, neither can be sent again. The check is in the statement that stores the request, so one can't slip in while the setting is being turned off.
 - **Today is Sweden's.** A streak depends on which trip is today's, and the server doesn't know the holder's time zone. It uses the Swedish date, or the holder's latest trip if that is later. For a holder west of Sweden the streak can therefore read 0 from Swedish midnight until they have played the trip that is still today's for them. The viewer's date isn't used, as trying different ones would reveal which trips were won. Recent trips leave out today's.
 - **The address is the username,** which players already know each other by. A rename breaks old links, and whoever takes the name next takes them over. The privacy notice says so.
 - **Leaderboards link usernames to profiles, in _Vänner_ too.** There they had no underline, as everyone has an account ([ADR 0010](./0010-optional-accounts-own-a-player.md)). Now they have one everywhere, because a link must look like one.
@@ -17,7 +19,8 @@ Players want to see how their friends are doing, and some want to show anyone. S
 - **An ID in the address:** survives a rename, but is a second public identifier, and would let anyone follow an account through its changes of name.
 - **Deriving the figures in the viewer's browser:** no new server code for them, but it means sending the whole history to someone who may see only a few figures.
 - **Storing the holder's time zone:** a streak that is always right, for a new piece of personal data.
-- **Columns on `accounts`:** no extra table, but "not asked" would be a value in each of two columns, and an account could be half asked.
+- **Columns on `accounts`:** no extra table, but "not asked" would be a value in each of two columns, and an account could be half asked. Whether an account takes friend requests is never unasked, so that is a column there.
+- **Pretending that a refused friend request was sent:** tells nobody that requests are off, but leaves them waiting for an answer that can't come.
 - **"Anyone" as only those who joined global stats:** sounds narrower, but joining takes one press, so it would promise a protection that isn't there.
 - **Showing existing accounts' profiles to friends at once:** more profiles from the start, but it breaks the promise in the privacy notice.
 

@@ -12,13 +12,18 @@ import type {
   ProfileItem,
   ProfileResponse,
   ProfileTrip,
-  ProfileViewer,
 } from "../../api/accountContract";
 import type { ApiReply } from "../../globalStats/apiClient";
 import { AppLink } from "../AppLink";
 import { useFocusNext } from "../konto/focus";
 import { FriendQuestion, friendQuestionDone } from "../konto/FriendQuestion";
-import { friendRequestError, friendshipError, TRY_AGAIN, visibilityNote } from "../konto/messages";
+import {
+  friendRequestError,
+  friendshipError,
+  requestsOffNote,
+  TRY_AGAIN,
+  visibilityNote,
+} from "../konto/messages";
 import { SettingGroup } from "../konto/Setting";
 import { ACCOUNT_PATH, SETTINGS_PATH } from "../paths";
 import { SignedOutNote } from "../SignedOutNote";
@@ -171,13 +176,15 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
       // The dot on the header's icon counts what waited at the last sync.
       if (friends) void accountSync.sync("load");
       loadAgain();
-    } else if (reply.kind === "refused" && (reply.status === 404 || reply.status === 400)) {
-      // The name is nobody's any more, or the viewer's own: the page as it is now says so.
+    } else if (reply.kind === "refused" && [400, 403, 404].includes(reply.status)) {
+      // The name is the viewer's own or nobody's any more, or its holder takes no requests: the page
+      // as it is now says so.
       loadAgain();
     } else {
       setSaid({
         viewingAs,
-        error: viewer === "asked" ? friendshipError(reply) : friendRequestError(reply).message,
+        error:
+          viewer === "asked" ? friendshipError(reply) : friendRequestError(reply, holder).message,
       });
     }
   };
@@ -344,9 +351,12 @@ function Relation({
       {label}
     </button>
   );
-  const relations: Record<ProfileViewer, () => ReactNode> = {
-    holder: () =>
-      profile.visibility === null ? (
+  const requestsOff = profile.requestsOff && (
+    <p className="account-lead">{requestsOffNote(profile.username)}</p>
+  );
+  switch (profile.viewer) {
+    case "holder":
+      return profile.visibility === null ? (
         <div className="account-invite">
           <p>Än så länge ser andra bara ditt användarnamn.</p>
           <AppLink href={ACCOUNT_PATH} className="account-link">
@@ -357,30 +367,36 @@ function Relation({
         <AppLink href={SETTINGS_PATH} className="account-link">
           Ändra vem som ser vad
         </AppLink>
-      ),
-    friend: () => (
-      <div className="profile-friend">
-        <p>Ni är vänner.</p>
-        {button("Ta bort vän", "account-secondary", onRemove)}
-      </div>
-    ),
-    stranger: () => button("Skicka vänförfrågan", "account-secondary profile-befriend"),
-    requested: () => <p className="account-lead">Din vänförfrågan väntar på svar.</p>,
-    asked: () => (
-      <div className="account-invite">
-        <p>
-          <strong>{profile.username}</strong> vill bli vän med dig.
-        </p>
-        {button("Bli vänner", "account-primary")}
-      </div>
-    ),
-    "signed-out": () => (
-      <p className="account-lead">
-        <AppLink href={ACCOUNT_PATH}>Logga in</AppLink> för att skicka en vänförfrågan.
-      </p>
-    ),
-  };
-  return relations[profile.viewer]();
+      );
+    case "friend":
+      return (
+        <div className="profile-friend">
+          <p>Ni är vänner.</p>
+          {button("Ta bort vän", "account-secondary", onRemove)}
+        </div>
+      );
+    case "stranger":
+      return requestsOff || button("Skicka vänförfrågan", "account-secondary profile-befriend");
+    case "requested":
+      return <p className="account-lead">Din vänförfrågan väntar på svar.</p>;
+    case "asked":
+      return (
+        <div className="account-invite">
+          <p>
+            <strong>{profile.username}</strong> vill bli vän med dig.
+          </p>
+          {button("Bli vänner", "account-primary")}
+        </div>
+      );
+    case "signed-out":
+      return (
+        requestsOff || (
+          <p className="account-lead">
+            <AppLink href={ACCOUNT_PATH}>Logga in</AppLink> för att skicka en vänförfrågan.
+          </p>
+        )
+      );
+  }
 }
 
 /** What the reply has, which is all the viewer may know of: nothing says that there is more. */

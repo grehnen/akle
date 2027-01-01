@@ -125,6 +125,21 @@ describe("asking by username", () => {
     expect(document.activeElement).toBe(section(tab).querySelector(".account-field input"));
   });
 
+  test("someone who takes no requests is said to, and the name stays to be changed", async () => {
+    const server = api();
+    await server.signIn("Bo");
+    server.sqlite.run("UPDATE accounts SET accepts_friend_requests = 0");
+    const { tab } = await openAs(server, "Ada");
+
+    await submit(section(tab), "Bo");
+
+    expect(alert(section(tab))).toBe("Bo tar inte emot vänförfrågningar.");
+    expect(names(tab, "Skickade vänförfrågningar")).toEqual([]);
+    const field = section(tab).querySelector<HTMLInputElement>(".account-field input");
+    expect(field?.value).toBe("Bo");
+    expect(document.activeElement).toBe(field);
+  });
+
   test("a reached limit says which there are", async () => {
     const server = api();
     await server.signIn("Bo");

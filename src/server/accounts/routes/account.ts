@@ -1,5 +1,6 @@
 import {
   ACCOUNT_HEADER,
+  type FriendRequestsSetting,
   MAX_ACCOUNT_BODY_BYTES,
   PROFILE_ITEMS,
   type ProfileItem,
@@ -16,6 +17,7 @@ import {
   readAccount,
   readUsername,
 } from "../accounts";
+import { setAcceptsRequests } from "../friends";
 import { answerProfileQuestion, isVisibility, setItemVisibility } from "../profileVisibility";
 import {
   CLEARED_SESSION_COOKIE,
@@ -59,6 +61,18 @@ async function saveItemVisibility({ request, db, session }: SessionContext, item
   if (!isVisibility(visibility)) return emptyAnswer(400);
   const saved = await setItemVisibility(db, session.accountId, item, visibility);
   return saved ? json(saved satisfies ProfileVisibility) : emptyAnswer(409);
+}
+
+/** `PUT /api/account/friend-requests` */
+async function saveAcceptsRequests({ request, db, session }: SessionContext) {
+  const read = await readJsonObject(request, MAX_ACCOUNT_BODY_BYTES);
+  if ("refusal" in read) return read.refusal;
+  const { acceptsFriendRequests: wanted } = read.body;
+  if (typeof wanted !== "boolean") return emptyAnswer(400);
+  const acceptsFriendRequests = await setAcceptsRequests(db, session.accountId, wanted);
+  // Deleted from another device since the session was read.
+  if (acceptsFriendRequests === undefined) return emptyAnswer(401);
+  return json({ acceptsFriendRequests } satisfies FriendRequestsSetting);
 }
 
 /** `DELETE /api/account` */
@@ -113,6 +127,12 @@ export const accountRoutes: Route[] = [
     access: "session",
     handle: (context) => saveItemVisibility(context, item),
   })),
+  {
+    method: "PUT",
+    path: /^\/api\/account\/friend-requests$/,
+    access: "session",
+    handle: saveAcceptsRequests,
+  },
   {
     method: "GET",
     path: /^\/api\/account\/export$/,

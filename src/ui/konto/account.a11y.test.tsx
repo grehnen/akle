@@ -30,6 +30,7 @@ const account = {
   passkeys: [],
   otherSessions: 2,
   profile: { statistics: "friends", recentTrips: "friends" } as const,
+  acceptsFriendRequests: true,
 };
 
 const step = (heading: string, body: ReactNode) => (
@@ -150,6 +151,7 @@ const states: Record<string, ReactNode> = {
     ...account,
     profile: { statistics: "nobody", recentTrips: "anyone" },
   }),
+  "friend requests turned off": signedIn({ ...account, acceptsFriendRequests: false }),
   "the question about a profile": signedIn({ ...account, profile: null }),
   "confirming who is there": step(
     "Bekräfta att det är du",

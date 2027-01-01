@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { loadAccount, setProfileVisibility } from "../../accounts/accountClient";
+import { setProfileVisibility } from "../../accounts/accountClient";
 import type { AccountDevice } from "../../accounts/signIn";
 import {
   PROFILE_ITEMS,
@@ -11,6 +11,7 @@ import { AppLink } from "../AppLink";
 import { profilePath } from "../paths";
 import { ViewSwitch } from "../ViewSwitch";
 import { NOT_SAVED, visibilityNote } from "./messages";
+import { saveSetting } from "./saveSetting";
 import { Setting } from "./Setting";
 
 const ITEMS: Record<ProfileItem, { name: string; question: string }> = {
@@ -57,19 +58,18 @@ export function ProfileSection({
     if (busy) return;
     setFailed(undefined);
     setBusy(true);
-    const reply = await setProfileVisibility(fetch, accountId, item, visibility);
-    // Without a yes, only the account itself tells what the server has now.
-    const reloaded =
-      reply.kind === "ok" || reply.kind === "signed-out"
-        ? undefined
-        : await loadAccount(fetch, accountId);
+    const saved = await saveSetting<ProfileVisibility | null>(
+      fetch,
+      accountId,
+      () => setProfileVisibility(fetch, accountId, item, visibility),
+      (account) => account.profile,
+    );
     setBusy(false);
-    if (reply.kind === "ok") onChanged(reply.value);
-    else if (reply.kind === "signed-out" || reloaded?.kind === "signed-out") onSessionOver();
+    if (saved.kind === "signed-out") onSessionOver();
+    else if (saved.kind === "unknown") setFailed(item);
     else {
-      const saved = reloaded?.kind === "ok" ? reloaded.value.profile : undefined;
-      if (saved !== undefined) onChanged(saved);
-      if (saved !== null && saved?.[item] !== visibility) setFailed(item);
+      onChanged(saved.value);
+      if (saved.value !== null && saved.value[item] !== visibility) setFailed(item);
     }
   };
 

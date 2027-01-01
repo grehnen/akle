@@ -189,7 +189,7 @@ An optional identity a player can sign in to on several devices, proved by an em
 _Avoid_: User, membership
 
 **Username** (in the UI: _användarnamn_):
-The name an **account** is shown by on every leaderboard and found by when others want to be friends: required, changeable, and unique whatever its letter case, accents (but for å, ä and ö), spaces, hyphens and underscores. Another player's **nickname** may be the same, so leaderboards mark which names are usernames.
+The name an **account** is shown by on every leaderboard and found by when others want to be friends, unless it takes no **friend requests**: required, changeable, and unique whatever its letter case, accents (but for å, ä and ö), spaces, hyphens and underscores. Another player's **nickname** may be the same, so leaderboards mark which names are usernames.
 _Avoid_: Nickname (for an account's), handle, display name
 
 **Profile** (in the UI: _profil_):
@@ -237,7 +237,7 @@ An **account** another account has agreed with that each may see the other in it
 _Avoid_: Contact, follower
 
 **Friend request** (in the UI: _vänförfrågan_):
-One **account** asking another, by its username, to be friends. It waits until it is accepted, declined or taken back; the sender isn't told of a decline and still sees it waiting.
+One **account** asking another, by its username or from its **profile**, to be friends. It waits until it is accepted, declined or taken back; the sender isn't told of a decline and still sees it waiting. An account can turn requests to it off: whoever would ask is told so, but those already waiting stay, its **invite link** still works, and it can still ask others.
 _Avoid_: Invitation (that is a link), follow
 
 **Invite link** (in the UI: _vänlänk_):

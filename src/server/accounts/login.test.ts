@@ -297,6 +297,7 @@ describe("POST /api/account", () => {
       passkeys: [],
       otherSessions: 0,
       profile: null,
+      acceptsFriendRequests: true,
     });
     const board = await server.get("/api/boards/daily/50", {
       Cookie: cookie,

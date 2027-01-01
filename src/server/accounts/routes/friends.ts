@@ -18,7 +18,7 @@ import {
   requestFriend,
 } from "../friends";
 
-const REFUSED_REQUEST = { yourself: 400, unknown: 404, limit: 409 } as const;
+const REFUSED_REQUEST = { yourself: 400, off: 403, unknown: 404, limit: 409 } as const;
 const FRIENDSHIP_STATUS = { friends: 204, limit: 409, gone: 404 } as const;
 
 /** `POST /api/friends/requests` */

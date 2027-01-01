@@ -130,7 +130,9 @@ export async function readAccount(
   now: number,
 ): Promise<AccountResponse> {
   const [accounts, passkeys, sessions, choices] = await db.batch<Record<string, unknown>>([
-    db.prepare("SELECT created_at FROM accounts WHERE id = ?1").bind(session.accountId),
+    db
+      .prepare("SELECT created_at, accepts_friend_requests FROM accounts WHERE id = ?1")
+      .bind(session.accountId),
     db
       .prepare(
         `SELECT credential_id, created_at, last_used_at FROM passkeys
@@ -145,11 +147,12 @@ export async function readAccount(
       .bind(session.accountId, session.tokenHash, now),
     profileChoices(db, session.accountId),
   ]);
+  const account = accounts!.results[0]!;
   const chosen = choices!.results[0];
   return {
     id: session.accountId,
     username: session.username,
-    createdAt: Number(accounts!.results[0]!.created_at),
+    createdAt: Number(account.created_at),
     passkeys: passkeys!.results.map((row) => ({
       id: String(row.credential_id),
       createdAt: Number(row.created_at),
@@ -157,6 +160,7 @@ export async function readAccount(
     })),
     otherSessions: Number(sessions!.results[0]!.others),
     profile: chosen ? visibilityFrom(chosen) : null,
+    acceptsFriendRequests: account.accepts_friend_requests === 1,
   };
 }
 
@@ -245,6 +249,7 @@ export async function exportAccount(
       noticeDate: String(account.notice_date),
       emailHash: String(account.email_hash),
       historyRevision: Number(account.history_revision),
+      acceptsFriendRequests: account.accepts_friend_requests === 1,
     },
     passkeys: passkeys!.map((row) => ({
       id: String(row.credential_id),

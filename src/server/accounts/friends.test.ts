@@ -36,6 +36,18 @@ const onRequest = async (
 const unfriend = async (server: Server, device: SignedInDevice, username: string) =>
   send(server, "DELETE", `/api/friends/${await idOf(server, device, username)}`, device);
 
+const takeRequests = (server: Server, device: SignedInDevice, acceptsFriendRequests: unknown) =>
+  send(
+    server,
+    "PUT",
+    "/api/account/friend-requests",
+    device,
+    JSON.stringify({ acceptsFriendRequests }),
+  );
+
+const takesRequests = async ({ get }: Server, { cookie }: SignedInDevice) =>
+  (await (await get("/api/account", { Cookie: cookie })).json()).acceptsFriendRequests as unknown;
+
 const names = (list: { username: string }[]) => list.map(({ username }) => username);
 
 /** Who is in each of a player's lists, by name. */
@@ -59,7 +71,10 @@ function crowd({ sqlite }: Server, count: number, prefix = "crowd"): string[] {
   return Array.from({ length: count }, (_, index) => {
     const id = `${prefix}${index}`;
     sqlite.run("INSERT INTO players VALUES (?1, '2026-12-20', '2026-12-20', ?1)", [id]);
-    sqlite.run("INSERT INTO accounts VALUES (?1, ?1, ?1, ?1, '2026-12-20', 0, ?2)", [id, DEC_20]);
+    sqlite.run("INSERT INTO accounts VALUES (?1, ?1, ?1, ?1, '2026-12-20', 0, ?2, 1)", [
+      id,
+      DEC_20,
+    ]);
     return id;
   });
 }
@@ -214,7 +229,7 @@ describe("a friend request", () => {
 
 describe("a declined request", () => {
   /** Everything a sender can observe while asking, taking back and asking again, over and over. */
-  async function senderSees(declined: boolean) {
+  async function senderSees(declined: boolean, turnedOff = false) {
     const server = api();
     const { ada, bo, cy } = await players(server);
     await ask(server, ada, "Cy");
@@ -232,10 +247,11 @@ describe("a declined request", () => {
     await ask(server, ada, "Bo");
     const first = await idOf(server, ada, "Bo");
     if (declined) await onRequest(server, "DELETE", bo, "Ada");
+    if (turnedOff) await takeRequests(server, bo, false);
     await look();
     await look(await ask(server, ada, "Bo"));
     for (let round = 0; round < 2; round++) {
-      await look(await onRequest(server, "DELETE", ada, "Bo"));
+      await look(await send(server, "DELETE", `/api/friends/requests/${first}`, ada));
       await look(await send(server, "DELETE", `/api/friends/requests/${first}`, ada));
       await look(await send(server, "PUT", `/api/friends/requests/${first}`, ada));
       await look(await ask(server, ada, "Bo"));
@@ -249,6 +265,18 @@ describe("a declined request", () => {
 
     expect(declined.seen).toEqual(waiting.seen);
     expect((await lists(waiting.server, waiting.bo)).incoming).toEqual(["Ada"]);
+    expect(await lists(declined.server, declined.bo)).toEqual(NOBODY);
+  });
+
+  test("looks the same as one waiting once the receiver takes no requests either", async () => {
+    const waiting = await senderSees(false, true);
+    const declined = await senderSees(true, true);
+
+    expect(declined.seen).toEqual(waiting.seen);
+    // Asked again it still waits; taken back first, it is a new one.
+    const statuses = waiting.seen.map((each) => (each as { answer?: [number] }).answer?.[0]);
+    expect(statuses.slice(0, 6)).toEqual([undefined, 200, 204, 204, 404, 403]);
+    expect(await lists(waiting.server, waiting.bo)).toEqual(NOBODY);
     expect(await lists(declined.server, declined.bo)).toEqual(NOBODY);
   });
 
@@ -294,6 +322,134 @@ describe("a declined request", () => {
     expect(await lists(server, bo)).toEqual({ ...NOBODY, outgoing: ["Ada"] });
     expect(await lists(server, ada)).toEqual({ ...NOBODY, incoming: ["Bo"] });
     expect(await (await ask(server, ada, "Bo")).json()).toEqual({ status: "friends" });
+  });
+});
+
+describe("PUT /api/account/friend-requests", () => {
+  test("turns requests off and on for this account only, as every device then sees", async () => {
+    const server = api();
+    const { ada, bo } = await players(server);
+    const laptop = await server.signIn("Ada");
+    expect(await takesRequests(server, ada)).toBe(true);
+
+    for (const accepts of [false, false, true]) {
+      const response = await takeRequests(server, ada, accepts);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ acceptsFriendRequests: accepts });
+      expect(await takesRequests(server, laptop)).toBe(accepts);
+      expect(await takesRequests(server, bo)).toBe(true);
+    }
+  });
+
+  test.each([undefined, null, 0, "false"])("refuses %p", async (accepts) => {
+    const server = api();
+    const { ada } = await players(server);
+
+    expect((await takeRequests(server, ada, accepts)).status).toBe(400);
+    expect(await takesRequests(server, ada)).toBe(true);
+  });
+});
+
+describe("with requests turned off", () => {
+  /** Ada takes no requests. */
+  async function turnedOff() {
+    const server = api();
+    const all = await players(server);
+    await takeRequests(server, all.ada, false);
+    return { server, ...all };
+  }
+
+  test("a new request is refused and reaches nobody, until they are on again", async () => {
+    const { server, ada, bo } = await turnedOff();
+
+    const response = await ask(server, bo, "ada");
+
+    expect([response.status, await response.text()]).toEqual([403, ""]);
+    expect(await lists(server, ada)).toEqual(NOBODY);
+    expect(await lists(server, bo)).toEqual(NOBODY);
+    expect(server.sqlite.query("SELECT * FROM friend_requests").all()).toEqual([]);
+
+    await takeRequests(server, ada, true);
+    expect((await ask(server, bo, "Ada")).status).toBe(200);
+    expect((await lists(server, ada)).incoming).toEqual(["Bo"]);
+  });
+
+  test("also when they are turned off just as the request is being stored", async () => {
+    const server = api();
+    const { ada, bo } = await players(server);
+    const batch = server.d1.batch.bind(server.d1);
+    server.d1.batch = (statements) => {
+      server.sqlite.run("UPDATE accounts SET accepts_friend_requests = 0 WHERE id = ?", [ada.id]);
+      return batch(statements);
+    };
+
+    expect((await ask(server, bo, "Ada")).status).toBe(403);
+    expect(await lists(server, ada)).toEqual(NOBODY);
+  });
+
+  test("someone at the limit for requests is told that they are off", async () => {
+    const { server, bo } = await turnedOff();
+    for (const name of crowd(server, MAX_WAITING_REQUESTS)) await ask(server, bo, name);
+
+    expect((await ask(server, bo, "Ada")).status).toBe(403);
+  });
+
+  test("one already waiting stays, and can be accepted or declined", async () => {
+    for (const method of ["PUT", "DELETE"] as const) {
+      const server = api();
+      const { ada, bo } = await players(server);
+      await ask(server, bo, "Ada");
+      await takeRequests(server, ada, false);
+
+      expect(await (await ask(server, bo, "Ada")).json()).toEqual({ status: "requested" });
+      expect((await lists(server, ada)).incoming).toEqual(["Bo"]);
+      expect((await onRequest(server, method, ada, "Bo")).status).toBe(204);
+
+      expect((await lists(server, ada)).friends).toEqual(method === "PUT" ? ["Bo"] : []);
+    }
+  });
+
+  test("they can still ask others, who become friends by accepting or asking back", async () => {
+    const { server, ada, bo, cy } = await turnedOff();
+    expect(await (await ask(server, ada, "Bo")).json()).toEqual({ status: "requested" });
+    expect(await (await ask(server, ada, "Cy")).json()).toEqual({ status: "requested" });
+
+    expect((await onRequest(server, "PUT", bo, "Ada")).status).toBe(204);
+    server.passTime(1000);
+    expect(await (await ask(server, cy, "Ada")).json()).toEqual({ status: "friends" });
+
+    expect(await lists(server, ada)).toEqual({ ...NOBODY, friends: ["Bo", "Cy"] });
+  });
+
+  test("someone who declined their request can still say yes by asking", async () => {
+    const { server, ada, bo } = await turnedOff();
+    await ask(server, ada, "Bo");
+    await onRequest(server, "DELETE", bo, "Ada");
+
+    expect(await (await ask(server, bo, "Ada")).json()).toEqual({ status: "friends" });
+  });
+
+  test("a full list of friends is still what stops someone they asked", async () => {
+    const { server, ada, bo } = await turnedOff();
+    await ask(server, ada, "Bo");
+    befriendCrowd(server, bo, MAX_FRIENDS);
+
+    expect((await ask(server, bo, "Ada")).status).toBe(409);
+  });
+
+  test("their invite link still makes friends at once", async () => {
+    const { server, ada, bo } = await turnedOff();
+
+    expect((await follow(server, bo, await invite(server, ada))).status).toBe(200);
+
+    expect((await lists(server, ada)).friends).toEqual(["Bo"]);
+  });
+
+  test("a friend asking is still a friend", async () => {
+    const { server, ada, bo } = await turnedOff();
+    await follow(server, bo, await invite(server, ada));
+
+    expect(await (await ask(server, bo, "Ada")).json()).toEqual({ status: "friends" });
   });
 });
 

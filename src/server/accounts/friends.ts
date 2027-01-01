@@ -37,6 +37,9 @@ const ASKED = `EXISTS (SELECT 1 FROM friend_requests
 const WAITING_FOR_ANSWER = `EXISTS (SELECT 1 FROM friend_requests
   WHERE from_id = ?2 AND to_id = ?1 AND declined_at IS NULL)`;
 
+/** Whether ?2 takes new requests; NULL once the account is gone. */
+const ACCEPTS_REQUESTS = "(SELECT accepts_friend_requests FROM accounts WHERE id = ?2)";
+
 const hasRoom = (account: string) =>
   `(SELECT COUNT(*) FROM friendships WHERE account_id = ${account}) < ${MAX_FRIENDS}`;
 
@@ -145,13 +148,32 @@ export async function readFriends(
   };
 }
 
-/** Asks the player with that username, or accepts if they are asking already. */
+/** Turns requests from other players on or off, and gives what is stored; undefined: no account. */
+export async function setAcceptsRequests(
+  db: D1Database,
+  me: string,
+  accepts: boolean,
+): Promise<boolean | undefined> {
+  const row = await db
+    .prepare(
+      `UPDATE accounts SET accepts_friend_requests = ?2 WHERE id = ?1
+       RETURNING accepts_friend_requests AS accepts`,
+    )
+    .bind(me, accepts ? 1 : 0)
+    .first<{ accepts: number }>();
+  return row ? row.accepts === 1 : undefined;
+}
+
+/**
+ * Asks the player with that username, or accepts if they are asking already. `off` when they take
+ * no requests, which stops only a new one: one already sent reads as waiting, declined or not.
+ */
 export async function requestFriend(
   db: D1Database,
   me: string,
   username: string,
   now: number,
-): Promise<FriendRequestResponse["status"] | "yourself" | "unknown" | "limit"> {
+): Promise<FriendRequestResponse["status"] | "yourself" | "unknown" | "off" | "limit"> {
   const found = await db
     .prepare("SELECT id FROM accounts WHERE username_key = ?1")
     .bind(usernameKey(username))
@@ -165,18 +187,25 @@ export async function requestFriend(
       .prepare(
         `INSERT INTO friend_requests (from_id, to_id, created_at)
          SELECT ?1, ?2, ?3
-         WHERE NOT ${ARE_FRIENDS} AND NOT ${ASKED} AND ${hasRoom("?1")}
+         WHERE NOT ${ARE_FRIENDS} AND NOT ${ASKED} AND ${ACCEPTS_REQUESTS} = 1 AND ${hasRoom("?1")}
            AND (SELECT COUNT(*) FROM friend_requests WHERE from_id = ?1 AND created_at > 0)
              < ${MAX_WAITING_REQUESTS}
          ON CONFLICT (from_id, to_id) DO UPDATE SET created_at = excluded.created_at
            WHERE created_at = 0`,
       )
       .bind(me, found.id, now),
-    db.prepare(`SELECT ${ARE_FRIENDS} AS friends, ${ASKING} AS asking`).bind(me, found.id),
+    db
+      .prepare(
+        `SELECT ${ARE_FRIENDS} AS friends, ${ASKING} AS asking, ${ASKED} AS asked,
+           ${ACCEPTS_REQUESTS} AS accepts`,
+      )
+      .bind(me, found.id),
   ]);
   const standing = results.at(-1)!.results[0]!;
   if (standing.friends === 1) return "friends";
-  return standing.asking === 1 ? "requested" : "limit";
+  if (standing.asking === 1) return "requested";
+  if (standing.accepts === null) return "unknown";
+  return standing.accepts === 0 && standing.asked === 0 ? "off" : "limit";
 }
 
 /** Accepts the request from the player known as `id`; fine if they are friends already. */

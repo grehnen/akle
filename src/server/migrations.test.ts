@@ -120,3 +120,49 @@ test("a profile choice takes only the three levels, and goes with its account", 
 
   expect(sqlite.query("SELECT * FROM profile_visibility").all()).toEqual([]);
 });
+
+const FRIEND_REQUESTS = "0009_accepts_friend_requests.sql";
+
+/** The accounts as the Worker live before the setting for friend requests has them. */
+const accountsBeforeSetting = (sqlite: Database) =>
+  sqlite
+    .query(
+      `SELECT id, player_hash, email_hash, username_key, notice_date, history_revision, created_at
+       FROM accounts ORDER BY id`,
+    )
+    .all();
+
+test("the friend requests migration leaves accounts as they were, taking requests", () => {
+  const sqlite = beforeProfiles();
+  apply(sqlite, [PROFILES]);
+  const tables = [...OLD_TABLES, "friendships", "history_entries", "profile_visibility"];
+  const before = [contents(sqlite, tables), accountsBeforeSetting(sqlite)];
+
+  apply(sqlite, [FRIEND_REQUESTS]);
+
+  expect([contents(sqlite, tables), accountsBeforeSetting(sqlite)]).toEqual(before);
+  expect(sqlite.query("SELECT id, accepts_friend_requests AS accepts FROM accounts").all()).toEqual(
+    [
+      { id: "a", accepts: 1 },
+      { id: "b", accepts: 1 },
+    ],
+  );
+  expect(() => sqlite.exec("UPDATE accounts SET accepts_friend_requests = 2")).toThrow(
+    "CHECK constraint failed",
+  );
+});
+
+test("an account that the Worker live before the setting creates takes requests", () => {
+  const sqlite = beforeProfiles();
+  apply(sqlite, [PROFILES, FRIEND_REQUESTS]);
+
+  sqlite.exec(`
+    INSERT INTO players VALUES ('r', '2026-12-21', '2026-12-21', 'Cy');
+    INSERT INTO accounts (id, player_hash, email_hash, username_key, notice_date, created_at)
+      VALUES ('c', 'r', 'mail-c', 'cy', '2026-12-20', 1000);
+  `);
+
+  expect(
+    sqlite.query("SELECT accepts_friend_requests AS accepts FROM accounts WHERE id = 'c'").all(),
+  ).toEqual([{ accepts: 1 }]);
+});

@@ -44,11 +44,12 @@ export async function readProfile(
 ): Promise<ProfileResponse | undefined> {
   const holder = await findHolder(db, username, viewerId);
   if (!holder) return undefined;
-  const { accountId, viewer, visibility } = holder;
+  const { accountId, viewer, visibility, requestsOff } = holder;
   const items = visibleItems(visibility, viewer);
   return {
     username: holder.username,
     viewer,
+    ...(requestsOff && { requestsOff: true }),
     ...(viewer === "holder" && { visibility }),
     ...(items.length > 0 && (await deriveItems(db, gameData, accountId, items, now))),
   };
@@ -60,6 +61,8 @@ interface Holder {
   viewer: ProfileViewer;
   /** Null when the account hasn't been asked yet. */
   visibility: ProfileVisibility | null;
+  /** Whether to tell the viewer that asking to be friends would be refused. */
+  requestsOff: boolean;
 }
 
 interface HolderRow {
@@ -70,6 +73,9 @@ interface HolderRow {
   friends: number;
   asked: number;
   requested: number;
+  accepts: number;
+  /** Whether the holder sees a request to the viewer waiting, who may have declined it. */
+  awaiting: number;
 }
 
 /**
@@ -91,7 +97,10 @@ async function findHolder(
          EXISTS (SELECT 1 FROM friend_requests
            WHERE from_id = accounts.id AND to_id = ?2 AND declined_at IS NULL) AS asked,
          EXISTS (SELECT 1 FROM friend_requests
-           WHERE from_id = ?2 AND to_id = accounts.id AND created_at > 0) AS requested
+           WHERE from_id = ?2 AND to_id = accounts.id AND created_at > 0) AS requested,
+         accounts.accepts_friend_requests AS accepts,
+         EXISTS (SELECT 1 FROM friend_requests
+           WHERE from_id = accounts.id AND to_id = ?2 AND created_at > 0) AS awaiting
        FROM accounts JOIN players ON players.id_hash = accounts.player_hash
          LEFT JOIN profile_visibility AS visibility ON visibility.account_id = accounts.id
        WHERE accounts.username_key = ?1`,
@@ -100,11 +109,14 @@ async function findHolder(
     .first<HolderRow>();
   if (!row) return undefined;
   const { statistics, recent_trips: recentTrips } = row;
+  const viewer = viewerOf(row, viewerId);
+  const canOnlyAsk = viewer === "stranger" || viewer === "signed-out";
   return {
     accountId: row.id,
     username: row.username,
-    viewer: viewerOf(row, viewerId),
+    viewer,
     visibility: statistics === null || recentTrips === null ? null : { statistics, recentTrips },
+    requestsOff: canOnlyAsk && row.accepts === 0 && row.awaiting === 0,
   };
 }
 
