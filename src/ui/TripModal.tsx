@@ -18,13 +18,14 @@ export type TripModalResult = { choice: SetupChoice } & (
  * The builder's modal for setting up a trip: the shared setup, with its short mode texts, and
  * Avbryt and the button that takes the setup in its footer. Given `room`, it adds trips: Antal
  * then draws up to that many at once, and the button counts them. Without `room`, it edits one
- * trip, and `initialPair` opens it on Välj själv with a picked trip's pair.
+ * trip, opening on `initialTab`, with Välj själv filled with its pair, `initialPair`.
  */
 export function TripModal({
   graph,
   largest,
   heading,
   initial,
+  initialTab = "draw",
   initialPair,
   submitLabel,
   room,
@@ -36,7 +37,9 @@ export function TripModal({
   largest: number;
   heading: string;
   initial: SetupChoice;
-  /** Editing a picked trip: its pair, which Välj själv opens filled with. */
+  /** Editing: the tab the trip was made on. */
+  initialTab?: TripChoiceTab;
+  /** Editing: the trip's pair, which Välj själv is filled with. */
   initialPair?: Trip;
   /** The button's words where it doesn't count the trips it adds. */
   submitLabel: string;
@@ -46,7 +49,7 @@ export function TripModal({
   onSubmit: (result: TripModalResult) => void;
 }) {
   const [choice, setChoice] = useState(initial);
-  const [tab, setTab] = useState<TripChoiceTab>(initialPair ? "pick" : "draw");
+  const [tab, setTab] = useState(initialTab);
   const [picked, setPicked] = useState<Trip | undefined>(initialPair);
   const [count, setCount] = useState(1);
   const adding = room !== undefined;

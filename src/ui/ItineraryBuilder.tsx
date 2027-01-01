@@ -325,7 +325,8 @@ export function ItineraryBuilder({
             trips[editingIndex].drawnFrom,
             lastUsed,
           )}
-          initialPair={trips[editingIndex].drawnFrom ? undefined : trips[editingIndex].trip}
+          initialTab={trips[editingIndex].drawnFrom ? "draw" : "pick"}
+          initialPair={trips[editingIndex].trip}
           submitLabel="Spara"
           onCancel={closeEditModal}
           onSubmit={(result) => save(editingIndex, result)}
