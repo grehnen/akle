@@ -8,6 +8,8 @@ import { TOUCH_SCREEN_QUERY } from "../map/mapStyle";
 import { memoryStorage } from "../progress/storage";
 import { PacingContext } from "./pacing";
 import { TripBoard } from "./TripBoard";
+import { settle } from "../testSupport/settle";
+import { loadMapLibre } from "../map/mapLibreLoader";
 
 const dom = new JSDOM('<!doctype html><html lang="sv"><body></body></html>');
 // The satellite map asks for the touch-screen media query; jsdom has no matchMedia.
@@ -34,6 +36,8 @@ Object.assign(globalThis, {
 });
 // Imported only now: react-dom checks for a DOM once, when it loads, to pick its event handling.
 const { createRoot } = await import("react-dom/client");
+// Loaded ahead, as `settle` can't see the first map load it.
+await loadMapLibre().catch(() => undefined);
 afterAll(() => {
   for (const name of ["window", "document", "IS_REACT_ACT_ENVIRONMENT"]) {
     Reflect.deleteProperty(globalThis, name);
@@ -142,7 +146,7 @@ describe("the board on its own", () => {
 
     await guess(container, "Haninge");
     await guess(container, "Salem");
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    await settle();
 
     expect(container.querySelector("#result-heading")?.textContent).toBe("Perfekt!");
     const tabs = [...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);

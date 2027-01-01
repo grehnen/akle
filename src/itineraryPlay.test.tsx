@@ -11,6 +11,7 @@ import type { GraphVersionFiles } from "./graph/graphVersionFiles";
 import type { LoadMapLibre } from "./map/mapLibreLoader";
 import { LOSS_SCORE_EXAMPLE, LOSS_SCORE_EXPLANATION } from "./ui/messages";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
+import { settle } from "./testSupport/settle";
 
 const dom = new JSDOM('<!doctype html><html lang="sv"><body></body></html>', {
   url: "https://akle.example/",
@@ -110,8 +111,6 @@ let clockTime = OPENED_AT;
 
 /** Lingers and ticks shortened, so the tests wait on no real time to speak of. */
 const pacing = { winLingerMs: 0, lossLingerMs: 0, tickMs: 5 };
-/** Lets the shortened linger and a tick or two pass. */
-const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 
 let mounted: { root: Root; container: HTMLElement } | undefined;
 
@@ -171,7 +170,7 @@ async function mountApp(path: string, storage: KeyValueStorage = memoryStorage()
     ),
   );
   // The pinned version loads after the first render.
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+  await settle();
   return container;
 }
 

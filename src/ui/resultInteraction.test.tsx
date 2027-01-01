@@ -8,6 +8,8 @@ import { saveGame } from "../progress/savedGame";
 import { type KeyValueStorage, memoryStorage } from "../progress/storage";
 import { DailyTripView } from "./DailyTripView";
 import { PacingContext } from "./pacing";
+import { settle } from "../testSupport/settle";
+import { loadMapLibre } from "../map/mapLibreLoader";
 
 const dom = new JSDOM('<!doctype html><html lang="sv"><body></body></html>');
 // The satellite map asks for the touch-screen media query; jsdom has no matchMedia.
@@ -20,6 +22,8 @@ Object.assign(globalThis, {
 });
 // Imported only now: react-dom checks for a DOM once, when it loads, to pick its event handling.
 const { createRoot } = await import("react-dom/client");
+// Loaded ahead, as `settle` can't see the first map load it.
+await loadMapLibre().catch(() => undefined);
 afterAll(() => {
   for (const name of ["window", "document", "IS_REACT_ACT_ENVIRONMENT"]) {
     Reflect.deleteProperty(globalThis, name);
@@ -119,7 +123,7 @@ async function guess(container: HTMLElement, name: string) {
   await act(async () =>
     container.querySelector<HTMLElement>('.guess-input button[type="submit"]')?.click(),
   );
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+  await settle();
 }
 
 /** A button's accessible name: its aria-label, or its text without the aria-hidden parts. */

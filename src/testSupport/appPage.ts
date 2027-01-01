@@ -7,6 +7,7 @@ import type { ApiFetch } from "../globalStats/apiClient";
 import type { SweepLocks } from "../globalStats/resultSender";
 import { type KeyValueStorage, memoryStorage } from "../progress/storage";
 import { type api, DEC_20, TEST_SITE, testEnv, testSource } from "../server/testApi";
+import { settle } from "./settle";
 
 /** One request as the app made it. Headers are listed as sent, names in lower case. */
 export type RecordedRequest = {
@@ -114,6 +115,8 @@ export async function setUpAppPage() {
   // Imported only now: react-dom checks for a DOM once, when it loads, to pick its event handling.
   const { createRoot } = await import("react-dom/client");
   const { App: TheApp } = await import("../App");
+  // Loaded ahead, as `settle` can't see the app load them when they're first shown.
+  await Promise.all([import("../ui/konto/AccountPage"), import("../ui/PrivacyNotice")]);
   afterAll(() => {
     for (const name of Object.keys(globals)) Reflect.deleteProperty(globalThis, name);
   });
@@ -127,8 +130,6 @@ export async function setUpAppPage() {
     dom.window.document.body.innerHTML = "";
   };
   afterEach(closeTabs);
-
-  const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 
   /** Opens the app in a new tab, on noon of 2026-12-20 unless told otherwise. */
   async function openTab(

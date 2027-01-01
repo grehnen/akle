@@ -15,6 +15,7 @@ import { joinGlobalStats } from "./globalStats/playerId";
 import { answered, type SendState } from "./globalStats/sentMarker";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
 import { api, DEC_20, PLAYER_ID, testEnv, testSource } from "./server/testApi";
+import { settle } from "./testSupport/settle";
 
 const dom = new JSDOM('<!doctype html><html lang="sv"><body></body></html>', {
   url: "https://akle.example/integritet",
@@ -40,6 +41,8 @@ Object.assign(globalThis, {
 });
 // Imported only now: react-dom checks for a DOM once, when it loads, to pick its event handling.
 const { createRoot } = await import("react-dom/client");
+// Loaded ahead, as `settle` can't see the app load it when it's first shown.
+await import("./ui/PrivacyNotice");
 afterAll(() => {
   for (const name of ["window", "document", "IS_REACT_ACT_ENVIRONMENT"]) {
     Reflect.deleteProperty(globalThis, name);
@@ -97,8 +100,6 @@ afterEach(() => {
   mounted = [];
   document.body.innerHTML = "";
 });
-
-const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 
 type Saved = { name: string; contents: string };
 

@@ -1,4 +1,7 @@
 import { softwareAuthenticator } from "./softwareAuthenticator";
+import { asWorkInProgress } from "./workInProgress";
+// Loaded ahead, as `settle` can't see the app load it at the first passkey.
+await import("@simplewebauthn/browser");
 
 type Authenticator = Awaited<ReturnType<typeof softwareAuthenticator>>;
 
@@ -29,22 +32,26 @@ export function installBrowserPasskeys(origin: string): BrowserPasskeys & { rest
   const credentials = {
     async create({ publicKey }: { publicKey: PublicKeyCredentialCreationOptions }) {
       openDialog();
-      const authenticator = await softwareAuthenticator(origin);
-      browser.passkeys.push(authenticator);
-      return asCredential(
-        await authenticator.register({
-          ...publicKey,
-          challenge: base64url(publicKey.challenge),
-          user: { ...publicKey.user, id: base64url(publicKey.user.id) },
-        }),
-      );
+      return asWorkInProgress("making a passkey", async () => {
+        const authenticator = await softwareAuthenticator(origin);
+        browser.passkeys.push(authenticator);
+        return asCredential(
+          await authenticator.register({
+            ...publicKey,
+            challenge: base64url(publicKey.challenge),
+            user: { ...publicKey.user, id: base64url(publicKey.user.id) },
+          }),
+        );
+      });
     },
     async get({ publicKey }: { publicKey: PublicKeyCredentialRequestOptions }) {
       openDialog();
       const authenticator = browser.passkeys.at(-1);
       if (!authenticator) throw new DOMException("No passkey", "NotAllowedError");
-      return asCredential(
-        await authenticator.logIn({ ...publicKey, challenge: base64url(publicKey.challenge) }),
+      return asWorkInProgress("using a passkey", async () =>
+        asCredential(
+          await authenticator.logIn({ ...publicKey, challenge: base64url(publicKey.challenge) }),
+        ),
       );
     },
   };
