@@ -254,7 +254,7 @@ function options(field: HTMLInputElement) {
 }
 
 describe("getting to free play", () => {
-  test("the header's 🎲 opens Fri resa, and Back returns to today's trip", async () => {
+  test("the header's Fri resa opens it, and Back returns to today's trip", async () => {
     const { container } = await mountApp("/");
     expect(container.textContent).not.toContain("Fri resa");
 

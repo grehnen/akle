@@ -26,6 +26,7 @@ import { FreePlayView } from "./ui/FreePlayView";
 import { ItineraryView } from "./ui/ItineraryView";
 import { LazyAccountPage } from "./ui/konto/LazyAccountPage";
 import { LazyPrivacyNotice } from "./ui/LazyPrivacyNotice";
+import { FreePlayIcon, ItineraryIcon } from "./ui/LineIcons";
 import { DEFAULT_PACING, type Pacing, PacingContext } from "./ui/pacing";
 import { RulesDialog, RulesIcon } from "./ui/RulesDialog";
 import { ACCOUNT_PATH, FRIENDS_PATH, PRIVACY_PATH, PROFILE_PATH, SETTINGS_PATH } from "./ui/paths";
@@ -407,8 +408,7 @@ export function App({
                   title="Resplan"
                   aria-current={page === "itinerary" ? "page" : undefined}
                 >
-                  {/* A placeholder icon until itineraries get their own. */}
-                  <span aria-hidden="true">🗺</span>
+                  <ItineraryIcon />
                 </AppLink>
                 <AppLink
                   href={FREE_PLAY_PATH}
@@ -417,8 +417,7 @@ export function App({
                   title="Fri resa"
                   aria-current={page === "free-play" ? "page" : undefined}
                 >
-                  {/* A placeholder icon until free play gets its own. */}
-                  <span aria-hidden="true">🎲</span>
+                  <FreePlayIcon />
                 </AppLink>
                 {showAccounts && (
                   <AppLink

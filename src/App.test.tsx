@@ -53,7 +53,7 @@ describe("App", () => {
       ([tag]) => tag.match(/aria-label="([^"]*)"/)?.[1] ?? (tag === '<a href="/">' ? "Åkle" : tag),
     );
 
-    // On screen: rules and stats at the left, the title centred, then 🗺, 🎲 and the account at the right.
+    // On screen: rules and stats at the left, the title centred, then the itinerary, free play and the account at the right.
     expect(controls).toEqual([
       "Så spelar du",
       "Visa statistik",
@@ -62,6 +62,18 @@ describe("App", () => {
       "Fri resa",
       "Konto",
     ]);
+  });
+
+  test("draws every header button's icon as an svg hidden from screen readers, with no emoji", () => {
+    const markup = renderToStaticMarkup(<App source={neverLoads} path="/" />);
+    const header = markup.match(/<header[^>]*>.*<\/header>/)?.[0] ?? "";
+    const buttons = [
+      ...header.matchAll(/<(button|a)\b[^>]*class="header-button[^>]*>(.*?)<\/\1>/g),
+    ].map(([, , content]) => content);
+
+    expect(buttons).toHaveLength(5);
+    for (const content of buttons) expect(content).toMatch(/^<svg [^>]*aria-hidden="true"/);
+    expect(header).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 
   test("gives every header button a tooltip that matches its accessible name", () => {

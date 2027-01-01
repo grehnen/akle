@@ -27,6 +27,7 @@ import type { GraphVersion } from "../graph/graphVersion";
 import type { KeyValueStorage } from "../progress/storage";
 import { AppLink } from "./AppLink";
 import { GatedBoard } from "./GatedBoard";
+import { DieIcon } from "./LineIcons";
 import { distanceRangeText, guessesSoFar, modeName } from "./messages";
 import { useNavigation } from "./navigation";
 import { ResumeLink } from "./ResumeLink";
@@ -352,7 +353,7 @@ function FreePlaySetup({
         drawActions={
           <>
             <button type="button" className="free-play-go free-play-draw" onClick={onDraw}>
-              <span aria-hidden="true">🎲</span> Slumpa resa
+              <DieIcon /> Slumpa resa
             </button>
             <p className="free-play-note">Start och mål visas när resan börjar.</p>
           </>

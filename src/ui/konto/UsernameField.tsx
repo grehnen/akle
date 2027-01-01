@@ -1,6 +1,7 @@
 import { NICKNAME_MAX_CODE_UNITS } from "../../engine/nickname";
 import { randomNickname } from "../../engine/randomNickname";
 import { Field } from "./Field";
+import { DieIcon } from "../LineIcons";
 import type { FieldError } from "./messages";
 
 /** The username as typed so far, with _Slumpa_ to suggest another. */
@@ -39,7 +40,7 @@ export function UsernameField({
           aria-disabled={busy}
           onClick={() => !busy && onChange(randomNickname())}
         >
-          <span aria-hidden="true">🎲</span> Slumpa
+          <DieIcon /> Slumpa
         </button>
       }
     />
