@@ -181,6 +181,12 @@
   border: 1px solid var(--rule);
 }
 
+/* The buttons are too close together for a ring around one, so its own border is the ring. */
+.itinerary-trip-actions button:focus-visible {
+  outline-width: 1px;
+  outline-offset: -1px;
+}
+
 .itinerary-trip-actions svg {
   display: block;
   margin: auto;
