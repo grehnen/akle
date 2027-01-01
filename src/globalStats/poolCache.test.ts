@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { type DailyPool, PLAYER_ID_HEADER } from "../api/contract";
 import type { ApiFetch } from "./apiClient";
 import { createPoolCache, POOL_MAX_AGE_MS, PRELOAD_RETRY_MS, tripsAround } from "./poolCache";
+import { settleWithoutPage } from "../testSupport/settle";
 
 const PLAYER_ID = "3f2b8c1e-7a4d-4e9f-b1c2-5d6e7f8a9b0c";
 
@@ -92,7 +93,7 @@ describe("the pool cache", () => {
     cache.preload([5]);
     await cache.load(5, PLAYER_ID, { fresh: true });
     releaseFirst();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await settleWithoutPage();
 
     expect(cache.peek(5)?.pool).toEqual(poolOf(2));
   });
@@ -106,7 +107,7 @@ describe("the pool cache", () => {
     let now = 0;
     const cache = createPoolCache(fetch, () => now);
     cache.preload([5]);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await settleWithoutPage();
 
     cache.preload([5]);
     expect(requests).toBe(1);

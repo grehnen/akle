@@ -6,6 +6,7 @@ import { App } from "./App";
 import type { DailyTripSource } from "./daily/loadDailyTrip";
 import { memoryStorage } from "./progress/storage";
 import { DEC_20, testSource } from "./server/testApi";
+import { settle } from "./testSupport/settle";
 
 const dom = new JSDOM('<!doctype html><html lang="sv"><body></body></html>', {
   url: "https://akle.example/",
@@ -139,9 +140,7 @@ describe("finding the privacy notice", () => {
 
   test("on a trip board it sits beside Rapportera fel, and the page's footer line is left out", async () => {
     const container = await mountApp("/", testSource());
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
+    await settle();
     const credits = container.querySelector("footer.credits");
     const links = [...(credits?.children ?? [])]
       .filter((child) => child.tagName === "A")

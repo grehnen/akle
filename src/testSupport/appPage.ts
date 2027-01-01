@@ -116,7 +116,11 @@ export async function setUpAppPage() {
   const { createRoot } = await import("react-dom/client");
   const { App: TheApp } = await import("../App");
   // Loaded ahead, as `settle` can't see the app load them when they're first shown.
-  await Promise.all([import("../ui/konto/AccountPage"), import("../ui/PrivacyNotice")]);
+  await Promise.all([
+    import("../ui/konto/AccountPage"),
+    import("../ui/PrivacyNotice"),
+    import("../ui/profil/ProfilePage"),
+  ]);
   afterAll(() => {
     for (const name of Object.keys(globals)) Reflect.deleteProperty(globalThis, name);
   });

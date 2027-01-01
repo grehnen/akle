@@ -6,6 +6,7 @@ import { globalStatsOver } from "../../globalStats/globalStats";
 import { deriveStats } from "../../progress/stats";
 import { memoryStorage } from "../../progress/storage";
 import { setUpAxe } from "../../testSupport/axe";
+import { settle } from "../../testSupport/settle";
 
 const { dom, seriousViolationsOnPage } = await setUpAxe();
 const { createRoot } = await import("react-dom/client");
@@ -69,7 +70,7 @@ describe("a profile has no serious accessibility faults", () => {
         />,
       ),
     );
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
+    await settle();
 
     expect(dom.window.document.querySelector("h2")?.textContent).toMatch(/^(Ada|Profil)$/);
     expect(await seriousViolationsOnPage()).toEqual([]);

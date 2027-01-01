@@ -5,6 +5,7 @@ import type { FriendsResponse } from "../../api/accountContract";
 import { globalStatsOver } from "../../globalStats/globalStats";
 import { memoryStorage } from "../../progress/storage";
 import { setUpAxe } from "../../testSupport/axe";
+import { settle } from "../../testSupport/settle";
 
 const { dom, seriousViolationsOnPage } = await setUpAxe();
 const { createRoot } = await import("react-dom/client");
@@ -136,7 +137,7 @@ describe("passkeys and friends have no serious accessibility faults", () => {
         </article>,
       ),
     );
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
+    await settle();
 
     expect(dom.window.document.getElementById("page")?.textContent).not.toContain("Laddar");
     expect(await seriousViolationsOnPage()).toEqual([]);

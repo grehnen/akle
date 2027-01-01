@@ -347,7 +347,6 @@ describe("someone else's invite link", () => {
     await press(buttonNamed(statistics(), "Alla"));
     sent.resolve(undefined);
     await settle();
-    await settle();
 
     expect(notice(tab)).toBe("Du och Bo är vänner.");
     expect(names(tab, "Dina vänner")).toEqual(["Bo"]);
