@@ -127,10 +127,10 @@ export function InviteView({
         return (
           <>
             <p>
-              <strong>{invite.username}</strong> vill bli vän med dig på Åkle.{" "}
+              <strong>{invite.username}</strong>{" "}
               {account
-                ? "Som vänner ser ni varandra under Vänner på topplistorna, och det ni visar för vänner på era profiler."
-                : "Logga in eller skapa ett konto här nedanför, så kan du svara."}
+                ? "vill bli vän med dig. Som vänner syns ni under Vänner på varandras topplistor, och ser det ni visar för vänner på varandras profiler."
+                : "vill bli vän med dig på Åkle. Logga in eller skapa ett konto här nedanför, så kan du svara."}
             </p>
             {account && (
               <div className="account-actions">

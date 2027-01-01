@@ -317,9 +317,9 @@ describe("someone else's invite link", () => {
     dom.window.history.replaceState(null, "", `/konto?van=${token}`);
     const { tab, recorder } = await openAs(server, "Ada", at(token));
 
-    expect(invitation(tab)?.textContent).toContain("Bo vill bli vän med dig på Åkle.");
+    expect(invitation(tab)?.textContent).toContain("Bo vill bli vän med dig.");
     expect(invitation(tab)?.textContent).toContain(
-      "Som vänner ser ni varandra under Vänner på topplistorna, och det ni visar för vänner på era profiler.",
+      "Som vänner syns ni under Vänner på varandras topplistor, och ser det ni visar för vänner på varandras profiler.",
     );
     expect(dom.window.location.href).toBe(`${TEST_SITE}/konto`);
     expect(friendships(server)).toBe(0);
@@ -392,7 +392,7 @@ describe("someone else's invite link", () => {
     await submit(second, server.mailbox.sent.at(-1)!.code);
     await submit(second, "Ada");
     expect(heading(second)).toBe("Konto");
-    expect(invitation(second)?.textContent).toContain("Bo vill bli vän med dig på Åkle.");
+    expect(invitation(second)?.textContent).toContain("Bo vill bli vän med dig.");
     expect(friendships(server)).toBe(0);
 
     await press(buttonNamed(invitation(second)!, "Bli vänner"));
