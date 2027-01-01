@@ -149,7 +149,7 @@ describe("the privacy notice", () => {
       ],
       [
         "what a profile can show, and to whom",
-        "om det syns för dina vänner, för alla eller inte för någon: din statistik: samma siffror som under Statistik i spelet, även din nuvarande svit hur det gick på dina 10 senaste dagliga resor",
+        "om den syns bara för dig, för dina vänner eller för alla: din statistik: samma siffror som under Statistik i spelet, även din nuvarande svit hur det gick på dina 10 senaste dagliga resor",
       ],
       [
         "that every profile item starts at friends",
@@ -165,7 +165,7 @@ describe("the privacy notice", () => {
       ],
       [
         "that anyone includes people without an account",
-        "Alla betyder alla som öppnar sidan, även utan konto",
+        "Väljer du Alla syns det för alla som öppnar sidan, även utan konto",
       ],
       ["what friends see", "På din profil ser de det du visar för vänner eller för alla."],
       ["how an emailed request is confirmed", "skriver först till kontots adress och väntar"],
