@@ -7,16 +7,12 @@
   align-self: center;
 }
 
-.profile-page .profile-befriend {
+.profile-page .profile-relation {
   align-self: center;
 }
 
-.profile-friend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem 0.75rem;
+.profile-relation > span {
+  margin-right: 0.4rem;
 }
 
 .profile-page .profile-retry {

@@ -356,8 +356,8 @@ function Relation({
   onBefriend: () => void;
   onRemove: () => void;
 }) {
-  const button = (label: string, className: string, onClick = onBefriend) => (
-    <button type="button" className={className} aria-disabled={busy} onClick={onClick}>
+  const befriendButton = (label: string, className: string) => (
+    <button type="button" className={className} aria-disabled={busy} onClick={onBefriend}>
       {label}
     </button>
   );
@@ -380,15 +380,21 @@ function Relation({
       );
     case "friend":
       return (
-        <div className="profile-friend">
-          <p>Ni är vänner.</p>
-          {button("Ta bort vän", "account-secondary", onRemove)}
-        </div>
+        <button
+          type="button"
+          className="account-secondary profile-relation"
+          aria-label={`Vänner med ${profile.username}, ta bort`}
+          aria-disabled={busy}
+          onClick={onRemove}
+        >
+          <span aria-hidden="true">✓</span>
+          Vänner
+        </button>
       );
     case "stranger":
       return profile.requestsOff
         ? requestsOffLead
-        : button("Skicka vänförfrågan", "account-secondary profile-befriend");
+        : befriendButton("Skicka vänförfrågan", "account-secondary profile-relation");
     case "requested":
       return <p className="account-lead">Din vänförfrågan väntar på svar.</p>;
     case "asked":
@@ -397,7 +403,7 @@ function Relation({
           <p>
             <strong>{profile.username}</strong> vill bli vän med dig.
           </p>
-          {button("Bli vänner", "account-primary")}
+          {befriendButton("Bli vänner", "account-primary")}
         </div>
       );
     case "signed-out":
