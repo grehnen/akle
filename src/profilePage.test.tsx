@@ -117,7 +117,7 @@ describe("what each viewer sees", () => {
     const { tab } = await open(server, bo, "?namn=ada");
 
     expect(heading(tab)).toBe("Ada");
-    expect(document.title).toBe("Åkle – Profil");
+    expect(document.title).toBe("Åkle – Ada");
     expect(items(tab)).toEqual(ALL);
     expect(buttons(tab)).toEqual(["✓Vänner"]);
     const figures = [...group(tab, "Statistik").querySelectorAll("dl > div")].map(
@@ -206,6 +206,16 @@ describe("what each viewer sees", () => {
     expect(buttons(tab)).toEqual([]);
   });
 
+  test("the page title has the username only while the profile is open", async () => {
+    const server = api();
+    const { tab } = await open(server, await ada(server));
+    expect(document.title).toBe("Åkle – Ada");
+
+    await click(page(tab).querySelector<HTMLElement>('a[href="/konto/installningar"]')!);
+
+    expect(document.title).toBe("Åkle – Konto");
+  });
+
   test("a holder who hasn't been asked is led to the question", async () => {
     const server = api();
     const holder = await ada(server);
@@ -246,6 +256,7 @@ describe("a profile that can't be shown", () => {
     const { tab } = await open(api(), undefined, "?namn=Bluff%20och%20båg");
 
     expect(text(tab)).toBe(NO_PROFILE);
+    expect(document.title).toBe("Åkle – Profil");
   });
 
   test.each(["", "?namn=", "?namn=%20", "?x=Ada"])(
@@ -969,7 +980,7 @@ describe("the question about the profile in the header", () => {
     forgetAnswer(server, holder);
 
     const { tab } = await open(server, holder, "", { path: "/" });
-    expect(icon(tab).getAttribute("aria-label")).toBe("Konto, en fråga väntar");
+    expect(icon(tab).getAttribute("aria-label")).toBe("Konto, en fråga om din profil");
     expect(icon(tab).querySelector(".account-dot")).not.toBeNull();
 
     await click(icon(tab));
@@ -1053,11 +1064,15 @@ describe("the question about the profile in the header", () => {
     await ask(server, await server.signIn("Bo"), holder);
 
     const one = await open(server, holder, "", { path: "/" });
-    expect(icon(one.tab).getAttribute("aria-label")).toBe("Konto, 1 vänförfrågan och en fråga");
+    expect(icon(one.tab).getAttribute("aria-label")).toBe(
+      "Konto, 1 vänförfrågan och en fråga om din profil",
+    );
 
     await ask(server, await server.signIn("Cia"), holder);
     const two = await open(server, holder, "", { path: "/" });
-    expect(icon(two.tab).getAttribute("aria-label")).toBe("Konto, 2 vänförfrågningar och en fråga");
+    expect(icon(two.tab).getAttribute("aria-label")).toBe(
+      "Konto, 2 vänförfrågningar och en fråga om din profil",
+    );
   });
 });
 

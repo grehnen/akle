@@ -92,9 +92,9 @@ const PAGE_TITLES: Record<Page, string> = {
 
 /** The account button's name, with what waits for an answer on the account page. */
 function accountLinkLabel(friendRequests: number, asksAboutProfile: boolean): string {
-  if (friendRequests === 0) return asksAboutProfile ? "Konto, en fråga väntar" : "Konto";
+  if (friendRequests === 0) return asksAboutProfile ? "Konto, en fråga om din profil" : "Konto";
   const requests = `${friendRequests} ${friendRequests === 1 ? "vänförfrågan" : "vänförfrågningar"}`;
-  return `Konto, ${requests}${asksAboutProfile ? " och en fråga" : ""}`;
+  return `Konto, ${requests}${asksAboutProfile ? " och en fråga om din profil" : ""}`;
 }
 
 /** Whether a path is that page's, however the server or the dev server spells it. */
