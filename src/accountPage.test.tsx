@@ -938,6 +938,168 @@ describe("the account", () => {
   });
 });
 
+describe("changing the email address", () => {
+  const LATER = "Det tog för lång tid, så mejladressen är inte bytt. Bekräfta igen att det är du.";
+
+  async function asAda() {
+    const server = api();
+    const ada = await accountOf(server, "Ada");
+    const recorder = recordingFetch(server, { cookie: ada.cookie });
+    const open = async () => {
+      const tab = await openAccountPage(recorder, signedInTo(ada));
+      await openSettings(tab);
+      return tab;
+    };
+    return { server, ada, recorder, open, tab: await open() };
+  }
+
+  const news = (tab: HTMLElement) =>
+    tab.querySelector('[aria-labelledby="account-email"] [role="status"]')?.textContent;
+  const dialog = (tab: HTMLElement) => tab.querySelector<HTMLElement>("dialog")!;
+  const openDialog = async (tab: HTMLElement) => {
+    const button = buttonNamed(tab, "Ändra mejladress");
+    button.focus();
+    await click(button);
+    return dialog(tab);
+  };
+  /** Opens the dialog and confirms with a code to the old address. */
+  const confirmed = async (tab: HTMLElement, server: Server) => {
+    const opened = await openDialog(tab);
+    await logIn(opened, server, "ada@example.com");
+    return opened;
+  };
+  /** The account the address logs in to on another device, or nothing. */
+  async function accountAt(server: Server, email: string) {
+    const other = await openAccountPage(recordingFetch(server));
+    await logIn(other, server, email);
+    return signedInName(other);
+  }
+
+  test("confirms with the old address, then moves the login to the new one", async () => {
+    const { server, tab } = await asAda();
+
+    const opened = await openDialog(tab);
+    expect(opened.textContent).toContain("Bekräfta att det är du");
+    expect(opened.textContent).toContain(
+      "Du behöver komma åt din nuvarande mejladress för att byta den.",
+    );
+    await logIn(opened, server, "ada@example.com");
+    expect(opened.querySelector("h2")?.textContent).toBe("Ny mejladress");
+    expect(document.activeElement).toBe(field(opened));
+    await submit(opened, "ny@example.com");
+    expect(server.mailbox.sent.at(-1)!.to).toBe("ny@example.com");
+    expect(hasButton(opened, "Byt mejladress")).toBe(true);
+    await submit(opened, lastCode(server));
+
+    expect(dialog(tab)).toBeNull();
+    expect(news(tab)).toBe("Mejladressen är bytt. Logga in med den nya nästa gång.");
+    expect(document.activeElement).toBe(buttonNamed(tab, "Ändra mejladress"));
+    closeTabs();
+    expect(await accountAt(server, "ny@example.com")).toBe("Ada");
+    closeTabs();
+    expect(await accountAt(server, "ada@example.com")).toBeUndefined();
+  });
+
+  test("with other devices signed in, says that they still are", async () => {
+    const { server, open } = await asAda();
+    await accountOf(server, "Ada");
+    closeTabs();
+    const tab = await open();
+
+    await logIn(await confirmed(tab, server), server, "ny@example.com");
+
+    expect(news(tab)).toBe(
+      "Mejladressen är bytt. Logga in med den nya nästa gång. Dina andra enheter är fortfarande inloggade. Du kan logga ut dem under Enheter.",
+    );
+    await click(buttonNamed(tab, "Logga ut de andra enheterna"));
+    expect(news(tab)).toBe("Mejladressen är bytt. Logga in med den nya nästa gång.");
+  });
+
+  test("another account's address, or the one it has, asks for another", async () => {
+    const { server, tab } = await asAda();
+    await accountOf(server, "Bo");
+    const opened = await confirmed(tab, server);
+
+    await logIn(opened, server, "bo@example.com");
+    expect(opened.querySelector('[role="alert"]')?.textContent).toBe(
+      "Adressen hör redan till ett annat konto. Inget har ändrats. Använd en annan.",
+    );
+    expect(document.activeElement).toBe(field(opened));
+    expect(field(opened).value).toBe("bo@example.com");
+
+    await logIn(opened, server, "ada@example.com");
+    expect(opened.querySelector('[role="alert"]')?.textContent).toBe(
+      "Det är redan kontots adress. Skriv den nya.",
+    );
+
+    await logIn(opened, server, "ny@example.com");
+    expect(dialog(tab)).toBeNull();
+  });
+
+  test("the address can be corrected, and a wrong code tried again", async () => {
+    const { server, tab } = await asAda();
+    const opened = await confirmed(tab, server);
+    await submit(opened, "nu@example.com");
+
+    await click(buttonNamed(opened, "Skriv en annan adress"));
+    expect(field(opened).value).toBe("nu@example.com");
+    await submit(opened, "ny@example.com");
+    await submit(opened, lastCode(server) === "00000000" ? "00000001" : "00000000");
+    expect(opened.querySelector('[role="alert"]')?.textContent).toBe(
+      "Koden stämmer inte. Försök igen.",
+    );
+    await submit(opened, lastCode(server));
+
+    expect(dialog(tab)).toBeNull();
+  });
+
+  test("too long after confirming, it asks again and remembers the new address", async () => {
+    const { server, tab } = await asAda();
+    const opened = await confirmed(tab, server);
+    server.passTime(9 * MINUTE);
+    await submit(opened, "ny@example.com");
+    server.passTime(2 * MINUTE);
+
+    await submit(opened, lastCode(server));
+
+    expect(opened.querySelector("h2")?.textContent).toBe("Bekräfta att det är du");
+    expect(opened.querySelector('[role="alert"]')?.textContent).toBe(LATER);
+    await logIn(opened, server, "ada@example.com");
+    expect(opened.querySelector('[role="alert"]')).toBeNull();
+    expect(field(opened).value).toBe("ny@example.com");
+    await logIn(opened, server, "ny@example.com");
+    expect(news(tab)).toStartWith("Mejladressen är bytt.");
+  });
+
+  test("a failing server says that the address isn't changed, and the code can be sent again", async () => {
+    const { server, tab, recorder } = await asAda();
+    const opened = await confirmed(tab, server);
+    await submit(opened, "ny@example.com");
+    recorder.intercept = ({ path }) =>
+      path === "/api/account/email" ? new Response(null, { status: 500 }) : undefined;
+
+    await submit(opened, lastCode(server));
+    expect(opened.querySelector('[role="alert"]')?.textContent).toBe(
+      "Det går inte att byta mejladress just nu. Försök igen senare.",
+    );
+
+    recorder.intercept = undefined;
+    await submit(opened, lastCode(server));
+    expect(dialog(tab)).toBeNull();
+  });
+
+  test("a session that ended shows as signed out", async () => {
+    const { server, tab } = await asAda();
+    const opened = await confirmed(tab, server);
+    await submit(opened, "ny@example.com");
+    server.sqlite.run("DELETE FROM sessions");
+
+    await submit(opened, lastCode(server));
+
+    expect(heading(tab)).toBe("Du är utloggad");
+  });
+});
+
 test("closing the dialog while the code is checked deletes nothing", async () => {
   const server = api();
   const ada = await accountOf(server, "Ada");

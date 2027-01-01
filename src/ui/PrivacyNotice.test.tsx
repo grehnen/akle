@@ -128,6 +128,10 @@ describe("the privacy notice", () => {
       ],
       ["the invite link", `Länken gäller i ${INVITE_DAYS} dagar`],
       ["the codes' cleanup", "Uppgifterna om en kod raderas inom tre dagar."],
+      [
+        "that the address can be changed, and what is left of the old one",
+        "Byter du mejladress ersätts hashen av den gamla direkt. Uppgifterna om koder till den gamla raderas inom tre dagar, även om du raderar kontot.",
+      ],
       ["expiry", "Har du inte använt det på två år raderas det automatiskt"],
       [
         "what the export leaves out",

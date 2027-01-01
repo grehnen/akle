@@ -1,5 +1,6 @@
 import {
   ACCOUNT_HEADER,
+  type ChangeEmailResponse,
   type FriendRequestsSetting,
   MAX_ACCOUNT_BODY_BYTES,
   PROFILE_ITEMS,
@@ -7,17 +8,20 @@ import {
   type ProfileVisibility,
   type UsernameResponse,
 } from "../../../api/accountContract";
-import { emptyAnswer, json, readJsonObject } from "../../http";
+import { emptyAnswer, json, readJsonObject, tooMany } from "../../http";
 import type { OpenContext, SessionContext } from "../../requestContext";
 import type { Route } from "../../route";
 import {
+  changeEmail,
   changeUsername,
   deleteAccount,
   exportAccount,
   readAccount,
   readUsername,
 } from "../accounts";
+import { secondsOverClientLimit } from "../clientLimit";
 import { setAcceptsRequests } from "../friends";
+import { isLoginCode, isLoginId, proveAddress } from "../loginCodes";
 import { answerProfileQuestion, isVisibility, setItemVisibility } from "../profileVisibility";
 import {
   CLEARED_SESSION_COOKIE,
@@ -39,6 +43,26 @@ async function saveUsername({ request, db, session }: SessionContext) {
   if (name === "blocked") return emptyAnswer(422);
   if (!(await changeUsername(db, session.accountId, name))) return emptyAnswer(409);
   return json({ username: name.username } satisfies UsernameResponse);
+}
+
+/** `PUT /api/account/email` */
+async function saveEmail({ request, db, session, receivedAt, loginDelivery }: SessionContext) {
+  if (!loginDelivery) return emptyAnswer(503);
+  const read = await readJsonObject(request, MAX_ACCOUNT_BODY_BYTES);
+  if ("refusal" in read) return read.refusal;
+  const { loginId, code } = read.body;
+  if (!isLoginId(loginId) || !isLoginCode(code)) return emptyAnswer(400);
+  if (!isRecentLogin(session, receivedAt)) return emptyAnswer(403);
+  const wait = secondsOverClientLimit("login-check", request, receivedAt);
+  if (wait !== undefined) return tooMany(wait);
+
+  const address = await proveAddress(db, loginId, code, receivedAt);
+  if (address.kind === "gone") return emptyAnswer(410);
+  if (address.kind === "wrong") return emptyAnswer(422);
+  const outcome = await changeEmail(db, session.accountId, address.emailHash);
+  if (outcome === "gone") return emptyAnswer(401);
+  if (outcome === "taken") return emptyAnswer(409);
+  return json({ changed: outcome === "changed" } satisfies ChangeEmailResponse);
 }
 
 /** `POST /api/account/profile` */
@@ -114,6 +138,12 @@ export const accountRoutes: Route[] = [
     path: /^\/api\/account\/username$/,
     access: "session",
     handle: saveUsername,
+  },
+  {
+    method: "PUT",
+    path: /^\/api\/account\/email$/,
+    access: "session",
+    handle: saveEmail,
   },
   {
     method: "POST",

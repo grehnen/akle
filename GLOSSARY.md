@@ -205,7 +205,7 @@ Whom an **account** shows a **profile item** to: nobody, its **friends**, or any
 _Avoid_: Privacy level, sharing, board scope (whom a leaderboard ranks)
 
 **Login code** (in the UI: _kod_):
-The digits emailed to an address to prove that whoever asked can read its mail, usable once, for a short time and only in the browser that asked. The right one signs in to the address's **account**, or lets the player create it.
+The digits emailed to an address to prove that whoever asked can read its mail, usable once, for a short time and only in the browser that asked. The right one signs in to the address's **account**, lets the player create it, or makes the address the one of the account they are signed in to.
 _Avoid_: Password, PIN, OTP, magic link
 
 **Passkey**:

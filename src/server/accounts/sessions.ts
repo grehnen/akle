@@ -132,6 +132,9 @@ export const endOtherSessions = (db: D1Database, session: Session): D1PreparedSt
     .prepare("DELETE FROM sessions WHERE account_id = ?1 AND token_hash <> ?2")
     .bind(session.accountId, session.tokenHash);
 
-/** Whether the player proved who they are recently enough to delete the account or add a passkey. */
+/**
+ * Whether the player proved who they are recently enough to delete the account, change its address
+ * or add a passkey.
+ */
 export const isRecentLogin = (session: Session, now: number): boolean =>
   now - session.authenticatedAt < RECENT_LOGIN_MINUTES * 60 * 1000;

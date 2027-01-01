@@ -32,7 +32,7 @@ export const LOGIN_CODE_DIGITS = 8;
 export const LOGIN_CODE_MINUTES = 10;
 /** How long after giving the right code a new player can still choose a username. */
 export const SIGN_UP_MINUTES = 30;
-/** Deleting the account and adding a passkey need a login this recent. */
+/** Deleting the account, changing its address and adding a passkey need a login this recent. */
 export const RECENT_LOGIN_MINUTES = 10;
 
 /** `POST /api/account/sync` takes at most this many entries; more is a 400. */
@@ -157,6 +157,23 @@ export interface UsernameRequest {
 
 export interface UsernameResponse {
   username: string;
+}
+
+/**
+ * `PUT /api/account/email`: gives the account another address, which the code from
+ * `POST /api/login/code` was sent to. 403 without a recent login, checked first, so the code can
+ * still be used; 409 the code is right but another account has the address; 410, 422 and 429 as for
+ * `POST /api/login/verify`; 503 accounts are closed.
+ */
+export interface ChangeEmailRequest {
+  loginId: string;
+  /** The digits, without spaces. */
+  code: string;
+}
+
+export interface ChangeEmailResponse {
+  /** False when the address was the account's already. */
+  changed: boolean;
 }
 
 /**

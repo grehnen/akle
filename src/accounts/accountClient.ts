@@ -3,6 +3,8 @@ import type {
   AccountName,
   AccountResponse,
   AddPasskeyRequest,
+  ChangeEmailRequest,
+  ChangeEmailResponse,
   DeviceRequest,
   FriendInvite,
   FriendRequestRequest,
@@ -73,6 +75,8 @@ export const askForLoginCode = (fetch: ApiFetch, email: string) =>
     email,
   } satisfies LoginCodeRequest);
 
+const withoutSpaces = (code: string) => code.replace(/\s/g, "");
+
 /**
  * Checks a code as typed, spaces and all. `playerId`, the device's own, is only for suggesting its
  * Smeknamn as the username. A right code works once: after `sign-up`, go on to `signUp` with the
@@ -88,7 +92,7 @@ export const verifyLoginCode = (
     playerId === undefined ? undefined : playerCaller(playerId),
     "POST",
     "/api/login/verify",
-    { ...verify, code: code.replace(/\s/g, "") } satisfies LoginVerifyRequest,
+    { ...verify, code: withoutSpaces(code) } satisfies LoginVerifyRequest,
   );
 
 export const signUp = (fetch: ApiFetch, details: SignUpRequest) =>
@@ -116,6 +120,20 @@ export const changeUsername = (fetch: ApiFetch, accountId: string, username: str
   request<UsernameResponse>(fetch, accountCaller(accountId), "PUT", "/api/account/username", {
     username,
   } satisfies UsernameRequest);
+
+/**
+ * Moves the account's login to the address a code from `askForLoginCode` went to, the code as
+ * typed. A 403 needs a new login first, and after a 409 ask for a code to another address.
+ */
+export const changeEmail = (
+  fetch: ApiFetch,
+  accountId: string,
+  { loginId, code }: ChangeEmailRequest,
+) =>
+  request<ChangeEmailResponse>(fetch, accountCaller(accountId), "PUT", "/api/account/email", {
+    loginId,
+    code: withoutSpaces(code),
+  } satisfies ChangeEmailRequest);
 
 /** Whether others can ask the account to be friends; answers with what the server now has. */
 export const setAcceptsFriendRequests = async (

@@ -11,6 +11,7 @@ export type SentCode = { loginId: string; email: string };
 export function EmailForm({
   fetch,
   onSent,
+  label = "Mejladress",
   submitLabel = "Skicka kod",
   secondary = false,
   initialEmail = "",
@@ -19,6 +20,7 @@ export function EmailForm({
 }: {
   fetch: ApiFetch;
   onSent: (sent: SentCode) => void;
+  label?: string;
   submitLabel?: string;
   /** Beside another, preferred way on. */
   secondary?: boolean;
@@ -52,7 +54,7 @@ export function EmailForm({
     // The page has its own messages, in Swedish whatever the browser's language.
     <form className="account-form" noValidate aria-busy={busy} onSubmit={submit}>
       <Field
-        label="Mejladress"
+        label={label}
         type="email"
         name="email"
         autoComplete="email"

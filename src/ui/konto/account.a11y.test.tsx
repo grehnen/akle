@@ -5,6 +5,7 @@ import { globalStatsOver } from "../../globalStats/globalStats";
 import { memoryStorage } from "../../progress/storage";
 import { setUpAxe } from "../../testSupport/axe";
 import { AccountPage } from "./AccountPage";
+import { ChangeEmailDialog } from "./EmailSection";
 import { CodeForm } from "./CodeForm";
 import { ConfirmLogin } from "./ConfirmLogin";
 import { Field } from "./Field";
@@ -45,6 +46,7 @@ const codeForm = (since: number) => (
     fetch={fetch}
     clock={clock}
     code={{ loginId: "login", since, email: "ada@example.com" }}
+    checkCode={async () => ({ kind: "network-error" })}
     submitLabel="Fortsätt"
     onVerified={nothing}
     onResent={nothing}
@@ -162,6 +164,18 @@ const states: Record<string, ReactNode> = {
       hasPasskey={false}
       submitLabel="Radera kontot"
       onConfirmed={nothing}
+    />,
+  ),
+  "changing the email address": step(
+    "Konto",
+    <ChangeEmailDialog
+      device={device}
+      account={account}
+      hasPasskey={false}
+      clock={clock}
+      onChanged={nothing}
+      onSessionOver={nothing}
+      onClose={nothing}
     />,
   ),
 };

@@ -22,6 +22,17 @@ export type SentLoginCode =
   /** Nothing can be sent now: too many codes for everyone, or the email service said no. */
   | { kind: "unavailable" };
 
+/** A login ID as `sendLoginCode` makes them. */
+const LOGIN_ID = /^[\w-]{22}$/;
+const CODE = new RegExp(`^[0-9]{${LOGIN_CODE_DIGITS}}$`);
+
+export const isLoginId = (value: unknown): value is string =>
+  typeof value === "string" && LOGIN_ID.test(value);
+
+/** Whether `value` is a login code's digits, right or wrong. */
+export const isLoginCode = (value: unknown): value is string =>
+  typeof value === "string" && CODE.test(value);
+
 /** Without its login ID, which only the browser that asked has, a code matches nothing. */
 const hashCode = (loginId: string, code: string) => sha256Hex(`${loginId}:${code}`);
 
@@ -128,10 +139,7 @@ export type CheckedLoginCode =
   /** Expired, used, out of attempts, or never sent. */
   | { kind: "gone" };
 
-/**
- * Tries a code. One statement counts the attempt, compares and uses the code up, so requests at
- * the same time get no extra attempts and can't use one code twice.
- */
+/** Tries a code, to log in with or sign up by. */
 export async function checkLoginCode(
   db: D1Database,
   loginId: string,
@@ -139,19 +147,51 @@ export async function checkLoginCode(
   now: number,
 ): Promise<CheckedLoginCode> {
   const hasAccount = "EXISTS (SELECT 1 FROM accounts WHERE email_hash = login_codes.email_hash)";
-  const tried = await db
+  const tried = await tryCode(db, loginId, code, now, hasAccount);
+  if (!tried) return { kind: "gone" };
+  if (tried.used_at !== null) return { kind: "account", emailHash: tried.email_hash };
+  return { kind: tried.verified_at === null ? "wrong" : "no-account" };
+}
+
+export type ProvenAddress =
+  /** The right code: whoever gave it reads the address's mail. It can't be used again. */
+  { kind: "proven"; emailHash: string } | { kind: "wrong" } | { kind: "gone" };
+
+/** Tries a code given only to prove an address, whether or not that has an account. */
+export async function proveAddress(
+  db: D1Database,
+  loginId: string,
+  code: string,
+  now: number,
+): Promise<ProvenAddress> {
+  const tried = await tryCode(db, loginId, code, now, "TRUE");
+  if (!tried) return { kind: "gone" };
+  return tried.used_at === null
+    ? { kind: "wrong" }
+    : { kind: "proven", emailHash: tried.email_hash };
+}
+
+/**
+ * One statement counts the attempt, compares and uses the code up, so requests at the same time get
+ * no extra attempts and can't use one code twice. A right code is used up when `usedUp`, an SQL
+ * condition, holds, and otherwise only verified. Null for a code that can't be tried any more.
+ */
+const tryCode = async (
+  db: D1Database,
+  loginId: string,
+  code: string,
+  now: number,
+  usedUp: string,
+) =>
+  db
     .prepare(
       `UPDATE login_codes SET
          attempts = attempts + 1,
-         used_at = CASE WHEN code_hash = ?2 AND ${hasAccount} THEN ?3 END,
-         verified_at = CASE WHEN code_hash = ?2 AND NOT ${hasAccount} THEN ?3 END
+         used_at = CASE WHEN code_hash = ?2 AND ${usedUp} THEN ?3 END,
+         verified_at = CASE WHEN code_hash = ?2 AND NOT ${usedUp} THEN ?3 END
        WHERE login_hash = ?1 AND attempts < ?4 AND expires_at > ?3
          AND used_at IS NULL AND verified_at IS NULL
        RETURNING email_hash, used_at, verified_at`,
     )
     .bind(await sha256Hex(loginId), await hashCode(loginId, code), now, MOST_ATTEMPTS)
     .first<{ email_hash: string; used_at: number | null; verified_at: number | null }>();
-  if (!tried) return { kind: "gone" };
-  if (tried.used_at !== null) return { kind: "account", emailHash: tried.email_hash };
-  return { kind: tried.verified_at === null ? "wrong" : "no-account" };
-}

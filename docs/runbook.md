@@ -24,7 +24,7 @@ A player can email the address in the privacy notice (`CONTACT_MAILBOX` and `CON
 3. Wait for an answer that quotes your message. Without one, do nothing. A second email that only repeats the request isn't an answer.
 4. Send an export to that address and no other.
 
-Someone who can no longer read mail at the address can't be confirmed this way. If they are still signed in on a device they can export at `/konto` themselves, but deleting there needs a new login, so a passkey if not the mail. Never ask for a login code, and never act on one.
+Someone who can no longer read mail at the address can't be confirmed this way. If they are still signed in on a device they can export at `/konto` themselves, but deleting there, or changing the address, needs a new login, so a passkey if not the mail. Don't change the address for them: nothing shows that the account is theirs. Never ask for a login code, and never act on one.
 
 ## Before you start
 
@@ -71,7 +71,7 @@ FROM accounts JOIN players ON id_hash = player_hash WHERE email_hash = '$email_h
 hash='<player_hash of the account>'
 ```
 
-No row means no account has that address. It may still have asked for a login code in the last few days, whose row holds the same hash until the daily cleanup.
+No row means no account has that address. The player may have changed it at `/konto`, and only the address the account has now finds it, so ask whether they have another. The address may still have asked for a login code in the last few days, whose row holds the same hash until the daily cleanup.
 
 ## Export
 
@@ -95,7 +95,7 @@ SELECT token, expires_at FROM friend_invites WHERE account_id = (SELECT id FROM 
 SELECT * FROM profile_visibility WHERE account_id = (SELECT id FROM accounts WHERE player_hash = '$hash');" > akle-export.json
 ```
 
-For an account this has the same data as its own export at `/konto`, plus the times and attempts of its login codes, which the notice says can be had by email. Both have the requests the player declined (`created_at` is `0` here, and `sentAt` is `null` there, once the sender has taken one back), and an invite link that has run out, until the daily cleanup.
+For an account this has the same data as its own export at `/konto`, plus the times and attempts of the login codes sent to its current address, which the notice says can be had by email. Both have the requests the player declined (`created_at` is `0` here, and `sentAt` is `null` there, once the sender has taken one back), and an invite link that has run out, until the daily cleanup.
 
 Both leave out:
 
@@ -224,7 +224,7 @@ If codes don't arrive, [close accounts](#closing-accounts) again while you look 
 Set `LOGIN_EMAIL_SENDER` back to `null` in a PR and merge it, or revert the PR that opened them. Then:
 
 - The icon is gone and `/konto` says accounts aren't open, except on devices that are signed in.
-- Nobody can ask for or use a login code, or create an account.
+- Nobody can ask for or use a login code, create an account or change an account's address.
 - **Signed-in devices keep working:** they sync, count and show friends as before. Nothing is deleted, but unused accounts still expire after two years.
 - **A signed-out player can't get back in,** as nothing leads them to the login.
 - **Deleting an account or adding a passkey needs a login from the last 10 minutes,** which without codes takes a passkey the player already has. Everyone else must email, so watch the mailbox and [handle requests by hand](#handling-a-request-by-email). If accounts are to stay closed, tell players how before you close them.

@@ -208,12 +208,12 @@ export function createWorker({ clock, gameData, deployment, routes = ROUTES }: W
     if (request.method !== "GET" && request.headers.get("Origin") !== site.origin) {
       return emptyAnswer(403);
     }
+    const loginDelivery = deployment.loginDelivery(env, receivedAt);
     if (route.access === "open") {
       const caller = await identifyPlayer(request, db, receivedAt);
       if (caller.kind === "refused") return emptyAnswer(caller.status);
       // An ID already merged is no reason to refuse a login: it just stands for nobody.
       const player = caller.kind === "claimed" ? undefined : caller.player;
-      const loginDelivery = deployment.loginDelivery(env, receivedAt);
       return route.handle({ ...base, player, site, loginDelivery }, params);
     }
     const accountId = request.headers.get(ACCOUNT_HEADER) ?? undefined;
@@ -222,7 +222,7 @@ export function createWorker({ clock, gameData, deployment, routes = ROUTES }: W
     if (!inUse) return emptyAnswer(401);
     const { session, player, renewedCookie } = inUse;
     return withRenewedCookie(
-      await route.handle({ ...base, session, player, site }, params),
+      await route.handle({ ...base, session, player, site, loginDelivery }, params),
       renewedCookie,
     );
   }

@@ -537,6 +537,21 @@ describe("the offer of a passkey after a login by email", () => {
   });
 });
 
+test("changing the email address can be confirmed with the account's passkey", async () => {
+  const { tab, server } = await signedInAs("Ada");
+  await press(buttonNamed(tab, "Lägg till passkey"));
+
+  await press(buttonNamed(tab, "Ändra mejladress"));
+  expect(dialog(tab).textContent).not.toContain("Du behöver komma åt");
+  await press(buttonNamed(dialog(tab), "Använd passkey"));
+  await submit(dialog(tab), "ny@example.com");
+  await submit(dialog(tab), server.mailbox.sent.at(-1)!.code);
+
+  expect(dialog(tab)).toBeNull();
+  // The old address, which the player may have lost, was never needed.
+  expect(server.mailbox.sent.map(({ to }) => to)).toEqual(["ny@example.com"]);
+});
+
 test("deleting the account can be confirmed with its passkey, not with another account's", async () => {
   const { tab: bos, server } = await signedInAs("Bo");
   await press(buttonNamed(bos, "Lägg till passkey"));

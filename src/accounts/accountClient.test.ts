@@ -97,6 +97,11 @@ describe("the account and friends calls go where the contract says", () => {
       ["POST /api/account/passkeys/options", ADA],
     ],
     [
+      "a new address, its code typed with a space",
+      (fetch) => client.changeEmail(fetch, "ada", { loginId: "l", code: "1234 5678" }),
+      ["PUT /api/account/email", ADA, { loginId: "l", code: "12345678" }],
+    ],
+    [
       "a new passkey",
       (fetch) => client.addPasskey(fetch, "ada", { id: "k" }),
       ["POST /api/account/passkeys", ADA, { response: { id: "k" } }],

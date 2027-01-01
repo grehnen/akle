@@ -1,6 +1,5 @@
 import {
   type AccountName,
-  LOGIN_CODE_DIGITS,
   type LoginCodeResponse,
   type LoginVerifyResponse,
   MAX_ACCOUNT_BODY_BYTES,
@@ -11,19 +10,12 @@ import type { Route } from "../../route";
 import { accountByEmailHash, readUsername, signUp, suggestedUsername } from "../accounts";
 import { secondsOverClientLimit } from "../clientLimit";
 import { normalizeEmailAddress } from "../emailAddress";
-import { checkLoginCode, sendLoginCode } from "../loginCodes";
+import { checkLoginCode, isLoginCode, isLoginId, sendLoginCode } from "../loginCodes";
 import { startSession } from "../sessions";
-
-/** A login ID as `sendLoginCode` makes them. */
-const LOGIN_ID = /^[\w-]{22}$/;
-const CODE = new RegExp(`^[0-9]{${LOGIN_CODE_DIGITS}}$`);
-
-const matches = (pattern: RegExp, value: unknown): value is string =>
-  typeof value === "string" && pattern.test(value);
 
 /** Whether `value` is a date in the calendar, YYYY-MM-DD. */
 function isCalendarDate(value: unknown): value is string {
-  if (!matches(/^\d{4}-\d{2}-\d{2}$/, value)) return false;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const time = Date.parse(value);
   return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
 }
@@ -59,7 +51,7 @@ async function verifyCode(context: OpenContext) {
   const read = await readJsonObject(request, MAX_ACCOUNT_BODY_BYTES);
   if ("refusal" in read) return read.refusal;
   const { loginId, code, confirmAccount } = read.body;
-  if (!matches(LOGIN_ID, loginId) || !matches(CODE, code)) return emptyAnswer(400);
+  if (!isLoginId(loginId) || !isLoginCode(code)) return emptyAnswer(400);
   if (confirmAccount !== undefined && typeof confirmAccount !== "string") return emptyAnswer(400);
   const wait = secondsOverClientLimit("login-check", request, receivedAt);
   if (wait !== undefined) return tooMany(wait);
@@ -89,7 +81,7 @@ async function createAccount({ request, db, receivedAt, loginDelivery }: OpenCon
   const read = await readJsonObject(request, MAX_ACCOUNT_BODY_BYTES);
   if ("refusal" in read) return read.refusal;
   const { loginId, username, noticeDate, toldAboutProfile } = read.body;
-  if (!matches(LOGIN_ID, loginId) || typeof username !== "string" || !isCalendarDate(noticeDate)) {
+  if (!isLoginId(loginId) || typeof username !== "string" || !isCalendarDate(noticeDate)) {
     return emptyAnswer(400);
   }
   if (toldAboutProfile !== undefined && toldAboutProfile !== true) return emptyAnswer(400);
