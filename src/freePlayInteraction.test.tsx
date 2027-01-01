@@ -8,6 +8,7 @@ import { tripLinkPath } from "./freePlay/tripLink";
 import type { GraphVersionFiles } from "./graph/graphVersionFiles";
 import type { LoadMapLibre } from "./map/mapLibreLoader";
 import { type KeyValueStorage, memoryStorage } from "./progress/storage";
+import { settle } from "./testSupport/settle";
 
 const dom = new JSDOM('<!doctype html><html lang="sv"><body></body></html>', {
   url: "https://akle.example/",
@@ -113,8 +114,6 @@ function dailyProgress() {
 const SHORT_PACING = { winLingerMs: 0, lossLingerMs: 0, tickMs: 5 };
 /** The pacing the app is mounted with; a test may hold the finish linger longer. */
 let pacing = SHORT_PACING;
-/** Lets the shortened linger and a tick or two pass. */
-const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 
 let mounted: { root: Root; container: HTMLElement } | undefined;
 
@@ -264,10 +263,8 @@ describe("getting to free play", () => {
     expect(query(container, "#free-play-heading").textContent).toBe("Fri resa");
     expect(dom.window.document.title).toBe("Åkle – Fri resa");
 
-    await act(async () => {
-      dom.window.history.back();
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
+    await act(async () => dom.window.history.back());
+    await settle();
     expect(dom.window.location.pathname).toBe("/");
     expect(container.querySelector("#free-play-heading")).toBeNull();
     expect(query(container, "h1").innerHTML).toBe("Åkle");
@@ -786,10 +783,8 @@ describe("resuming the free-play trip", () => {
     await pick(container, "Nynäshamn", "Trosa");
     await guess(container, "Haninge");
 
-    await act(async () => {
-      dom.window.history.back();
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
+    await act(async () => dom.window.history.back());
+    await settle();
     expect(address()).toBe("/fri");
     expect(query(container, "#free-play-heading").textContent).toBe("Fri resa");
     expect(resumeEntry(container)?.textContent).toBe(
@@ -875,10 +870,8 @@ describe("resuming the free-play trip", () => {
     await pick(container, "Nynäshamn", "Trosa");
     await playToTheEnd(container, "Haninge", "Salem");
 
-    await act(async () => {
-      dom.window.history.back();
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
+    await act(async () => dom.window.history.back());
+    await settle();
     expect(address()).toBe("/fri");
     expect(query(container, "#free-play-heading").textContent).toBe("Fri resa");
   });
@@ -1562,10 +1555,8 @@ describe("Tidtagning", () => {
     await click(buttonNamed(container, "Slumpa resa") as HTMLElement);
 
     for (const step of ["back", "forward"] as const) {
-      await act(async () => {
-        dom.window.history[step]();
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      });
+      await act(async () => dom.window.history[step]());
+      await settle();
     }
     await click(startaButton(container));
     await playToTheEnd(container, "Haninge", "Salem");

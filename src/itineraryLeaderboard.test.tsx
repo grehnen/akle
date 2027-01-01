@@ -25,6 +25,8 @@ import {
 } from "./server/testApi";
 import { ItineraryView } from "./ui/ItineraryView";
 import { PacingContext } from "./ui/pacing";
+import { settle } from "./testSupport/settle";
+import { loadMapLibre } from "./map/mapLibreLoader";
 
 const dom = new JSDOM('<!doctype html><html lang="sv"><body></body></html>', {
   url: "https://akle.example/",
@@ -49,6 +51,8 @@ Object.assign(globalThis, {
 });
 // Imported only now: react-dom checks for a DOM once, when it loads, to pick its event handling.
 const { createRoot } = await import("react-dom/client");
+// Loaded ahead, as `settle` can't see the first map load it.
+await loadMapLibre().catch(() => undefined);
 afterAll(() => {
   for (const name of ["window", "document", "IS_REACT_ACT_ENVIRONMENT"]) {
     Reflect.deleteProperty(globalThis, name);
@@ -101,8 +105,6 @@ afterEach(() => {
   mounted = undefined;
   document.body.innerHTML = "";
 });
-
-const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 
 async function mountItinerary({
   storage = memoryStorage(),

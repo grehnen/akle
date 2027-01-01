@@ -7,6 +7,7 @@ import type { DailyTripSource } from "./daily/loadDailyTrip";
 import type { GraphVersionFiles } from "./graph/graphVersionFiles";
 import type { LoadMapLibre } from "./map/mapLibreLoader";
 import { memoryStorage } from "./progress/storage";
+import { settle } from "./testSupport/settle";
 
 const dom = new JSDOM('<!doctype html><html lang="sv"><body></body></html>', {
   url: "https://akle.example/",
@@ -92,7 +93,7 @@ async function mountApp(history: object, appSource = source): Promise<HTMLElemen
       />,
     ),
   );
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  await settle();
   return container;
 }
 

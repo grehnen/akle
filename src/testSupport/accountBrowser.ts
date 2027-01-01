@@ -15,6 +15,7 @@ import { type History, readHistory } from "../progress/history";
 import type { KeyValueStorage } from "../progress/storage";
 import { type api, DEC_20 } from "../server/testApi";
 import { recordingFetch, sharedLocks } from "./appPage";
+import { settleWithoutPage } from "./settle";
 
 /*
  * A browser whose accounts, results and history go to the Worker in-process, without any page, for
@@ -76,7 +77,7 @@ export function browser(
 export type Browser = ReturnType<typeof browser>;
 
 /** Sends what a finish sets going to its end. */
-export const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+export const settle = settleWithoutPage;
 
 /** Logs in by an emailed code, creating the account the first time, but leaves the device as is. */
 export async function logIn(server: Server, { fetch, storage }: Browser, name: string) {

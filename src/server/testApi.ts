@@ -3,6 +3,7 @@ import { ACCOUNT_HEADER } from "../api/accountContract";
 import { PLAYER_ID_HEADER } from "../api/contract";
 import { usernameKey } from "../engine/usernameKey";
 import { migratedD1 } from "../testSupport/sqliteD1";
+import { asWorkInProgress } from "../testSupport/workInProgress";
 import type { Deployment } from "./accounts/deployment";
 import type { DeliveryOutcome, LoginCodeDelivery } from "./accounts/loginEmail";
 import { startSession } from "./accounts/sessions";
@@ -96,7 +97,7 @@ export function api(
     sent: [] as { to: string; code: string }[],
     outcome: "sent" as DeliveryOutcome,
   };
-  const worker = createWorker({
+  const created = createWorker({
     clock: () => now,
     gameData,
     deployment: testDeployment(async (to, code) => {
@@ -105,6 +106,11 @@ export function api(
     }),
     ...(routes && { routes }),
   });
+  const worker: typeof created = {
+    ...created,
+    fetch: (request, env) =>
+      asWorkInProgress(`${request.method} ${request.url}`, () => created.fetch(request, env)),
+  };
   const get = (path: string, headers: Record<string, string> = {}) =>
     worker.fetch(new Request(`${TEST_SITE}${path}`, { headers }), testEnv(d1));
   const post = (path: string, body: BodyInit, headers: Record<string, string> = {}) =>
