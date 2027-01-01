@@ -1,8 +1,14 @@
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
-import { askToBeFriends, loadProfile } from "../../accounts/accountClient";
+import {
+  askToBeFriends,
+  loadFriends,
+  loadProfile,
+  removeFriend,
+} from "../../accounts/accountClient";
 import { readSignedInAccount, storedSignIn } from "../../accounts/signedInAccount";
 import type { AccountDevice } from "../../accounts/signIn";
 import type {
+  AccountName,
   ProfileItem,
   ProfileResponse,
   ProfileTrip,
@@ -11,7 +17,8 @@ import type {
 import type { ApiReply } from "../../globalStats/apiClient";
 import { AppLink } from "../AppLink";
 import { useFocusNext } from "../konto/focus";
-import { friendRequestError, friendshipError, visibilityNote } from "../konto/messages";
+import { FriendQuestion, friendQuestionDone } from "../konto/FriendQuestion";
+import { friendRequestError, friendshipError, TRY_AGAIN, visibilityNote } from "../konto/messages";
 import { SettingGroup } from "../konto/Setting";
 import { ACCOUNT_PATH, SETTINGS_PATH } from "../paths";
 import { SignedOutNote } from "../SignedOutNote";
@@ -62,6 +69,14 @@ type Found =
   | { kind: "missing" }
   | { kind: "unavailable" };
 
+/** Whom the viewer is asked about removing, as their own friends list has them. */
+type Removal = {
+  viewingAs: string | null;
+  accountId: string;
+  friend: AccountName;
+  linkIsOpen: boolean;
+};
+
 function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
   const { storage, fetch, accountSync } = device;
   /** The sign-in that the server said to this page was over. */
@@ -93,6 +108,10 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
     error?: string;
   }>();
   const { notice = "", error } = said?.viewingAs === viewingAs ? said : {};
+  const [removal, setRemoval] = useState<Removal>();
+  const question = removal?.viewingAs === viewingAs ? removal : undefined;
+  /** Whether the question is on the page, and whether an answer to it may have been lost. */
+  const removing = useRef({ open: false, unsure: false });
   const heading = useRef<HTMLHeadingElement>(null);
   const focusHeading = useFocusNext(heading);
   /** Whether the focus is on a button that the next answer may take away. */
@@ -100,7 +119,7 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
 
   const load = useEffectEvent((as: string | null, attempt: number, isLatest: () => boolean) => {
     const accountId = as === null ? undefined : readSignedInAccount(storage)?.id;
-    const retried = found?.kind === "unavailable";
+    const before = found;
     void loadProfile(fetch, accountId, username).then((reply) => {
       if (!isLatest()) return;
       if (reply.kind === "signed-out" && as !== null) {
@@ -109,8 +128,7 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
       }
       const next = foundIn(reply);
       setAnswer({ viewingAs: as, reloads: attempt, found: next });
-      const retryStays = retried && next.kind === "unavailable";
-      if (losesFocus.current && !retryStays) focusHeading();
+      if (losesFocus.current && !buttonStays(before, next)) focusHeading();
       losesFocus.current = false;
     });
   });
@@ -127,6 +145,11 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
     setReloads((count) => count + 1);
   };
 
+  const sessionEnded = () => {
+    losesFocus.current = true;
+    setOverSignIn(signIn);
+  };
+
   /** Asks the holder to be friends, or accepts if they have asked, which the server tells apart. */
   const befriend = async ({ username: holder, viewer }: ProfileResponse) => {
     const account = readSignedInAccount(storage);
@@ -136,8 +159,7 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
     const reply = await askToBeFriends(fetch, account.id, holder);
     setAsking(false);
     if (reply.kind === "signed-out") {
-      losesFocus.current = true;
-      setOverSignIn(signIn);
+      sessionEnded();
       return;
     }
     if (reply.kind === "ok") {
@@ -158,6 +180,61 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
         error: viewer === "asked" ? friendshipError(reply) : friendRequestError(reply).message,
       });
     }
+  };
+
+  /**
+   * Asks before the friendship is ended. The viewer's own friends list has both the ID to end it by
+   * and whether an invite link closes with it.
+   */
+  const askToRemove = async ({ username: holder }: ProfileResponse) => {
+    const account = readSignedInAccount(storage);
+    if (busy || !account) return;
+    setSaid(undefined);
+    setAsking(true);
+    const reply = await loadFriends(fetch, account.id);
+    setAsking(false);
+    if (reply.kind === "signed-out") {
+      sessionEnded();
+      return;
+    }
+    if (reply.kind !== "ok") {
+      setSaid({ viewingAs, error: TRY_AGAIN });
+      return;
+    }
+    const { friends, invite } = reply.value;
+    const friend = friends.find(({ username: name }) => name === holder);
+    if (!friend) {
+      // No longer a friend, or renamed: the page as it is now says so.
+      loadAgain();
+      return;
+    }
+    removing.current = { open: true, unsure: false };
+    setRemoval({ viewingAs, accountId: account.id, friend, linkIsOpen: invite !== null });
+  };
+
+  const remove = async ({ accountId, friend }: Removal) => {
+    const reply = await removeFriend(fetch, accountId, friend.id);
+    if (reply.kind === "signed-out") {
+      setRemoval(undefined);
+      sessionEnded();
+      return undefined;
+    }
+    if (reply.kind !== "ok") {
+      removing.current.unsure = true;
+      if (!removing.current.open) loadAgain();
+      return TRY_AGAIN;
+    }
+    setRemoval(undefined);
+    setSaid({ viewingAs, notice: friendQuestionDone("remove", friend.username) });
+    loadAgain();
+    return undefined;
+  };
+
+  const closeQuestion = () => {
+    setRemoval(undefined);
+    removing.current.open = false;
+    // The friendship may have ended although the answer never came.
+    if (removing.current.unsure) loadAgain();
   };
 
   function content(): ReactNode {
@@ -190,7 +267,12 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
             {/* With the session over, who the viewer is to the holder isn't known. */}
             {!sessionOver && (
               <>
-                <Relation profile={profile} busy={busy} onBefriend={() => void befriend(profile)} />
+                <Relation
+                  profile={profile}
+                  busy={busy}
+                  onBefriend={() => void befriend(profile)}
+                  onRemove={() => void askToRemove(profile)}
+                />
                 {error !== undefined && (
                   <p role="alert" className="account-error">
                     {error}
@@ -219,6 +301,15 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
         </h2>
         {content()}
       </div>
+      {question && (
+        <FriendQuestion
+          kind="remove"
+          username={question.friend.username}
+          linkIsOpen={question.linkIsOpen}
+          onConfirm={() => remove(question)}
+          onClose={closeQuestion}
+        />
+      )}
     </>
   );
 }
@@ -228,18 +319,28 @@ function foundIn(reply: ApiReply<ProfileResponse>): Found {
   return { kind: reply.kind === "refused" ? "missing" : "unavailable" };
 }
 
+/** Whether the button that was pressed is still there once the profile has loaded again. */
+function buttonStays(before: Found | undefined, after: Found): boolean {
+  if (before?.kind === "unavailable") return after.kind === "unavailable";
+  const isFriends = (found: Found | undefined) =>
+    found?.kind === "profile" && found.profile.viewer === "friend";
+  return isFriends(before) && isFriends(after);
+}
+
 /** Who the viewer is to the holder, and what they can do about it. */
 function Relation({
   profile,
   busy,
   onBefriend,
+  onRemove,
 }: {
   profile: ProfileResponse;
   busy: boolean;
   onBefriend: () => void;
+  onRemove: () => void;
 }) {
-  const button = (label: string, className: string) => (
-    <button type="button" className={className} aria-disabled={busy} onClick={onBefriend}>
+  const button = (label: string, className: string, onClick = onBefriend) => (
+    <button type="button" className={className} aria-disabled={busy} onClick={onClick}>
       {label}
     </button>
   );
@@ -257,7 +358,12 @@ function Relation({
           Ändra vem som ser vad
         </AppLink>
       ),
-    friend: () => <p className="account-lead">Ni är vänner.</p>,
+    friend: () => (
+      <div className="profile-friend">
+        <p>Ni är vänner.</p>
+        {button("Ta bort vän", "account-secondary", onRemove)}
+      </div>
+    ),
     stranger: () => button("Skicka vänförfrågan", "account-secondary profile-befriend"),
     requested: () => <p className="account-lead">Din vänförfrågan väntar på svar.</p>,
     asked: () => (

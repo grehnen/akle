@@ -21,21 +21,19 @@ import type { ApiReply } from "../../globalStats/apiClient";
 import { CopyLinkButton } from "../CopyLinkButton";
 import { AppLink } from "../AppLink";
 import { ACCOUNT_PATH, profilePath } from "../paths";
-import { ConfirmDialog } from "./ConfirmDialog";
 import { Field, useFieldError } from "./Field";
 import { dateAndTime } from "./dateAndTime";
 import { useFocusNext } from "./focus";
-import { checkUsername, friendRequestError, friendshipError } from "./messages";
+import { FriendQuestion, type FriendQuestionKind, friendQuestionDone } from "./FriendQuestion";
+import { checkUsername, friendRequestError, friendshipError, TRY_AGAIN } from "./messages";
 import { SettingGroup } from "./Setting";
 
 /** The link to send, to this deployment: another one knows nothing of the invite. */
 const inviteUrl = (token: string): string =>
   `${window.location.origin}${ACCOUNT_PATH}?${INVITE_PARAMETER}=${token}`;
 
-const TRY_AGAIN = "Det gick inte just nu. Försök igen.";
-
 /** What is asked once more before it is done, and to whom. */
-type Question = { kind: "remove" | "decline" | "take-back"; player: AccountName };
+type Question = { kind: FriendQuestionKind; player: AccountName };
 
 /** Where in the section something was just said: beside what the player did. */
 type News = { at: "top" | "form" | "link"; text: string };
@@ -137,7 +135,7 @@ export function FriendsSection({
     if (!reply || reply.kind === "signed-out") return undefined;
     if (reply.kind !== "ok") return TRY_AGAIN;
     setQuestion(undefined);
-    setNews({ at: "top", text: DONE[kind](username) });
+    setNews({ at: "top", text: friendQuestionDone(kind, username) });
     focusHeading();
     return undefined;
   };
@@ -310,51 +308,15 @@ export function FriendsSection({
         <p role="status">Laddar…</p>
       )}
       {question && (
-        <ConfirmDialog
-          heading={QUESTIONS[question.kind](question.player.username)}
-          confirmLabel={CONFIRM[question.kind]}
+        <FriendQuestion
+          kind={question.kind}
+          username={question.player.username}
+          linkIsOpen={lists?.invite != null}
           onConfirm={() => carryOut(question)}
           onClose={() => setQuestion(undefined)}
-        >
-          <Consequences question={question} linkIsOpen={lists?.invite != null} />
-        </ConfirmDialog>
+        />
       )}
     </section>
-  );
-}
-
-const QUESTIONS: Record<Question["kind"], (username: string) => string> = {
-  remove: (username) => `Ta bort ${username} som vän?`,
-  decline: (username) => `Neka förfrågan från ${username}?`,
-  "take-back": (username) => `Ta bort förfrågan till ${username}?`,
-};
-const CONFIRM: Record<Question["kind"], string> = {
-  remove: "Ta bort vän",
-  decline: "Neka",
-  "take-back": "Ta bort",
-};
-const DONE: Record<Question["kind"], (username: string) => string> = {
-  remove: (username) => `${username} är inte längre din vän.`,
-  decline: (username) => `Förfrågan från ${username} är nekad.`,
-  "take-back": (username) => `Förfrågan till ${username} är borttagen.`,
-};
-
-function Consequences({ question, linkIsOpen }: { question: Question; linkIsOpen: boolean }) {
-  const { username } = question.player;
-  if (question.kind === "take-back") {
-    return <p>Du kan skicka en ny förfrågan senare.</p>;
-  }
-  return (
-    <>
-      <p>
-        {question.kind === "remove"
-          ? `Ni syns inte längre under Vänner på varandras topplistor, och ser inte det som bara är för vänner på varandras profiler. ${username} får inget meddelande.`
-          : `${username} får inte veta att du har sagt nej, och kan inte fråga dig igen. Du kan själv skicka en förfrågan senare.`}
-      </p>
-      {linkIsOpen && (
-        <p>Din vänlänk stängs, så att den inte kan användas för att bli din vän ändå.</p>
-      )}
-    </>
   );
 }
 
