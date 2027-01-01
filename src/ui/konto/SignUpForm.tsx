@@ -73,10 +73,12 @@ export function SignUpForm({
           {/* What the button consents to, so it stands before it and in full. */}
           <p className="account-note">
             Du går med i global statistik och topplistor, där alla ser ditt användarnamn. Dina
-            resultat skickas till Åkles server, även de som redan finns på enheten. Du får också en
-            profil, där dina vänner ser din svit, din statistik och hur det gick på dina senaste
-            dagliga resor. Du kan ändra vem som ser vad. Du kan radera kontot när du vill. Du
-            behöver vara minst 13 år. <AppLink href={PRIVACY_PATH}>Så hanteras din data</AppLink>
+            resultat skickas till Åkles server, även de som redan finns på enheten.
+          </p>
+          <p className="account-note">
+            På din profil ser dina vänner din statistik och hur det gick på dina senaste dagliga
+            resor. Du kan ändra det under Inställningar, och radera kontot när du vill. Du behöver
+            vara minst 13 år. <AppLink href={PRIVACY_PATH}>Så hanteras din data</AppLink>
           </p>
           <button type="submit" className="account-primary" aria-disabled={busy}>
             Skapa konto och gå med
