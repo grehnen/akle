@@ -119,13 +119,13 @@ describe("the page", () => {
     expect(icon?.getAttribute("aria-current")).toBe("page");
   });
 
-  test("the icon comes last in the header, and only there once accounts are open", async () => {
+  test("the icon comes first in the header, and only there once accounts are open", async () => {
     const tab = await openTab(memoryStorage(), recordingFetch(api()).fetch, { accountsOpen: true });
 
     const labels = [...header(tab).querySelectorAll(".header-button")].map((button) =>
       button.getAttribute("aria-label"),
     );
-    expect(labels).toEqual(["Så spelar du", "Visa statistik", "Resplan", "Fri resa", "Konto"]);
+    expect(labels).toEqual(["Konto", "Visa statistik", "Så spelar du", "Resplan", "Fri resa"]);
   });
 
   test("an unreachable server can be tried again", async () => {

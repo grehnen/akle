@@ -376,15 +376,17 @@ export function App({
                 className={showAccounts ? "site-header site-header--accounts" : "site-header"}
               >
                 {/* In the order they appear, left to right, so Tab follows what the eye sees. */}
-                <button
-                  type="button"
-                  className="header-button rules-open"
-                  aria-label="Så spelar du"
-                  title="Så spelar du"
-                  onClick={() => setRulesOpen(true)}
-                >
-                  <RulesIcon />
-                </button>
+                {showAccounts && (
+                  <AppLink
+                    href={ACCOUNT_PATH}
+                    className="header-button account-open"
+                    aria-label={accountLabel}
+                    title={accountLabel}
+                    aria-current={page === "account" ? "page" : undefined}
+                  >
+                    <AccountIcon dot={friendRequests > 0 || asksAboutProfile} />
+                  </AppLink>
+                )}
                 <button
                   type="button"
                   className="header-button stats-open"
@@ -393,6 +395,15 @@ export function App({
                   onClick={() => setStatsOpen(true)}
                 >
                   <StatsIcon />
+                </button>
+                <button
+                  type="button"
+                  className="header-button rules-open"
+                  aria-label="Så spelar du"
+                  title="Så spelar du"
+                  onClick={() => setRulesOpen(true)}
+                >
+                  <RulesIcon />
                 </button>
                 {page === "daily" ? (
                   <h1>Åkle</h1>
@@ -419,17 +430,6 @@ export function App({
                 >
                   <FreePlayIcon />
                 </AppLink>
-                {showAccounts && (
-                  <AppLink
-                    href={ACCOUNT_PATH}
-                    className="header-button account-open"
-                    aria-label={accountLabel}
-                    title={accountLabel}
-                    aria-current={page === "account" ? "page" : undefined}
-                  >
-                    <AccountIcon dot={friendRequests > 0 || asksAboutProfile} />
-                  </AppLink>
-                )}
               </header>
               {rulesOpen && <RulesDialog onClose={() => setRulesOpen(false)} />}
               {statsOpen && (

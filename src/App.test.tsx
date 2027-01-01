@@ -30,7 +30,7 @@ describe("App", () => {
     const markup = renderToStaticMarkup(<App source={neverLoads} />);
 
     expect(markup).toMatch(
-      /<header[^>]*><button[^>]*aria-label="Så spelar du"(?![^>]*disabled)[^>]*>.*<h1>/,
+      /<header[^>]*>.*<button[^>]*aria-label="Så spelar du"(?![^>]*disabled)[^>]*>.*<h1>/,
     );
   });
 
@@ -53,14 +53,14 @@ describe("App", () => {
       ([tag]) => tag.match(/aria-label="([^"]*)"/)?.[1] ?? (tag === '<a href="/">' ? "Åkle" : tag),
     );
 
-    // On screen: rules and stats at the left, the title centred, then the itinerary, free play and the account at the right.
+    // On screen: the account, stats and rules at the left, the title centred, then the itinerary and free play at the right.
     expect(controls).toEqual([
-      "Så spelar du",
+      "Konto",
       "Visa statistik",
+      "Så spelar du",
       "Åkle",
       "Resplan",
       "Fri resa",
-      "Konto",
     ]);
   });
 
