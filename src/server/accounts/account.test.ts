@@ -1,6 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { ACCOUNT_HEADER } from "../../api/accountContract";
-import { api, DEC_20, PLAYER_HASH, type SignedInDevice, TEST_SITE } from "../testApi";
+import { gameDataFrom } from "../gameData";
+import {
+  api,
+  DEC_20,
+  PLAYER_HASH,
+  type SignedInDevice,
+  TEST_SITE,
+  testDeployment,
+  testEnv,
+  testSource,
+} from "../testApi";
+import { createWorker } from "../worker";
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -27,6 +38,31 @@ const rename = ({ send }: Server, device: SignedInDevice, username: unknown) =>
     headers: device.accountHeaders,
     body: JSON.stringify({ username }),
   });
+
+type Login = Awaited<ReturnType<typeof askForCode>>;
+
+const changeEmail = (
+  { send }: Server,
+  device: SignedInDevice,
+  login: object,
+  headers: Record<string, string> = {},
+) =>
+  send("PUT", "/api/account/email", {
+    headers: { ...device.accountHeaders, ...headers },
+    body: JSON.stringify(login),
+  });
+
+/** What logging in with an address leads to: its account's ID, or `sign-up`. */
+async function loginBy(server: Server, email: string): Promise<string> {
+  const response = await postLogin(server, "/api/login/verify", await askForCode(server, email));
+  const answer = (await response.json()) as { kind: string; account?: { id: string } };
+  return answer.account?.id ?? answer.kind;
+}
+
+const wrongCode = ({ loginId, code }: Login): Login => ({
+  loginId,
+  code: code === "00000000" ? "00000001" : "00000000",
+});
 
 const remove = ({ send }: Server, path: string, headers: Record<string, string>) =>
   send("DELETE", path, { headers });
@@ -71,6 +107,7 @@ describe("every account route", () => {
     for (const [method, path] of [
       ["GET", "/api/account"],
       ["PUT", "/api/account/username"],
+      ["PUT", "/api/account/email"],
       ["POST", "/api/account/profile"],
       ["PUT", "/api/account/profile/statistics"],
       ["PUT", "/api/account/friend-requests"],
@@ -96,6 +133,7 @@ test("another site can use none of the login and account routes", async () => {
     ["POST", "/api/login/verify"],
     ["POST", "/api/account"],
     ["PUT", "/api/account/username"],
+    ["PUT", "/api/account/email"],
     ["PUT", "/api/account/friend-requests"],
     ["DELETE", "/api/account"],
     ["DELETE", "/api/account/session"],
@@ -174,6 +212,163 @@ describe("PUT /api/account/username", () => {
   ])("refuses %p with %d", async (username, expected) => {
     const server = api();
     expect((await rename(server, await server.signIn(), username)).status).toBe(expected);
+  });
+});
+
+describe("PUT /api/account/email", () => {
+  const OLD = "ada@example.com";
+  const NEW = "ny@example.com";
+
+  test("moves the login to the new address, leaving the old one free", async () => {
+    const server = api();
+    const ada = await server.signIn("Ada");
+
+    const response = await changeEmail(server, ada, await askForCode(server, " Ny@Example.com "));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ changed: true });
+    expect(await loginBy(server, NEW)).toBe(ada.id);
+    expect(await loginBy(server, OLD)).toBe("sign-up");
+  });
+
+  test("keeps every device signed in, and the passkeys", async () => {
+    const server = api();
+    const phone = await server.signIn("Ada");
+    const laptop = await server.signIn("Ada");
+    server.sqlite.run("INSERT INTO passkeys VALUES ('key-1', ?1, 'pub', 0, '[]', 1, 2)", [
+      phone.id,
+    ]);
+
+    await changeEmail(server, phone, await askForCode(server, NEW));
+
+    const shown = await (await server.get("/api/account", { Cookie: laptop.cookie })).json();
+    expect(shown).toMatchObject({ id: phone.id, otherSessions: 1, passkeys: [{ id: "key-1" }] });
+  });
+
+  test("needs a login in the last ten minutes, and leaves the code unused without one", async () => {
+    const server = api();
+    const ada = await server.signIn("Ada");
+    server.passTime(10 * MINUTE);
+    const login = await askForCode(server, NEW);
+
+    for (const code of [login, wrongCode(login), login, login, login, login]) {
+      expect((await changeEmail(server, ada, code)).status).toBe(403);
+    }
+
+    const again = await server.signIn("Ada");
+    expect((await changeEmail(server, again, login)).status).toBe(200);
+  });
+
+  test("refuses another account's address once the code is right, and changes nothing", async () => {
+    const server = api();
+    const ada = await server.signIn("Ada");
+    const bo = await server.signIn("Bo");
+    const login = await askForCode(server, "bo@example.com");
+
+    // Until then it answers as for an address nobody has.
+    const free = await askForCode(server, NEW);
+    expect((await changeEmail(server, ada, wrongCode(login))).status).toBe(422);
+    expect((await changeEmail(server, ada, wrongCode(free))).status).toBe(422);
+
+    const taken = await changeEmail(server, ada, login);
+
+    expect(taken.status).toBe(409);
+    expect(await taken.text()).toBe("");
+    expect(await loginBy(server, OLD)).toBe(ada.id);
+    expect(await loginBy(server, "bo@example.com")).toBe(bo.id);
+  });
+
+  test("says when the address is the account's already", async () => {
+    const server = api();
+    const ada = await server.signIn("Ada");
+
+    const response = await changeEmail(server, ada, await askForCode(server, OLD));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ changed: false });
+    expect(await loginBy(server, OLD)).toBe(ada.id);
+  });
+
+  test("takes a code once, also for signing up", async () => {
+    const server = api();
+    const ada = await server.signIn("Ada");
+    const login = await askForCode(server, NEW);
+    await changeEmail(server, ada, login);
+    await changeEmail(server, ada, await askForCode(server, "nyare@example.com"));
+
+    expect((await changeEmail(server, ada, login)).status).toBe(410);
+    expect((await postLogin(server, "/api/login/verify", login)).status).toBe(410);
+    const signUp = { loginId: login.loginId, username: "Cy", noticeDate: "2026-12-20" };
+    expect((await postLogin(server, "/api/account", signUp)).status).toBe(410);
+  });
+
+  test("takes five wrong codes and refuses the sixth try, even with the right one", async () => {
+    const server = api();
+    const ada = await server.signIn("Ada");
+    const login = await askForCode(server, NEW);
+    for (let tries = 0; tries < 5; tries++) {
+      expect((await changeEmail(server, ada, wrongCode(login))).status).toBe(422);
+    }
+
+    expect((await changeEmail(server, ada, login)).status).toBe(410);
+  });
+
+  test("gives an address to one of two accounts that want it at once", async () => {
+    const server = api();
+    const ada = await server.signIn("Ada");
+    const bo = await server.signIn("Bo");
+    const logins = [await askForCode(server, NEW), await askForCode(server, NEW)] as const;
+
+    const answers = await Promise.all([
+      changeEmail(server, ada, logins[0]),
+      changeEmail(server, bo, logins[1]),
+    ]);
+
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409]);
+  });
+
+  test("shares the limit on tries from one IP address with logging in", async () => {
+    const server = api();
+    const ada = await server.signIn("Ada");
+    const from = { "CF-Connecting-IP": "203.0.113.77" };
+    const guess = { loginId: "x".repeat(22), code: "12345678" };
+    for (let tries = 0; tries < 60; tries++) await changeEmail(server, ada, guess, from);
+
+    expect((await changeEmail(server, ada, guess, from)).status).toBe(429);
+  });
+
+  test("is closed without a way to send codes", async () => {
+    const server = api();
+    const ada = await server.signIn("Ada");
+    const { loginId, code } = await askForCode(server, NEW);
+    const closed = createWorker({
+      clock: () => DEC_20,
+      gameData: gameDataFrom(testSource()),
+      deployment: testDeployment(),
+    });
+
+    const response = await closed.fetch(
+      new Request(`${TEST_SITE}/api/account/email`, {
+        method: "PUT",
+        headers: ada.accountHeaders,
+        body: JSON.stringify({ loginId, code }),
+      }),
+      testEnv(server.d1),
+    );
+
+    expect(response.status).toBe(503);
+    expect(await loginBy(server, OLD)).toBe(ada.id);
+  });
+
+  test.each([
+    {},
+    { loginId: "short", code: "12345678" },
+    { loginId: "x".repeat(22), code: "1234 5678" },
+    { loginId: "x".repeat(22) },
+  ])("refuses %j", async (body) => {
+    const server = api();
+
+    expect((await changeEmail(server, await server.signIn("Ada"), body)).status).toBe(400);
   });
 });
 

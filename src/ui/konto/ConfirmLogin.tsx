@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { verifyLoginCode } from "../../accounts/accountClient";
 import { passkeysSupported } from "../../accounts/passkeys";
 import type { AccountName } from "../../api/accountContract";
 import type { Clock } from "../../engine/clock";
@@ -68,14 +69,19 @@ export function ConfirmLogin({
       fetch={fetch}
       clock={clock}
       code={code}
-      confirmAccount={account.id}
+      checkCode={(login) =>
+        verifyLoginCode(fetch, undefined, { ...login, confirmAccount: account.id })
+      }
       submitLabel={submitLabel}
       focusOnOpen
       onVerified={onConfirmed}
-      onWrongAccount={() => {
+      onRefused={(failure) => {
+        // The code was right, and is used up, but the address isn't the account's.
+        if (failure.kind !== "refused" || failure.status !== 409) return false;
         setWrongAccount(true);
         setAddressToChange(undefined);
         setCode(undefined);
+        return true;
       }}
       onResent={setCode}
       onChangeAddress={() => {

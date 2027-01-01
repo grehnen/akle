@@ -1,15 +1,11 @@
 import { type FormEvent, useRef, useState } from "react";
-import { askForLoginCode, verifyLoginCode } from "../../accounts/accountClient";
-import {
-  LOGIN_CODE_DIGITS,
-  LOGIN_CODE_MINUTES,
-  type LoginVerifyResponse,
-} from "../../api/accountContract";
+import { askForLoginCode } from "../../accounts/accountClient";
+import { LOGIN_CODE_DIGITS, LOGIN_CODE_MINUTES } from "../../api/accountContract";
 import type { Clock } from "../../engine/clock";
-import type { ApiFetch } from "../../globalStats/apiClient";
+import type { ApiFetch, ApiReply } from "../../globalStats/apiClient";
 import { useNow } from "../useNow";
 import { Field, useFieldError } from "./Field";
-import { CODE_GONE, codeCheckError, codeRequestError, NOT_A_CODE } from "./messages";
+import { CODE_GONE, codeCheckError, codeRequestError, type Failure, NOT_A_CODE } from "./messages";
 
 /** How long to wait for a code before another can be sent. */
 const RESEND_AFTER_MS = 30_000;
@@ -18,32 +14,34 @@ const RESEND_AFTER_MS = 30_000;
 export type AwaitedCode = { loginId: string; since: number; email?: string };
 
 /** Takes the emailed code, and has a new one sent when it doesn't come or no longer works. */
-export function CodeForm({
+export function CodeForm<Answer>({
   fetch,
   clock,
   code: { loginId, since, email },
-  playerId,
-  confirmAccount,
+  checkCode,
+  purpose = "logga in",
   submitLabel,
+  changeAddressLabel = "Byt adress",
   focusOnOpen,
   onVerified,
-  onWrongAccount,
+  onRefused,
   onResent,
   onChangeAddress,
 }: {
   fetch: ApiFetch;
   clock: Clock;
   code: AwaitedCode;
-  /** The device's own, whose Smeknamn a new account may take over. */
-  playerId?: string;
-  /** The account the code must be for, when confirming who is there. */
-  confirmAccount?: string;
+  /** Gives the server the code's digits, for whatever it was asked for. */
+  checkCode: (login: { loginId: string; code: string }) => Promise<ApiReply<Answer>>;
+  /** What the code is for, as in _Det går inte att … just nu_. */
+  purpose?: string;
   submitLabel: string;
+  changeAddressLabel?: string;
   /** Within a dialog, where there is no heading of its own to take the focus. */
   focusOnOpen?: boolean;
-  onVerified: (answer: LoginVerifyResponse) => void;
-  /** The code was right, and is used up, but the address isn't `confirmAccount`'s. */
-  onWrongAccount?: () => void;
+  onVerified: (answer: Answer) => void;
+  /** Takes care of a failure that isn't about the code, and says whether it did. */
+  onRefused?: (failure: Failure) => boolean;
   onResent: (code: AwaitedCode) => void;
   /** Back to the address, which also gets a new code when the page no longer knows it. */
   onChangeAddress: () => void;
@@ -69,14 +67,12 @@ export function CodeForm({
       return;
     }
     setBusy(true);
-    const reply = await verifyLoginCode(fetch, playerId, { loginId, code, confirmAccount });
+    const reply = await checkCode({ loginId, code });
     setBusy(false);
     if (reply.kind === "ok") {
       onVerified(reply.value);
-    } else if (reply.kind === "refused" && reply.status === 409 && onWrongAccount) {
-      onWrongAccount();
-    } else {
-      const failure = codeCheckError(reply, resent);
+    } else if (!onRefused?.(reply)) {
+      const failure = codeCheckError(reply, resent, purpose);
       if (failure === CODE_GONE) setGone(true);
       setError({ ...failure });
     }
@@ -156,7 +152,7 @@ export function CodeForm({
           aria-disabled={busy}
           onClick={() => !busy && onChangeAddress()}
         >
-          Byt adress
+          {changeAddressLabel}
         </button>
       </div>
     </form>

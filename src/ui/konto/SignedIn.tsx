@@ -11,6 +11,7 @@ import { FRIENDS_PATH, SETTINGS_PATH } from "../paths";
 import { AccountDataSection } from "./AccountDataSection";
 import { DeleteAccount } from "./DeleteAccount";
 import { DevicesSection } from "./DevicesSection";
+import { EmailSection } from "./EmailSection";
 import { FriendRequestsSection } from "./FriendRequestsSection";
 import { FriendsSection } from "./FriendsSection";
 import { useFocusNext } from "./focus";
@@ -157,6 +158,14 @@ export function SignedIn({
           </SettingGroup>
         )}
         <SettingGroup heading="Inloggning">
+          <EmailSection
+            device={device}
+            account={name}
+            hasPasskey={hasPasskey}
+            clock={clock}
+            otherSessions={account.otherSessions}
+            onSessionOver={onSessionOver}
+          />
           <PasskeySection
             device={device}
             account={name}

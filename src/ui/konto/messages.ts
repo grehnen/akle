@@ -17,7 +17,7 @@ import type { ApiReply } from "../../globalStats/apiClient";
 /** What went wrong with a field's form, and whether it is what the field holds. */
 export type FieldError = { message: string; valueRefused: boolean };
 
-type Failure = Exclude<ApiReply<unknown>, { kind: "ok" }>;
+export type Failure = Exclude<ApiReply<unknown>, { kind: "ok" }>;
 
 const refusedValue = (message: string): FieldError => ({ message, valueRefused: true });
 const failed = (message: string): FieldError => ({ message, valueRefused: false });
@@ -35,6 +35,11 @@ export const CODE_GONE = refusedValue("Koden gäller inte längre. Skicka en ny.
 export const WRONG_ACCOUNT = refusedValue(
   "Den adressen hör inte till kontot. Skriv adressen du loggar in med, så skickar vi en ny kod.",
 );
+
+export const EMAIL_TAKEN = refusedValue(
+  "Adressen hör redan till ett annat konto. Inget har ändrats. Använd en annan.",
+);
+export const EMAIL_UNCHANGED = refusedValue("Det är redan kontots adress. Skriv den nya.");
 
 /** When to try again after a 429: only the cap for a whole day makes anyone wait over an hour. */
 const whenToTryAgain = (seconds = 0): string =>
@@ -56,8 +61,11 @@ export function codeRequestError(reply: Failure): FieldError {
   );
 }
 
-/** Why a code didn't log anyone in; `resent`: an older one is about as well, which no longer works. */
-export function codeCheckError(reply: Failure, resent: boolean): FieldError {
+/**
+ * Why a code didn't do what it was given for, `purpose`; `resent`: an older one is about as well,
+ * which no longer works.
+ */
+export function codeCheckError(reply: Failure, resent: boolean, purpose: string): FieldError {
   if (reply.kind === "refused" && reply.status === 422) {
     return refusedValue(
       resent ? "Koden stämmer inte. Använd den senaste koden." : "Koden stämmer inte. Försök igen.",
@@ -69,7 +77,7 @@ export function codeCheckError(reply: Failure, resent: boolean): FieldError {
     const when = whenToTryAgain(reply.retryAfterSeconds);
     return failed(`Du har försökt många gånger. ${when}`);
   }
-  return failed("Det går inte att logga in just nu. Försök igen senare.");
+  return failed(`Det går inte att ${purpose} just nu. Försök igen senare.`);
 }
 
 /** That a player can't be asked to be friends. */

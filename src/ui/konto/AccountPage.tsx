@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { verifyLoginCode } from "../../accounts/accountClient";
 import { isAnythingSetAside } from "../../accounts/setAsideDevice";
 import {
   forgetPendingInvite,
@@ -338,7 +339,8 @@ function OpenAccountPage({
                 fetch={fetch}
                 clock={clock}
                 code={step.code}
-                playerId={readPlayerId(storage)}
+                // With the device's own ID, whose Smeknamn a new account may take over.
+                checkCode={(login) => verifyLoginCode(fetch, readPlayerId(storage), login)}
                 submitLabel="Fortsätt"
                 onVerified={(answer) => {
                   if (answer.kind === "signed-in") {

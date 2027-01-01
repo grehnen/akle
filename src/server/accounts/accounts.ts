@@ -188,6 +188,31 @@ export async function changeUsername(
   return changed!.results.length > 0;
 }
 
+/**
+ * Moves the account's login to another address, proven to be the player's; `gone` when the account
+ * was deleted this very moment.
+ */
+export async function changeEmail(
+  db: D1Database,
+  accountId: string,
+  emailHash: string,
+): Promise<"changed" | "unchanged" | "taken" | "gone"> {
+  const [before, changed] = await db.batch<{ email_hash: string }>([
+    db.prepare("SELECT email_hash FROM accounts WHERE id = ?1").bind(accountId),
+    db
+      .prepare(
+        `UPDATE accounts SET email_hash = ?2 WHERE id = ?1
+           AND NOT EXISTS (SELECT 1 FROM accounts WHERE email_hash = ?2)
+         RETURNING email_hash`,
+      )
+      .bind(accountId, emailHash),
+  ]);
+  const account = before!.results[0];
+  if (!account) return "gone";
+  if (account.email_hash === emailHash) return "unchanged";
+  return changed!.results.length > 0 ? "changed" : "taken";
+}
+
 const isoTime = (value: unknown) => new Date(Number(value)).toISOString();
 
 /** The account's data, its player's results included; `AccountExport` says what is left out. */

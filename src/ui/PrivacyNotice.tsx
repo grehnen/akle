@@ -380,6 +380,10 @@ function AccountSection() {
           bort från dem direkt.
         </li>
         <li>
+          Byter du mejladress ersätts hashen av den gamla direkt. Uppgifterna om koder till den
+          gamla raderas inom tre dagar, även om du raderar kontot.
+        </li>
+        <li>
           Inloggningar, vänlänkar och påbörjade försök att lägga till en passkey som har gått ut
           raderas inom ett dygn.
         </li>
@@ -399,10 +403,10 @@ function AccountSection() {
 
       <h4>Exportera, ändra och radera</h4>
       <p>
-        På <AppLink href={SETTINGS_PATH}>kontosidan</AppLink> kan du byta användarnamn, välja vem
-        som ser vad på din profil och om du tar emot vänförfrågningar, exportera dina uppgifter som
-        en JSON-fil och radera kontot. Det går inte att lämna global statistik och ha kvar kontot:
-        vill du ta tillbaka ditt samtycke raderar du det.
+        På <AppLink href={SETTINGS_PATH}>kontosidan</AppLink> kan du byta användarnamn och
+        mejladress, välja vem som ser vad på din profil och om du tar emot vänförfrågningar,
+        exportera dina uppgifter som en JSON-fil och radera kontot. Det går inte att lämna global
+        statistik och ha kvar kontot: vill du ta tillbaka ditt samtycke raderar du det.
       </p>
       <p>
         Exporten har med allt som servern har sparat om kontot, även vänförfrågningar du har sagt

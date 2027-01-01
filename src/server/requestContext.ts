@@ -37,6 +37,8 @@ export interface SessionContext extends BaseContext {
   /** The account's player, which its results and name hang on. */
   player: Player;
   site: Site;
+  /** Undefined while accounts are closed. */
+  loginDelivery: LoginCodeDelivery | undefined;
 }
 
 /** Who sent a request to the game's routes, or the status that refuses it. */
