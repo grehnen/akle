@@ -1,7 +1,8 @@
 import type { DraftTrip } from "../freePlay/builderDraft";
 import { type GraphVersion, kommunName } from "../graph/graphVersion";
-import { EyeIcon } from "./EyeIcon";
+import { CloseIcon } from "./CloseIcon";
 import { distanceRangeText, modeName } from "./messages";
+import { DuplicateIcon, EditIcon, EyeIcon } from "./TripActionIcons";
 import type { ReorderHandleProps } from "./useReorderableList";
 
 /**
@@ -111,7 +112,7 @@ export function TripRow({
           data-edit-trip={number}
           onClick={onEdit}
         >
-          <span aria-hidden="true">✎</span>
+          <EditIcon />
         </button>
         <button
           type="button"
@@ -119,7 +120,7 @@ export function TripRow({
           disabled={full}
           onClick={onDuplicate}
         >
-          <span aria-hidden="true">⧉</span>
+          <DuplicateIcon />
         </button>
         <button
           type="button"
@@ -128,7 +129,7 @@ export function TripRow({
           data-remove-trip={number}
           onClick={onRemove}
         >
-          <span aria-hidden="true">✕</span>
+          <CloseIcon />
         </button>
       </span>
     </li>
