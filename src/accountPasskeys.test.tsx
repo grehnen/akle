@@ -42,13 +42,18 @@ async function submit(within: HTMLElement, value: string) {
   await click(input.form!.querySelector<HTMLElement>('button[type="submit"]')!);
 }
 
-/** Presses a button that has the focus, as a player does. */
+/** Presses a button that has the focus, as a player does, and sees what it started through. */
 async function press(button: HTMLElement) {
+  await startPress(button);
+  // The passkey libraries load at their first use, which takes as long as it takes.
+  while (button.isConnected && button.ariaDisabled === "true") await settle();
+  await settle();
+}
+
+/** As `press`, for what the test holds back from finishing. */
+async function startPress(button: HTMLElement) {
   button.focus();
   await click(button);
-  // The passkey library loads, and real keys are made and checked.
-  await settle();
-  await settle();
 }
 
 const asAda = () => signedInAs("Ada");
@@ -212,7 +217,7 @@ describe("passkeys on the account", () => {
     recorder.intercept = ({ method }) => (method === "DELETE" ? sent.promise : undefined);
 
     await press(removeButtons()[0]!);
-    await press(buttonNamed(dialog(tab), "Ta bort passkey"));
+    await startPress(buttonNamed(dialog(tab), "Ta bort passkey"));
     // As Escape does, also while it is being removed.
     await act(async () => (dialog(tab) as HTMLDialogElement).close());
     recorder.intercept = undefined;
@@ -335,7 +340,7 @@ describe("logging in with a passkey", () => {
       path === "/api/passkeys/login/options"
         ? new Promise((resolve) => (giveOptions = () => resolve(undefined)))
         : undefined;
-    await press(buttonNamed(tab, "Logga in med passkey"));
+    await startPress(buttonNamed(tab, "Logga in med passkey"));
     await submit(tab, "bo@example.com");
 
     giveOptions();
