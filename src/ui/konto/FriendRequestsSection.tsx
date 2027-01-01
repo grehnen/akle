@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { setAcceptsFriendRequests } from "../../accounts/accountClient";
 import type { AccountDevice } from "../../accounts/signIn";
-import { INVITE_DAYS } from "../../api/accountContract";
 import { ViewSwitch } from "../ViewSwitch";
 import { NOT_SAVED } from "./messages";
 import { saveSetting } from "./saveSetting";
@@ -72,8 +71,8 @@ export function FriendRequestsSection({
         </p>
       )}
       <p className="account-note">
-        När de är av kan bara den som har din vänlänk bli din vän. En vänlänk gäller i {INVITE_DAYS}{" "}
-        dagar. Du kan ändå skicka egna förfrågningar, och svara på dem du redan har fått.
+        När de är av kan andra bara bli din vän med din vänlänk. Du kan också skicka egna
+        förfrågningar, och svara på dem du redan har fått.
       </p>
     </Setting>
   );

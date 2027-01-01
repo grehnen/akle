@@ -191,16 +191,16 @@ describe("who sees what", () => {
     expect(chosen(tab)).toEqual(["Vänner", "Vänner"]);
     expect(setting(tab, STATISTICS).textContent).toContain("Syns för dina vänner");
     const link = [...tab.querySelectorAll("a")].find(
-      ({ textContent }) => textContent === "Visa din profil",
+      ({ textContent }) => textContent === "Gå till profil",
     );
     expect(link?.getAttribute("href")).toBe("/profil?namn=Ada");
   });
 
-  test("says that recent trips can give away the streak even with the statistics hidden", async () => {
+  test("says that the leaderboards show the results whatever is chosen", async () => {
     const { tab } = await openSettings();
 
     expect(tab.textContent).toContain(
-      "Den som ser dina senaste dagliga resor kan ofta räkna ut din svit, även om du döljer din statistik.",
+      "Dina resultat på topplistorna syns för alla, vad du än väljer här.",
     );
   });
 
@@ -370,7 +370,7 @@ describe("taking friend requests", () => {
     expect(isOn(tab)).toBe("På");
     expect(setting(tab, REQUESTS).textContent).toContain("Andra kan skicka till dig");
     expect(setting(tab, REQUESTS).textContent).toContain(
-      "När de är av kan bara den som har din vänlänk bli din vän. En vänlänk gäller i 7 dagar.",
+      "När de är av kan andra bara bli din vän med din vänlänk. Du kan också skicka egna förfrågningar, och svara på dem du redan har fått.",
     );
   });
 

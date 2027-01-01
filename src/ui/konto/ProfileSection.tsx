@@ -98,12 +98,10 @@ export function ProfileSection({
       ))}
       <div className="account-setting">
         <p className="account-note">
-          Ditt användarnamn och dina resultat på topplistorna syns för alla, vad du än väljer här.
-          Den som ser dina senaste dagliga resor kan ofta räkna ut din svit, även om du döljer din
-          statistik.
+          Dina resultat på topplistorna syns för alla, vad du än väljer här.
         </p>
         <AppLink className="account-link" href={profilePath(username)}>
-          Visa din profil
+          Gå till profil
         </AppLink>
       </div>
     </>
