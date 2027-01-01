@@ -466,7 +466,7 @@ describe("someone who takes no friend requests", () => {
     expect(items(tab)).toEqual(ALL);
   });
 
-  test("turned off since the page was opened, the page then shows it", async () => {
+  test("turned off since the page was opened, it is read out, and shown once", async () => {
     const server = api();
     const holder = await ada(server);
     const { tab } = await open(server, await server.signIn("Bo"));
@@ -474,7 +474,9 @@ describe("someone who takes no friend requests", () => {
 
     await press(buttonNamed(page(tab), "Skicka vänförfrågan"));
 
-    expect(text(tab)).toBe(`Ada${OFF}Ada delar inget med dig.`);
+    expect(notice(tab)).toBe(OFF);
+    expect(text(tab)).toBe(`${OFF}AdaAda delar inget med dig.`);
+    expect(buttons(tab)).toEqual([]);
     expect(document.activeElement).toBe(page(tab).querySelector("h2"));
   });
 });
@@ -543,14 +545,15 @@ describe("removing a friend from their profile", () => {
     expect(profileCalls()).toHaveLength(before);
   });
 
-  test("ended elsewhere before the press, the page shows it without asking", async () => {
+  test("ended elsewhere before the press, it is said without asking", async () => {
     const { server, tab, removals } = await asFriend();
     server.sqlite.run("DELETE FROM friendships");
 
     await askToRemove(tab);
 
     expect(dialog(tab)).toBeNull();
-    expect(text(tab)).toBe(STRANGER);
+    expect(notice(tab)).toBe("Ada är inte längre din vän.");
+    expect(text(tab)).toBe(`Ada är inte längre din vän.${STRANGER}`);
     expect(removals()).toEqual([]);
     expect(document.activeElement).toBe(title(tab));
   });
