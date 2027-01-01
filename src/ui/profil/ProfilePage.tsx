@@ -305,6 +305,14 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
 
   // The username is for everyone to see, so it stays while the profile loads for another viewer.
   const shownName = answer?.found.kind === "profile" ? answer.found.profile.username : undefined;
+  useEffect(() => {
+    if (shownName === undefined) return;
+    const pageTitle = document.title;
+    document.title = `Åkle – ${shownName}`;
+    return () => {
+      document.title = pageTitle;
+    };
+  }, [shownName]);
   return (
     <>
       {sessionOver && <SignedOutNote className="account-notice" />}
