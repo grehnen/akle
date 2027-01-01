@@ -274,7 +274,12 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
         );
       case "profile": {
         const { profile } = found;
-        const requestsOffSaid = notice === requestsOffNote(profile.username);
+        // A refusal has just said it in the notice, and once the session is over the viewer may be a
+        // friend.
+        const tellRequestsOff =
+          profile.requestsOff === true &&
+          !sessionOver &&
+          notice !== requestsOffNote(profile.username);
         return (
           <>
             {/* With the session over, who the viewer is to the holder isn't known. */}
@@ -282,7 +287,7 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
               <>
                 <Relation
                   profile={profile}
-                  requestsOffSaid={requestsOffSaid}
+                  tellRequestsOff={tellRequestsOff && !isPrivate(profile)}
                   busy={busy}
                   onBefriend={() => void befriend(profile)}
                   onRemove={() => void askToRemove(profile)}
@@ -294,7 +299,7 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
                 )}
               </>
             )}
-            <ProfileItems profile={profile} />
+            <ProfileItems profile={profile} tellRequestsOff={tellRequestsOff} />
           </>
         );
       }
@@ -344,14 +349,14 @@ function buttonStays(before: Found | undefined, after: Found): boolean {
 /** Who the viewer is to the holder, and what they can do about it. */
 function Relation({
   profile,
-  requestsOffSaid,
+  tellRequestsOff,
   busy,
   onBefriend,
   onRemove,
 }: {
   profile: ProfileResponse;
-  /** Whether the notice above already says that the holder takes no requests. */
-  requestsOffSaid: boolean;
+  /** Whether to say here that the holder takes no requests. */
+  tellRequestsOff: boolean;
   busy: boolean;
   onBefriend: () => void;
   onRemove: () => void;
@@ -361,7 +366,7 @@ function Relation({
       {label}
     </button>
   );
-  const requestsOffLead = !requestsOffSaid && (
+  const requestsOffLead = tellRequestsOff && (
     <p className="account-lead">{requestsOffNote(profile.username)}</p>
   );
   switch (profile.viewer) {
@@ -417,12 +422,32 @@ function Relation({
   }
 }
 
-/** What the reply has, which is all the viewer may know of: nothing says that there is more. */
-function ProfileItems({ profile }: { profile: ProfileResponse }) {
-  const { username, statistics, recentTrips } = profile;
-  if (statistics === undefined && recentTrips === undefined) {
-    return <p className="account-lead">{username} delar inget med dig.</p>;
+/** Whether the viewer may see none of the items, whatever the reason. */
+const isPrivate = ({ statistics, recentTrips }: ProfileResponse): boolean =>
+  statistics === undefined && recentTrips === undefined;
+
+/**
+ * What the reply has, which is all the viewer may know of: nothing says that there is more, and a
+ * private profile doesn't say why it is.
+ */
+function ProfileItems({
+  profile,
+  tellRequestsOff,
+}: {
+  profile: ProfileResponse;
+  /** Whether a private profile is to say that the holder takes no requests. */
+  tellRequestsOff: boolean;
+}) {
+  if (isPrivate(profile)) {
+    return (
+      <p className="account-lead">
+        {tellRequestsOff
+          ? "Den här profilen är privat och tar inte emot vänförfrågningar."
+          : "Den här profilen är privat."}
+      </p>
+    );
   }
+  const { statistics, recentTrips } = profile;
   /** To the holder: whom the item is shown to. */
   const shownTo = (item: ProfileItem) =>
     profile.visibility && (

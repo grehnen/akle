@@ -193,7 +193,7 @@ The name an **account** is shown by on every leaderboard and found by when other
 _Avoid_: Nickname (for an account's), handle, display name
 
 **Profile** (in the UI: _profil_):
-The page about one **account**, found by its **username**, that anyone can open. It always shows the username, and of its **profile items** those the viewer may see.
+The page about one **account**, found by its **username**, that anyone can open. It always shows the username, and of its **profile items** those the viewer may see. With none to see it says that it is private, but not why.
 _Avoid_: Account page (where the holder manages the account), user page
 
 **Profile item**:

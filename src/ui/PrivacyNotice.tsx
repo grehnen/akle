@@ -326,7 +326,7 @@ function AccountSection() {
       </p>
       <p>
         Profilen bygger på de resor som har synkats till kontot. Den som inte får se något får bara
-        veta att du inte delar något, inte varför.
+        veta att profilen är privat, inte varför.
       </p>
       <p>
         Du ändrar vem som ser vad på kontosidan, och det gäller direkt. Byter du användarnamn slutar

@@ -159,7 +159,7 @@ describe("what each viewer sees", () => {
 
       const { tab } = await open(server, await server.signIn("Bo"));
 
-      expect(text(tab)).toBe("AdaSkicka vänförfråganAda delar inget med dig.");
+      expect(text(tab)).toBe("AdaSkicka vänförfråganDen här profilen är privat.");
     },
   );
 
@@ -325,7 +325,7 @@ describe("becoming friends from the profile", () => {
     await dropFriendRequest(fetch, holder.id, lists.value.incoming[0]!.id);
 
     expect(text((await open(server, bo)).tab)).toBe(waiting);
-    expect(waiting).toBe("AdaDin vänförfrågan väntar på svar.Ada delar inget med dig.");
+    expect(waiting).toBe("AdaDin vänförfrågan väntar på svar.Den här profilen är privat.");
   });
 
   test("accepting shows what is for friends, and the header's dot goes", async () => {
@@ -416,6 +416,7 @@ describe("becoming friends from the profile", () => {
 
 describe("someone who takes no friend requests", () => {
   const OFF = "Ada tar inte emot vänförfrågningar.";
+  const PRIVATE_AND_OFF = "Den här profilen är privat och tar inte emot vänförfrågningar.";
   const takeNoRequests = ({ sqlite }: Server, { id }: SignedInDevice) =>
     sqlite.run("UPDATE accounts SET accepts_friend_requests = 0 WHERE id = ?1", [id]);
 
@@ -427,9 +428,47 @@ describe("someone who takes no friend requests", () => {
       who === "a stranger" ? await server.signIn("Bo") : undefined,
     );
 
-    expect(text(tab)).toBe(`Ada${OFF}Ada delar inget med dig.`);
+    expect(text(tab)).toBe(`Ada${PRIVATE_AND_OFF}`);
     expect(buttons(tab)).toEqual([]);
     expect(links(tab)).toEqual([]);
+  });
+
+  test.each(["not asked", "nobody", "friends"] as const)(
+    "a stranger learns nothing of why there is nothing else: %s",
+    async (reason) => {
+      const server = api();
+      const holder = await ada(server);
+      takeNoRequests(server, holder);
+      if (reason === "not asked") forgetAnswer(server, holder);
+      else show(server, holder, everyItem(reason));
+
+      const { tab } = await open(server, await server.signIn("Bo"));
+
+      expect(text(tab)).toBe(`Ada${PRIVATE_AND_OFF}`);
+    },
+  );
+
+  test("says it by name on a profile with something to see", async () => {
+    const server = api();
+    const holder = await ada(server);
+    takeNoRequests(server, holder);
+    show(server, holder, { statistics: "anyone" });
+
+    const { tab } = await open(server, await server.signIn("Bo"));
+
+    expect(text(tab)).toStartWith(`Ada${OFF}Statistik`);
+    expect(text(tab)).not.toContain("privat");
+  });
+
+  test("isn't said to someone whose session is over, who may be a friend", async () => {
+    const server = api();
+    takeNoRequests(server, await ada(server));
+    const bo = await server.signIn("Bo");
+    server.sqlite.run("DELETE FROM sessions");
+
+    const { tab } = await open(server, bo);
+
+    expect(text(tab)).toEndWith("AdaDen här profilen är privat.");
   });
 
   test("looks the same to someone waiting and someone declined, and as before", async () => {
@@ -449,7 +488,7 @@ describe("someone who takes no friend requests", () => {
     }
 
     expect(new Set(pages)).toEqual(
-      new Set(["AdaDin vänförfrågan väntar på svar.Ada delar inget med dig."]),
+      new Set(["AdaDin vänförfrågan väntar på svar.Den här profilen är privat."]),
     );
   });
 
@@ -476,7 +515,7 @@ describe("someone who takes no friend requests", () => {
     await press(buttonNamed(page(tab), "Skicka vänförfrågan"));
 
     expect(notice(tab)).toBe(OFF);
-    expect(text(tab)).toBe(`${OFF}AdaAda delar inget med dig.`);
+    expect(text(tab)).toBe(`${OFF}AdaDen här profilen är privat.`);
     expect(buttons(tab)).toEqual([]);
     expect(document.activeElement).toBe(page(tab).querySelector("h2"));
   });
@@ -505,7 +544,7 @@ describe("removing a friend from their profile", () => {
   const FRIENDS = "Vänner med Ada, ta bort";
   const askToRemove = (tab: HTMLElement) => press(buttonNamed(page(tab), FRIENDS));
   const confirm = (tab: HTMLElement) => press(buttonNamed(dialog(tab)!, "Ta bort vän"));
-  const STRANGER = "AdaSkicka vänförfråganAda delar inget med dig.";
+  const STRANGER = "AdaSkicka vänförfråganDen här profilen är privat.";
 
   test("is confirmed, and then shows what a stranger sees", async () => {
     const { server, tab } = await asFriend();
@@ -766,7 +805,9 @@ describe("removing a friend from their profile", () => {
     await tellOtherTabs("akle:account");
 
     expect(dialog(tab)).toBeNull();
-    expect(text(tab)).toBe("AdaLogga in för att skicka en vänförfrågan.Ada delar inget med dig.");
+    expect(text(tab)).toBe(
+      "AdaLogga in för att skicka en vänförfrågan.Den här profilen är privat.",
+    );
   });
 });
 
@@ -823,7 +864,9 @@ describe("a session that is over", () => {
 
     reply.resolve(undefined);
     await settle();
-    expect(text(tab)).toBe("AdaLogga in för att skicka en vänförfrågan.Ada delar inget med dig.");
+    expect(text(tab)).toBe(
+      "AdaLogga in för att skicka en vänförfrågan.Den här profilen är privat.",
+    );
   });
 
   describe("what was said to one viewer isn't said to the next", () => {
@@ -837,7 +880,7 @@ describe("a session that is over", () => {
       };
       return { ...opened, signOutElsewhere };
     }
-    const SIGNED_OUT = "AdaLogga in för att skicka en vänförfrågan.Ada delar inget med dig.";
+    const SIGNED_OUT = "AdaLogga in för att skicka en vänförfrågan.Den här profilen är privat.";
 
     test("that the request was sent", async () => {
       const { tab, signOutElsewhere } = await bosView();
