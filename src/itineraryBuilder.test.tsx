@@ -154,7 +154,7 @@ async function click(element: Element) {
 }
 
 describe("getting to the itinerary builder", () => {
-  test("the header's 🗺 opens an empty builder on /resplan", async () => {
+  test("the header's Resplan opens an empty builder on /resplan", async () => {
     const container = await mountApp("/");
     await click(query(container, 'header a[aria-label="Resplan"]'));
 

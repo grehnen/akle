@@ -1,0 +1,6 @@
+/* Before a button's words: a little taller than they are, and centred on them. */
+.die-icon {
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -0.28em;
+}

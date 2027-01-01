@@ -1,9 +1,28 @@
 import type { ReactNode } from "react";
+import "./LineIcons.css";
 
-/** A line icon in the style of the page header's, for a smaller button. */
-function LineIcon({ children }: { children: ReactNode }) {
+/**
+ * A line icon: 20 px for a button in the page, 24 in its header. A `className` can size it by
+ * the text it stands in instead.
+ */
+function LineIcon({
+  size = 20,
+  className,
+  children,
+}: {
+  size?: number;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      className={className}
+      aria-hidden="true"
+      focusable="false"
+    >
       <g
         fill="none"
         stroke="currentColor"
@@ -14,6 +33,43 @@ function LineIcon({ children }: { children: ReactNode }) {
         {children}
       </g>
     </svg>
+  );
+}
+
+/** A winding route between two stops, for the itinerary page's button in the header. */
+export function ItineraryIcon() {
+  return (
+    <LineIcon size={24}>
+      <circle cx="5.5" cy="19" r="2.5" />
+      <circle cx="18.5" cy="5" r="2.5" />
+      <path d="M8 19H16A3.5 3.5 0 0 0 16 12H8A3.5 3.5 0 0 1 8 5H16" />
+    </LineIcon>
+  );
+}
+
+/** A compass, for free play's button in the header. */
+export function FreePlayIcon() {
+  return (
+    <LineIcon size={24}>
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M16 8L13.7 13.7L8 16L10.3 10.3Z" />
+    </LineIcon>
+  );
+}
+
+/** A die showing five, before the words of a button that draws something at random. */
+export function DieIcon() {
+  return (
+    <LineIcon className="die-icon">
+      <rect x="3.5" y="3.5" width="17" height="17" rx="3.5" />
+      <g fill="currentColor" stroke="none">
+        <circle cx="8.3" cy="8.3" r="1.5" />
+        <circle cx="15.7" cy="8.3" r="1.5" />
+        <circle cx="12" cy="12" r="1.5" />
+        <circle cx="8.3" cy="15.7" r="1.5" />
+        <circle cx="15.7" cy="15.7" r="1.5" />
+      </g>
+    </LineIcon>
   );
 }
 

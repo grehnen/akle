@@ -454,7 +454,7 @@ describe("automated accessibility check", () => {
       expect(await seriousViolations(form)).toEqual([]);
       const markup = renderToStaticMarkup(form);
       expect(markup).toMatch(/<label for="([^"]+)">Smeknamn<\/label>.*id="\1"/);
-      expect(markup).toContain('aria-label="Slumpa"><span aria-hidden="true">🎲</span>');
+      expect(markup).toMatch(/aria-label="Slumpa"><svg [^>]*aria-hidden="true"/);
     }
   });
 

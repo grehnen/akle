@@ -207,7 +207,7 @@ describe("signing up", () => {
     await submit(tab, "fitta");
     expect(alert(tab)).toBe("Det namnet går inte att använda. Välj ett annat.");
 
-    await click(buttonNamed(tab, "🎲 Slumpa"));
+    await click(buttonNamed(tab, "Slumpa"));
     expect(alert(tab)).toBeUndefined();
     const suggested = field(tab).value;
     expect(suggested).not.toBe("fitta");
