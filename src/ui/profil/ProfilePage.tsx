@@ -178,7 +178,8 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
       loadAgain();
     } else if (reply.kind === "refused" && [400, 403, 404].includes(reply.status)) {
       // The name is the viewer's own or nobody's any more, or its holder takes no requests: the page
-      // as it is now says so.
+      // as it is now says so. Only the last leaves the heading, which gets the focus, as it was.
+      if (reply.status === 403) setSaid({ viewingAs, notice: requestsOffNote(holder) });
       loadAgain();
     } else {
       setSaid({
@@ -215,7 +216,7 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
       friendId === undefined ? name === holder : id === friendId,
     );
     if (!friend) {
-      // No longer a friend: the page as it is now says so.
+      setSaid({ viewingAs, notice: friendQuestionDone("remove", holder) });
       loadAgain();
       return;
     }
@@ -273,6 +274,7 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
         );
       case "profile": {
         const { profile } = found;
+        const requestsOffSaid = notice === requestsOffNote(profile.username);
         return (
           <>
             {/* With the session over, who the viewer is to the holder isn't known. */}
@@ -280,6 +282,7 @@ function OpenProfilePage({ username, device }: Omit<ProfilePageProps, "open">) {
               <>
                 <Relation
                   profile={profile}
+                  requestsOffSaid={requestsOffSaid}
                   busy={busy}
                   onBefriend={() => void befriend(profile)}
                   onRemove={() => void askToRemove(profile)}
@@ -341,11 +344,14 @@ function buttonStays(before: Found | undefined, after: Found): boolean {
 /** Who the viewer is to the holder, and what they can do about it. */
 function Relation({
   profile,
+  requestsOffSaid,
   busy,
   onBefriend,
   onRemove,
 }: {
   profile: ProfileResponse;
+  /** Whether the notice above already says that the holder takes no requests. */
+  requestsOffSaid: boolean;
   busy: boolean;
   onBefriend: () => void;
   onRemove: () => void;
@@ -355,7 +361,7 @@ function Relation({
       {label}
     </button>
   );
-  const requestsOff = profile.requestsOff && (
+  const requestsOffLead = !requestsOffSaid && (
     <p className="account-lead">{requestsOffNote(profile.username)}</p>
   );
   switch (profile.viewer) {
@@ -380,7 +386,9 @@ function Relation({
         </div>
       );
     case "stranger":
-      return requestsOff || button("Skicka vänförfrågan", "account-secondary profile-befriend");
+      return profile.requestsOff
+        ? requestsOffLead
+        : button("Skicka vänförfrågan", "account-secondary profile-befriend");
     case "requested":
       return <p className="account-lead">Din vänförfrågan väntar på svar.</p>;
     case "asked":
@@ -393,12 +401,12 @@ function Relation({
         </div>
       );
     case "signed-out":
-      return (
-        requestsOff || (
-          <p className="account-lead">
-            <AppLink href={ACCOUNT_PATH}>Logga in</AppLink> för att skicka en vänförfrågan.
-          </p>
-        )
+      return profile.requestsOff ? (
+        requestsOffLead
+      ) : (
+        <p className="account-lead">
+          <AppLink href={ACCOUNT_PATH}>Logga in</AppLink> för att skicka en vänförfrågan.
+        </p>
       );
   }
 }
