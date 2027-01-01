@@ -377,7 +377,7 @@ describe("drawing trips", () => {
     expect(countSlider(container)?.closest("[hidden]")).not.toBeNull();
   });
 
-  test("a drawn row shows the range it was drawn from, never its pair", async () => {
+  test("a drawn row shows the range it was drawn from, not its pair", async () => {
     const container = await mountApp("/resplan");
     await openAddModal(container);
     const [minimum] = inModal(container, ".distance-range").querySelectorAll("input");
@@ -385,7 +385,6 @@ describe("drawing trips", () => {
     await click(submitButton(container));
 
     expect(rows(container)).toEqual(["Slumpad · avstånd 1–2"]);
-    expect(button(container, "Visa")).toBeUndefined();
     expect(container.querySelector(".itinerary-trips select")).toBeNull();
     expect(container.querySelector(".itinerary-trips")?.textContent).not.toContain("🎲");
   });
@@ -932,6 +931,79 @@ describe("editing a trip", () => {
 });
 
 const undoToast = (container: HTMLElement) => container.querySelector(".itinerary-undo");
+
+/** Each row's second line, as its visible text. */
+const rowDetails = (container: HTMLElement) =>
+  [...container.querySelectorAll(".itinerary-trip-details")].map((details) => details.textContent);
+
+describe("revealing a drawn trip", () => {
+  test("Visa shows the trip's start and destination, and Dölj hides them again", async () => {
+    const container = await mountApp("/resplan");
+    await draw(container, 2);
+    expect(rowDetails(container)).toEqual(["Standard · Visa", "Standard · Visa"]);
+
+    // Focused as a real press would: the toggle keeps the focus when its words change.
+    labelled(container, "Visa start och mål för resa 2").focus();
+    await click(labelled(container, "Visa start och mål för resa 2"));
+    const [hidden, shown] = rows(container);
+    expect(hidden).toBe("Slumpad · avstånd 2");
+    // The four-kommun path has one pair at distance 2, drawn in either direction.
+    expect(["Nynäshamn → Trosa", "Trosa → Nynäshamn"]).toContain(shown as string);
+    expect(rowDetails(container)).toEqual(["Standard · Visa", "Standard · avstånd 2 · Dölj"]);
+    expect(announced(container)).toBe(`Resa 2: ${shown?.replace("→", "till")}`);
+    expect(focused()).toBe(labelled(container, "Dölj start och mål för resa 2"));
+
+    await click(labelled(container, "Dölj start och mål för resa 2"));
+    expect(rows(container)).toEqual(["Slumpad · avstånd 2", "Slumpad · avstånd 2"]);
+    expect(rowDetails(container)).toEqual(["Standard · Visa", "Standard · Visa"]);
+    expect(announced(container)).toBe("Start och mål för resa 2 dolda");
+    expect(focused()).toBe(labelled(container, "Visa start och mål för resa 2"));
+  });
+
+  test("a shown trip drawn anew shows its new pair", async () => {
+    const container = await mountApp("/resplan");
+    // Distance 1 has only two pairs, so a new pair is always the other one.
+    await drawTimedInRange(container, 1, 1);
+    await click(labelled(container, "Visa start och mål för resa 1"));
+    const [before] = rows(container);
+
+    await click(labelled(container, "Ändra resa 1"));
+    await click(editModalButton(container, "Spara"));
+    const [after] = rows(container);
+    expect(after).toContain(" → ");
+    expect(after).not.toBe(before);
+    expect(rowDetails(container)).toEqual(["Tidspress · 17 s · avstånd 1 · Dölj"]);
+  });
+
+  test("duplicating a shown trip, or undoing its removal, keeps it shown", async () => {
+    const container = await mountApp("/resplan");
+    await draw(container);
+    await click(labelled(container, "Visa start och mål för resa 1"));
+    const [shown] = rows(container);
+
+    await click(labelled(container, "Dubblera resa 1"));
+    expect(rows(container)).toEqual([shown, shown]);
+
+    await click(labelled(container, "Ta bort resa 1"));
+    await click(button(container, "Ångra"));
+    expect(rows(container)).toEqual([shown, shown]);
+  });
+
+  test("a shown trip is hidden again after a reload, and a picked one has nothing to show", async () => {
+    const storage = memoryStorage();
+    const container = await mountApp("/resplan", storage);
+    await draw(container);
+    await pick(container, "Nynäshamn", "Salem");
+    expect(rowDetails(container)[1]).toBe("Standard");
+    await click(labelled(container, "Visa start och mål för resa 1"));
+    expect(rows(container)[0]).not.toContain("Slumpad");
+    unmount();
+
+    const reloaded = await mountApp("/resplan", storage);
+    expect(rows(reloaded)).toEqual(["Slumpad · avstånd 2", "Nynäshamn → Salem"]);
+    expect(rowDetails(reloaded)).toEqual(["Standard · Visa", "Standard"]);
+  });
+});
 
 describe("removing a trip", () => {
   test("shows Ångra, which puts the trip back in place with its mode", async () => {

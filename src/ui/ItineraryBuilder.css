@@ -72,7 +72,7 @@
   color: var(--muted);
 }
 
-/* Trip rows: number, the pair (or a drawn trip's range) over the mode, then the actions. */
+/* Trip rows: number, the pair (or a hidden one's range) over the mode, then the actions. */
 .itinerary-trips {
   margin: 0;
   padding: 0;
@@ -143,9 +143,31 @@
   overflow-wrap: anywhere;
 }
 
-.itinerary-trip-mode {
+.itinerary-trip-details {
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+/* What a drawn trip adds after its mode wraps as one, so neither its range nor Dölj is split off. */
+.itinerary-trip-drawn {
+  white-space: nowrap;
+}
+
+/* A link-like Visa or Dölj. */
+.itinerary-trip-toggle-pair {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* Easier to tap than its words are big, but short of the actions under it on a narrow phone. */
+.itinerary-trip-toggle-pair::after {
+  content: "";
+  position: absolute;
+  inset: -0.5rem -0.5rem -0.3rem;
 }
 
 .itinerary-start {
