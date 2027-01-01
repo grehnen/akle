@@ -7,15 +7,14 @@ import { workChanges, workInProgress } from "./workInProgress";
  * - the in-process server has answered every request it got, and no passkey is being made or used.
  *   A request that a test's own `fetch` holds back never reaches the server, so isn't waited for;
  * - no timer of SHORT_MS or less is pending, and every such interval has ticked since the wait
- *   began. Longer ones, as for a toast, are the test's to wait for. So is jsdom's frame, 17 ms after
- *   each change to the page: it only reports resizes and media queries, which these tests have none
- *   of, and waiting for it would take most of the suite's time;
+ *   began. Longer ones, as for a toast, are the test's to wait for. Most of the wait is for jsdom's
+ *   frame, which comes 17 ms after a change to the page;
  * - nothing more has happened for some turns of the event loop, which promises, jsdom's history
  *   and modules already loaded get by on. A module not yet loaded may need longer: import what the
  *   app loads lazily before the tests.
  */
 
-const SHORT_MS = 10;
+const SHORT_MS = 20;
 const QUIET_TURNS = 5;
 const GIVE_UP_MS = 4000;
 

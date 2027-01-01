@@ -25,6 +25,15 @@ describe("settling", () => {
     expect(failed).toBe(true);
   });
 
+  test("waits for a timer of up to 20 ms", async () => {
+    const fired: number[] = [];
+    for (const ms of [15, 20]) setTimeout(() => fired.push(ms), ms);
+
+    await settleWithoutPage();
+
+    expect(fired).toEqual([15, 20]);
+  });
+
   test("waits for a clock to tick once more, but not for it to stop", async () => {
     let ticks = 0;
     const clock = setInterval(() => (ticks += 1), 5);
