@@ -6,8 +6,8 @@ import { cheapestRoute, routeCost, shortestRoute, shortestRouteLengthsFrom } fro
 
 /*
  * The route search as the engine did it before the 0-1 breadth-first search and indexed
- * kommuner: a Dijkstra outward from `to` over kommun codes. Kept here, frozen, as the
- * reference every replayed game is checked against.
+ * kommuner: a Dijkstra outward from `to` over kommun codes, now with a sorted queue. Kept here,
+ * frozen, as the reference every replayed game is checked against.
  */
 
 function dijkstraTowards(
@@ -19,22 +19,20 @@ function dijkstraTowards(
   const canPassThrough = (code: KommunCode) => code === to || !graph.deadEnds.has(code);
   const weightToEnd = new Map<KommunCode, number>([[to, 0]]);
   const settled = new Set<KommunCode>();
-  const frontier = new Set<KommunCode>([to]);
-  while (frontier.size > 0 && !settled.has(from)) {
-    let current = to;
-    let currentWeight = Infinity;
-    for (const code of frontier) {
-      const weight = weightToEnd.get(code) as number;
-      if (weight < currentWeight) [current, currentWeight] = [code, weight];
-    }
-    frontier.delete(current);
+  // In order of weight. A kommun is in it again for each lower weight found; the first one counts.
+  const queue = [{ code: to, weight: 0 }];
+  for (let index = 0; index < queue.length && !settled.has(from); index++) {
+    const { code: current, weight: currentWeight } = queue[index]!;
+    if (settled.has(current)) continue;
     settled.add(current);
     if (!canPassThrough(current)) continue;
     const weight = currentWeight + enterWeight(current);
     for (const previous of graph.neighbors.get(current) ?? []) {
       if (settled.has(previous) || weight >= (weightToEnd.get(previous) ?? Infinity)) continue;
       weightToEnd.set(previous, weight);
-      frontier.add(previous);
+      let position = queue.length;
+      while (queue[position - 1]!.weight > weight) position--;
+      queue.splice(position, 0, { code: previous, weight });
     }
   }
   return { weightToEnd, canPassThrough, enterWeight };
