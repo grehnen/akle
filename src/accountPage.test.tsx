@@ -157,7 +157,10 @@ describe("signing up", () => {
 
     expect(heading(tab)).toBe("Skapa konto");
     expect(tab.textContent).toContain(
-      "Du går med i global statistik och topplistor, där alla ser ditt användarnamn. Dina resultat skickas till Åkles server, även de som redan finns på enheten. Du får också en profil, där dina vänner ser din svit, din statistik och hur det gick på dina senaste dagliga resor. Du kan ändra vem som ser vad. Du kan radera kontot när du vill. Du behöver vara minst 13 år.",
+      "Du går med i global statistik och topplistor, där alla ser ditt användarnamn. Dina resultat skickas till Åkles server, även de som redan finns på enheten.",
+    );
+    expect(tab.textContent).toContain(
+      "På din profil ser dina vänner din statistik och hur det gick på dina senaste dagliga resor. Du kan ändra det under Inställningar, och radera kontot när du vill. Du behöver vara minst 13 år.",
     );
     expect(tab.textContent).toContain("Kan ändras senare");
     expect(tab.querySelector('.account-page a[href="/integritet"]')).not.toBeNull();

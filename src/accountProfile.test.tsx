@@ -76,7 +76,7 @@ describe("the question about a profile", () => {
     async (path) => {
       const { tab, server } = await openAsAda({ asked: false, path });
 
-      expect(question(tab)?.textContent).toContain("Vill du visa en profil för dina vänner?");
+      expect(question(tab)?.textContent).toContain("Får dina vänner se hur det går för dig?");
       expect(question(tab)?.querySelector('a[href="/integritet"]')).not.toBeNull();
       const tabs = tab.querySelector(".account-tabs")!;
       expect(question(tab)!.compareDocumentPosition(tabs) & 4).toBe(4);
@@ -85,21 +85,26 @@ describe("the question about a profile", () => {
     },
   );
 
-  test("says who sees what the profile shows, and that the username shows before an answer", async () => {
+  test("says what friends would see, and that the answer can be changed", async () => {
     const { tab } = await openAsAda({ asked: false });
 
     expect(question(tab)?.textContent).toContain(
-      "Bara dina vänner ser det, om du inte väljer något annat.",
+      "På din profil kan de se din statistik och hur det gick på dina senaste dagliga resor.",
     );
     expect(question(tab)?.textContent).toContain(
-      "Tills du har svarat visas bara ditt användarnamn, och du kan ändra dig när du vill under Inställningar.",
+      "Du kan ändra dig när du vill under Inställningar.",
     );
   });
 
   test.each([
-    ["Visa för mina vänner", "friends", "Vänner", "Dina vänner kan nu se din profil."],
     [
-      "Visa inget",
+      "Visa för mina vänner",
+      "friends",
+      "Vänner",
+      "Dina vänner kan nu se din statistik och dina senaste dagliga resor.",
+    ],
+    [
+      "Nej",
       "nobody",
       "Ingen",
       "Bara ditt användarnamn visas på din profil. Du kan ändra dig under Inställningar.",
@@ -128,9 +133,7 @@ describe("the question about a profile", () => {
 
     await press(buttonNamed(tab, "Visa för mina vänner"));
 
-    expect(notice(tab)).toBe(
-      "Du har redan svarat på en annan enhet. Under Inställningar ser du vem som ser vad.",
-    );
+    expect(notice(tab)).toBe("Du har redan svarat. Under Inställningar ser du vem som ser vad.");
     expect(chosen(tab)).toEqual(["Ingen", "Vänner"]);
   });
 
@@ -139,13 +142,13 @@ describe("the question about a profile", () => {
     recorder.intercept = ({ path }) =>
       path === "/api/account/profile" ? new Response(null, { status: 500 }) : undefined;
 
-    await press(buttonNamed(tab, "Visa inget"));
+    await press(buttonNamed(tab, "Nej"));
     expect(alert(question(tab)!)).toBe(FAILED);
-    expect(document.activeElement?.textContent).toBe("Visa inget");
+    expect(document.activeElement?.textContent).toBe("Nej");
     expect(stored(server)).toEqual([]);
 
     recorder.intercept = undefined;
-    await press(buttonNamed(tab, "Visa inget"));
+    await press(buttonNamed(tab, "Nej"));
     expect(question(tab)).toBeNull();
   });
 
@@ -157,7 +160,7 @@ describe("the question about a profile", () => {
       return undefined;
     };
 
-    await press(buttonNamed(tab, "Visa inget"));
+    await press(buttonNamed(tab, "Nej"));
     expect(buttonNamed(tab, "Visa för mina vänner").getAttribute("aria-disabled")).toBe("true");
     await press(buttonNamed(tab, "Visa för mina vänner"));
     answer();
@@ -171,7 +174,7 @@ describe("the question about a profile", () => {
     const { tab, server } = await openAsAda({ asked: false });
     server.sqlite.run("DELETE FROM sessions");
 
-    await press(buttonNamed(tab, "Visa inget"));
+    await press(buttonNamed(tab, "Nej"));
 
     expect(question(tab)).toBeNull();
     expect(tab.querySelector('.account-page input[type="email"]')).not.toBeNull();

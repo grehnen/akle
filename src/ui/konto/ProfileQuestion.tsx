@@ -41,14 +41,11 @@ export function ProfileQuestion({
 
   return (
     <section className="account-invite" aria-labelledby={heading}>
-      <h3 id={heading}>Vill du visa en profil för dina vänner?</h3>
-      <p>
-        Den visar din svit, din statistik och hur det gick på dina senaste dagliga resor, men aldrig
-        vilka kommuner du gissade på. Bara dina vänner ser det, om du inte väljer något annat.
-      </p>
+      <h3 id={heading}>Får dina vänner se hur det går för dig?</h3>
+      <p>På din profil kan de se din statistik och hur det gick på dina senaste dagliga resor.</p>
       <p className="account-note">
-        Tills du har svarat visas bara ditt användarnamn, och du kan ändra dig när du vill under
-        Inställningar. <AppLink href={PRIVACY_PATH}>Så hanteras din data</AppLink>
+        Du kan ändra dig när du vill under Inställningar.{" "}
+        <AppLink href={PRIVACY_PATH}>Så hanteras din data</AppLink>
       </p>
       <div className="account-actions">
         <button
@@ -65,7 +62,7 @@ export function ProfileQuestion({
           aria-disabled={busy}
           onClick={() => void answer(false)}
         >
-          Visa inget
+          Nej
         </button>
       </div>
       {failed && (
@@ -81,9 +78,9 @@ export function ProfileQuestion({
 function noticeAfter(show: boolean, profile: ProfileVisibility): string {
   const chosen = show ? "friends" : "nobody";
   if (PROFILE_ITEMS.some((item) => profile[item] !== chosen)) {
-    return "Du har redan svarat på en annan enhet. Under Inställningar ser du vem som ser vad.";
+    return "Du har redan svarat. Under Inställningar ser du vem som ser vad.";
   }
   return show
-    ? "Dina vänner kan nu se din profil."
+    ? "Dina vänner kan nu se din statistik och dina senaste dagliga resor."
     : "Bara ditt användarnamn visas på din profil. Du kan ändra dig under Inställningar.";
 }
