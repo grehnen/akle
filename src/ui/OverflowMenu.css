@@ -1,5 +1,7 @@
 .overflow-menu {
   position: relative;
+  /* As tall as its button, with no line of text around it. */
+  display: flex;
 }
 
 .overflow-menu-button {
